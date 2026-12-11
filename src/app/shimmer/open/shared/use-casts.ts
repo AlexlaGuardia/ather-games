@@ -4,11 +4,12 @@
 // cast the same way. shared/casting.ts decides every verdict; this carries them out.
 //   - surge / impulse move the keeper: the host's walker reads `surge` / `impulse` each frame
 //   - a fight cast goes to `castQueue` when the host has a fight (the Wilds' CombatLayer); anywhere else it resolves against
-//     nothing, still draws a flash at the aim point, and says "nothing caught"
+//     nothing, still draws a flash at the aim point, and says "nothing in reach" (lark 12-10d D6; the teaching cast: teach-cast.ts)
 //   - restore heals the vitals (or reads "you are whole")
 import { useCallback, useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import { castForMove, type CastSpec } from '../../play3d/cast'
 import { castMoves, press, freshClock, cooling, CAST_KEY, type CastSlot, type CastClock } from './casting'
+import { takeTeachCast } from './teach-cast'   // lark 12-10d D6
 import { openGate, gateTick, type GateSpiral } from './gate-open'
 import { beginChannel, channelTick, type ChannelRun } from '../ather/combat-casts'
 import { useBirth } from '../birth-gate'
@@ -123,7 +124,7 @@ export function useCasts(o: {
       else hudSay(`${sp.label} · you are whole`, 'item')
       return
     }
-    flashAtAim(sp); hudSay(sp.archetype === 'veil' ? `${sp.label} · a double stands, nothing here to fool` : sp.archetype === 'field' || sp.archetype === 'terrain' ? `${sp.label} · set down, nothing here to hold` : `${sp.label} · nothing caught`, 'item')
+    flashAtAim(sp); hudSay(sp.archetype === 'veil' ? `${sp.label} · a double stands, nothing here to fool` : sp.archetype === 'field' || sp.archetype === 'terrain' ? `${sp.label} · set down, nothing here to hold` : (takeTeachCast(sp.label) ?? `${sp.label} · nothing in reach`), 'item')   // lark 12-10d D6 (signed): the generic miss, the teaching cast's own line
   }, [manaRef, paint])
 
   /** The host's walker calls this once a frame with the keeper's loco state (feet px/py/pz), yaw and the ground: strikes a waiting gate, bills it, and carries the keeper through an end. */

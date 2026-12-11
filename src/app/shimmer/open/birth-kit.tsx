@@ -12,6 +12,7 @@ import { creationOptions, saveBirthPick, type PickKind } from '../play3d/birth-p
 import { getLoadout, setLoadout, gloveWith } from './shared/loadout'
 import { play as sfx } from './shared/sfx'
 import type { KeeperMove } from '../play3d/keeper-moves'
+import { moveCardLine } from './shared/move-cards'   // lark 12-10d D5 (Magii): the kit shows the signed dash-free card line
 
 /** lark 12-03j SIGNED (athernyx 2900a91, CANON/game/shimmer-lines-batch-2026-12-03j.md § B, MAIN), word for word */
 export const KIT_TEXT = {
@@ -31,7 +32,7 @@ function Row({ kind, label, opts, on, pick }: { kind: PickKind; label: string; o
             className="text-left rounded-[12px] px-3 py-2 transition-transform active:scale-[.99]"
             style={{ background: on === m.id ? 'rgba(201,120,60,.16)' : 'rgba(255,250,235,.45)', boxShadow: on === m.id ? `inset 0 0 0 2px ${H.ember}` : `inset 0 0 0 1px ${H.rule}` }}>
             <div className="text-[15px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{m.name}</div>
-            {m.effect ? <div className="text-[12px] leading-snug" style={{ color: H.inkSoft }}>{m.effect}</div> : null}
+            {m.effect ? <div className="text-[12px] leading-snug" style={{ color: H.inkSoft }}>{moveCardLine(m.id, m.effect)}</div> : null}
           </button>
         ))}
       </div>

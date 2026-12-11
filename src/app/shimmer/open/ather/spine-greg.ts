@@ -13,7 +13,7 @@ import type { Spine, Split } from '../shared/spine'
 import { HUB_OPEN, SPLIT_ASK, SPLIT_MAIN, STAY, STAY_NO, STAY_NO_LINE, STAY_YES, T11, T11_SCENE, T12, T12_SCENE, T13, T13_SCENE, T14, T14_SCENE,
   TAKECARE_BARK, WHERE_ANSWER, WHERE_BOUND } from '../shared/spine-gate-lines'
 
-export type SGregSeg = 'intro' | 'main' | 'ask' | 'stay-no' | 'bark' | 'hub'
+export type SGregSeg = 'scene' | 'intro' | 'main' | 'ask' | 'stay-no' | 'bark' | 'hub'
 export interface SGregCursor { seg: SGregSeg; i: number }
 
 /** the intro's lines in order: T11 .1-.2, where-bound, T12 .1-.2 (the split is offered on the last) */
@@ -24,7 +24,7 @@ const ASK = [T14[0], T14[1], T14[2], STAY] as const
 /** where E at Greg starts under the spine's act 4; null = not act 4's (his usual talk, incl. the live Beat 1 once on the tour) */
 export function spineGregStart(s: Spine | null): SGregCursor | null {
   if (!s || s.done || s.act !== 4 || !s.glade) return null
-  if (!s.split) return { seg: 'intro', i: 0 }
+  if (!s.split) return { seg: 'scene', i: 0 }   // lark 12-10d D3: T11's scene first, as its own narrator box
   return s.split === 'main' ? { seg: 'bark', i: 0 } : null
 }
 
@@ -41,10 +41,14 @@ export interface SGregActs {
 const bye = (act: SGregActs) => ({ label: ANSWERS.bye, pick: () => act.go(null) })
 const more = (act: SGregActs, c: SGregCursor) => ({ label: ANSWERS.more, pick: () => act.go({ seg: c.seg, i: c.i + 1 }) })
 
+/** lark 12-10d D3 (SIGNED MAIN): T11_SCENE prints as its own narrator box (no nameplate), a tap goes on; Greg's first bubble
+ *  then holds only his line. The go-on label is the one the door talk already uses. */
+export const GO_ON = '…'
 export function spineGregNode(c: SGregCursor, act: SGregActs): TalkNode {
+  if (c.seg === 'scene') return { line: '', scene: T11_SCENE, narrator: true, options: [{ label: GO_ON, pick: () => act.go({ seg: 'intro', i: 0 }) }] }
   if (c.seg === 'intro') {
     const k = Math.max(0, Math.min(c.i, INTRO.length - 1)), line = INTRO[k]
-    const scene = k === 0 ? T11_SCENE : k === INTRO.length - 1 ? T12_SCENE : undefined
+    const scene = k === INTRO.length - 1 ? T12_SCENE : undefined   // lark 12-10d D3: T11's scene is its own box (seg 'scene')
     if (k === WHERE_AT) return { line, options: [{ label: WHERE_ANSWER, pick: () => act.go({ seg: 'intro', i: k + 1 }) }] }
     if (k === INTRO.length - 1) return { line, scene, options: [
       { label: SPLIT_MAIN, pick: () => { act.split('main'); act.go({ seg: 'main', i: 0 }) } },

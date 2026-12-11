@@ -13,8 +13,8 @@ import type { GregMapStage } from './greg-map'
 
 export const GREG_MAP_CUTSCENE = 'greg-wilds-map'
 export const GREG_MAP_PANEL = 'greg-map'
-/** the speaker's plate (his talk bubble's own name, page.tsx TalkBubble name="Gregory") */
-export const GREG_PLATE = 'Gregory'
+/** the speaker's plate (his talk bubble's own name, page.tsx TalkBubble name 'Greg') */
+export const GREG_PLATE = 'Greg'   // lark 12-10d gap 2: one nameplate everywhere = Greg (signed)
 /** the narration: one signed line per stage, and how long the stage holds (ms; Jin's pacing, a look call for Alex). The ripple
  *  stage holds past greg-map.ts RIPPLE_MS, the dark one past FADE_MS, so each stage has finished before the next. */
 export const GREG_MAP_NARRATION: readonly { key: string; stage: GregMapStage; ms: number }[] = [

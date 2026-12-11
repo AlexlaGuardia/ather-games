@@ -193,7 +193,7 @@ export function canPlace(works: Works, owned: ReadonlySet<string>, kind: RoomKin
   const def = ROOMS[kind]
   if (!def.open) return { ok: false, why: `The ${def.name} is not ready to build yet.` }
   if (roomsOfKind(works, kind) >= ROOMS_PER_KIND) return { ok: false, why: `A plot holds ${ROOMS_PER_KIND} of each room, and ${ROOMS_PER_KIND} of this one stand already.` }
-  if (roomsAndPlanned(works, kind) >= ROOMS_PER_KIND) return { ok: false, why: `A plot holds ${ROOMS_PER_KIND} of each room. Your plan already has the rest.` }   // M531 (placeholder words, @lark)
+  if (roomsAndPlanned(works, kind) >= ROOMS_PER_KIND) return { ok: false, why: `A plot holds ${ROOMS_PER_KIND} of each Pad, and your plan has the rest.` }   // M531, lark 12-10d C4 (signed)
   const f = footprint(kind, x, z, q)
   for (let sx = f.x0; sx <= f.x1 + 1e-6; sx += Math.min(2, f.x1 - f.x0)) for (let sz = f.z0; sz <= f.z1 + 1e-6; sz += Math.min(2, f.z1 - f.z0)) {
     const s = squareAt(Math.min(sx, f.x1 - 1e-3), Math.min(sz, f.z1 - 1e-3))

@@ -12,22 +12,26 @@ import { keeperKey } from '@/lib/keeper-local'
 
 export const HUD_TIPS_KEY = 'open.hudTips.v1'
 
-/** Every tip, in queue order. Words = PLACEHOLDERS (functional, from the code + canon: Year 1672, Marks = the coin), @lark owes them. */
+/** Every tip, in queue order. The first five = PLACEHOLDERS (functional, from the code + canon: Year 1672, Marks = the coin), @lark owes
+ *  them; the rest are signed (lark 12-10d D7, F, F2). */
 export const HUD_TIPS = {
   clock: 'The time of day. Day turns to night and back.',
   where: 'Where you are, and the year: 1672.',
   marks: 'Marks: your money. Spend them at shop counters.',
   deeds: 'Deeds: the businesses you own.',
   gun: 'Your gun: rounds in the clip / a full clip.',
-  // ── BETA M540 (Alex 12-10): MOMENT tips. The old first-load paragraph of the plot page (gone with M515 s3's Hearth card),
-  // split into its sentences and shown once each AT THE MOMENT it matters (momentsOf). Words = the already-shipped sentences
-  // verbatim (two dropped clauses had gone false, see below); @lark polishes later.
-  gate: "The gate ahead is the fold map: travel to the Wilds, your waymarks, or out through a city's door in Athernyx.",   // lark: M540 gate (at a gate whose E opens the fold map)
-  ground: 'Gregory, at Moonwell Glade in the Wilds, sells the ground under the mist.',   // lark: M540 ground (near Gregory)
-  hollows: 'In the Wilds the Hollows wander: R draws the Repeater, click to shoot, walk over grey matter to take it.',   // lark: M540 hollows (first step into the Wilds); old '(tap again to reload, hold R to put it away)' dropped: a tap now SWAPS guns (stance.ts tapR), E reloads
-  prune: 'Hands free, click a tree to prune it.',   // lark: M540 prune (first tree in reach)
-  home: 'H walks home.',   // lark: M540 home (in the Wilds; from 'F plants a waymark, H walks home, I opens your bag.'): 'F plants a waymark' dropped, F is the mana skin now
-  bag: 'I opens your bag.',   // lark: M540 bag (the first thing that lands in the bag on the plot page)
+  // ── lark 12-10d D7 (SIGNED Alex 12-10, MAIN): the Ather page's two chips that had no tip (ather/page.tsx status) ──
+  greyMatter: 'Grey matter: what the Hollows leave behind. Greg trades ground for it.',
+  grimoire: 'Grimoire: your pages. Every spirit you meet fills one.',
+  // ── BETA M540 (Alex 12-10): MOMENT tips, shown once each AT THE MOMENT it matters (momentsOf). Words = lark 12-10d F + F2
+  // (SIGNED Alex 12-10, MAIN), word for word; shared/lines-12-10d.test.ts diffs them against the canon file.
+  gate: 'This gate opens the fold map. Pick the Wilds, one of your waymarks, or a city\'s door.',   // signed 12-10d F gate (at a gate whose E opens the fold map)
+  ground: 'Greg sells the ground under the mist. He takes grey matter.',   // signed 12-10d F ground (near Greg)
+  hollows: 'Hollows wander the Wilds. R draws the Repeater, click to shoot. Walk over the grey matter they leave.',   // signed 12-10d F hollows (first step into the Wilds)
+  prune: 'Take out your pruner, then click a tree.',   // signed 12-10d F prune (first tree in reach, the pruner owned); no key named (lark gap 3)
+  home: 'H walks you home from anywhere in the Wilds.',   // signed 12-10d F home (in the Wilds)
+  bag: 'That went in your bag. I opens it.',   // signed 12-10d F bag (the first thing that lands in the bag on the plot page)
+  waymark: 'Hold a waymark and click to plant it. It becomes a stop on your fold map.',   // signed 12-10d F2 (a waymark in hand in the Wilds)
 } as const
 export type HudTipId = keyof typeof HUD_TIPS
 export const HUD_TIP_ORDER = Object.keys(HUD_TIPS) as HudTipId[]
@@ -40,18 +44,19 @@ export const TIP_GAP_MS = 1500
 /** M540: the MOMENT tips: no chip of their own; the page reports the moment (momentsOf), the tip sits at the top centre. Once
  *  shown a moment tip stays up its full time even if the moment passes (walking past a gate takes 2 s), and a long one stays up
  *  long enough to read (tipMs). */
-export const MOMENT_TIPS: readonly HudTipId[] = ['gate', 'ground', 'hollows', 'prune', 'home', 'bag']
+export const MOMENT_TIPS: readonly HudTipId[] = ['gate', 'ground', 'hollows', 'prune', 'home', 'bag', 'waymark']
 export const isMomentTip = (id: string): boolean => (MOMENT_TIPS as readonly string[]).includes(id)
 /** ms a tip stays up: TIP_MS, or ~13 characters a second for a long moment line. */
 export const tipMs = (id: HudTipId): number => Math.max(TIP_MS, Math.round(HUD_TIPS[id].length * 75))
 /** The moments the plot page (ather/page.tsx) is at right now, as tip ids. Pure: the page passes what it already knows. */
-export function momentsOf(o: { zone: 'plot' | 'glade' | 'wilds'; crucible: boolean; near: string | null; prompt: string | null; treePrompt: boolean; bagGrew: boolean }): HudTipId[] {
+export function momentsOf(o: { zone: 'plot' | 'glade' | 'wilds'; crucible: boolean; near: string | null; prompt: string | null; treePrompt: boolean; bagGrew: boolean; /** lark 12-10d F2: a waymark is the thing in hand */ heldWaymark?: boolean }): HudTipId[] {
   const m: HudTipId[] = []
   if (o.near === 'gate' && !!o.prompt?.includes('fold map')) m.push('gate')   // not the tutorial's straight-out gate ('E · the gate')
   if (o.near === 'greg') m.push('ground')
   if (o.zone === 'wilds' && !o.crucible) m.push('hollows', 'home')   // H walks home only from the Wilds (KeyH handler)
   if (o.treePrompt) m.push('prune')
   if (o.bagGrew) m.push('bag')
+  if (o.heldWaymark && o.zone === 'wilds' && !o.crucible) m.push('waymark')   // lark 12-10d F2: holding one in the Wilds (where it plants)
   return m
 }
 

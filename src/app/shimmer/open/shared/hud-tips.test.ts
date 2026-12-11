@@ -83,7 +83,7 @@ const store = readFileSync(new URL('./hud-tips.ts', import.meta.url), 'utf8')
 ok(/if \(s\.newborn\) put\(retire\(s, id\)\)/.test(store), 'retireTip never writes an undecided record (it would block the decision)')
 
 // words: placeholders, every one short, one line
-ok(HUD_TIP_ORDER.filter(id => !isMomentTip(id)).every(id => HUD_TIPS[id].length > 0 && HUD_TIPS[id].length <= 60), 'every CHIP tip is one short line')
+ok(HUD_TIP_ORDER.filter(id => !isMomentTip(id)).every(id => HUD_TIPS[id].length > 0 && HUD_TIPS[id].length <= (id === 'greyMatter' || id === 'grimoire' ? 80 : 60)), 'every CHIP tip is one short line (the two signed 12-10d D7 lines: one sentence and a half, <= 80)')
 ok(Object.values(HUD_TIPS).every(w => !w.includes('—')), 'no em dash')
 ok(KEEPER_KEY_SPECS.some(s => s.base === HUD_TIPS_KEY && !s.worldTied), 'HUD_TIPS_KEY is in KEEPER_KEY_SPECS (per keeper)')
 
@@ -108,14 +108,11 @@ ok(/tipsHold=\{openingDue \|\| !!talk \|\| errBirth === null \|\| birthRitual \|
 for (const t of ['where', 'marks', 'deeds', 'gun']) ok(new RegExp(`tip: '${t}'`).test(page), `the continent tags the ${t} chip`)
 
 // ── M540 (Alex 12-10): the old first-load paragraph, as MOMENT tips ──
-// the plot page's paragraph as it shipped before M515 s3 (689f25dec^): every moment tip is its words, verbatim, less the clauses
-// that had gone false (the R tap now swaps guns; F is the mana skin)
-const OLD = "The gate ahead is the fold map: travel to the Wilds, your waymarks, or out through a city's door in Athernyx. Gregory, at Moonwell Glade in the Wilds, sells the ground under the mist. In the Wilds the Hollows wander: R draws the Repeater (tap again to reload, hold R to put it away), click to shoot, walk over grey matter to take it. Hands free, click a tree to prune it. F plants a waymark, H walks home, I opens your bag."
-const OLD_LESS = OLD.replace(' (tap again to reload, hold R to put it away)', '').replace('F plants a waymark, H walks home, I opens your bag.', 'H walks home. I opens your bag.')
-for (const id of MOMENT_TIPS) ok(OLD_LESS.includes(HUD_TIPS[id]), `moment tip ${id} is the old sentence verbatim (${HUD_TIPS[id]})`)
-ok(MOMENT_TIPS.length === 6 && MOMENT_TIPS.every(id => HUD_TIP_ORDER.indexOf(id) > HUD_TIP_ORDER.indexOf('gun')), 'six moment tips, queued after the chip tips')
+// lark 12-10d F (SIGNED Alex 12-10, MAIN) replaced the old paragraph's verbatim sentences: the words are diffed against the canon
+// file in shared/lines-12-10d.test.ts (this file keeps the shape: one line each, queued after the chip tips, no placeholder marker)
+ok(MOMENT_TIPS.length === 7 && MOMENT_TIPS.every(id => HUD_TIP_ORDER.indexOf(id) > HUD_TIP_ORDER.indexOf('gun')), 'seven moment tips (12-10d F + F2 waymark), queued after the chip tips')
 const tipsSrc = readFileSync(new URL('./hud-tips.ts', import.meta.url), 'utf8')
-for (const id of MOMENT_TIPS) ok(new RegExp(`\\n  ${id}: .*// lark: M540`).test(tipsSrc), `moment tip ${id} is marked // lark: in code`)
+for (const id of MOMENT_TIPS) ok(new RegExp(`\\n  ${id}: .*// signed 12-10d F`).test(tipsSrc) && !HUD_TIPS[id].includes('\n'), `moment tip ${id} is marked signed (12-10d) in code, one line`)
 // triggers
 const AT = { zone: 'plot' as const, crucible: false, near: null, prompt: null, treePrompt: false, bagGrew: false }
 ok(momentsOf(AT).length === 0, 'standing on the plot, nothing in reach: no moment (nothing at first load)')
@@ -129,7 +126,7 @@ ok(momentsOf({ ...AT, bagGrew: true }).join() === 'bag', 'something landed in th
 // a moment tip outlives its moment once up (walking past a gate), and a long one stays up long enough to read
 const mg = step({ id: 'gate', shownMs: 500, gapMs: 0 }, { present: [], tips: NB, hold: false, dtMs: 100 })
 ok(mg.run.id === 'gate' && mg.run.shownMs === 600, 'moment gone: the moment tip stays up')
-ok(tipMs('gate') > TIP_MS && tipMs('clock') === TIP_MS && tipMs('home') === TIP_MS, 'a long moment line stays up longer; chip tips keep TIP_MS')
+ok(tipMs('hollows') > TIP_MS && tipMs('clock') === TIP_MS && tipMs('home') === TIP_MS, 'a long moment line stays up longer (12-10d: hollows is the long one now); chip tips keep TIP_MS')
 const mr = step({ id: 'gate', shownMs: tipMs('gate') - 1, gapMs: 0 }, { present: [], tips: NB, hold: false, dtMs: 1 })
 ok(mr.retire === 'gate', 'the moment tip retires after its own time')
 // once only, newborns only: a moment that comes again after retiring shows nothing; an existing keeper never sees one

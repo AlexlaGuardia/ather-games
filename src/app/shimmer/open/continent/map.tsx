@@ -467,7 +467,7 @@ export function ContinentMap({ map, track, onClose, atherTab = true }: { map: Co
         </div>
         <div style={{ color: H.inkSoft, fontSize: 12, textAlign: 'center' }}>
           <span style={{ color: H.ink, fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>{pct.toFixed(side === 'ather' ? 2 : 1)}%</span>{' '}
-          {side === 'ather' ? <>of the Ather walked · tap a waystone to step through · </> : <>of the continent inked · tap a lit door to step through · </>}<span style={{ letterSpacing: '0.18em', textTransform: 'uppercase', fontSize: 10 }}>M / Esc close</span>
+          {side === 'ather' ? <>of the Ather walked · click a waymark to step through · </> : <>of the continent inked · click a lit door to step through · </>}<span style={{ letterSpacing: '0.18em', textTransform: 'uppercase', fontSize: 10 }}>M / Esc close</span>
         </div>
       </div>
     </HearthFrame>

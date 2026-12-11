@@ -18,6 +18,7 @@ import { VEYRA_NAME } from '../shared/veyra-lines'
 import { MOREL_NAME, moveCardKeys, MOVE_CARD_PAD, LOOK_CARD_KEY, LOOK_CARD_PAD, MENU_CARD, menuCardPad, gloveCardKey, gloveCardPad } from '../shared/station-open-lines'
 import { freshOpen, stepOpen, OPEN_LINE, cardOf, walking, introHeard, talking, held, walkPathST, alongPath, besideSpawn, repeaterOut, gloveCardOn, calmAfter, morelSpeaks, type OpenState, type OpenCard, type Speaker } from './station-open'
 import { CAST_KEY, castMoves } from '../shared/casting'
+import { armTeachCast } from '../shared/teach-cast'   // lark 12-10d D6
 import { getLoadout } from '../shared/loadout'
 import { getKeymap, keyFor, keyName } from '../shared/keymap'
 import { toW, SIDE_T, COUNTER_W, VEYRA_ST, type HallFrame } from './station-cut'
@@ -57,7 +58,7 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
         for (const dx of [-0.35, 0.35]) for (const dz of [-0.35, 0.35]) for (const dy of [0, 1.8]) { v.set(f.position.x + dx, f.position.y + dy, f.position.z + dz).project(camera); if (v.z > 1) behind = true; x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y) }
         return { x0, x1, y0, y1, behind } } }
     talkLive = true
-    return () => { window.removeEventListener('keydown', k); onUi(null); setGemTalk(false); setSpineSpotOver('veyra', null); talkLive = false; handLive = false }
+    return () => { window.removeEventListener('keydown', k); armTeachCast(false); onUi(null); setGemTalk(false); setSpineSpotOver('veyra', null); talkLive = false; handLive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, spawn])
   const menuRef = useRef(false); menuRef.current = !!menu
@@ -86,6 +87,7 @@ export function StationOpening({ spawn, F, ground, focus, place, seated, onUi, o
     // M516: the opening's own record of the settle's release (a probe for the check, not player-facing): real s waited + the steady run at the release frame
     if (was.settle && !s.settle && s.step === 'open-1') (window as unknown as { __openRelease?: unknown }).__openRelease = { waited: was.settle.waited + raw, calm: calmAfter(was.settle.calm, raw) }
     handLive = repeaterOut(s)
+    armTeachCast(s.step === 'glove' || s.step === 'hand' || s.step === 'menu')   // lark 12-10d D6: the glove card's X cast gets the signed teach line (once)
     st.current = s
     if (introHeard(s) && !introHeard(was)) { const sp = getSpine(); if (sp) putSpine(heardIntro(sp)) }
     if (fig.current) setSpineSpotOver('veyra', { zone: 'continent', x: fig.current.position.x, z: fig.current.position.z })

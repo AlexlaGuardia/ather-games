@@ -13,15 +13,16 @@ export interface StationLine extends CourseLine { reply?: string }
 export const T9_RETURN: readonly StationLine[] = [
   { scene: 'She sees you coming and puts the pen down.', line: 'Did he say where?', reply: 'No.' },
   { line: 'No. He wouldn\'t. Not to me.' },
-  { line: 'And the ship? — Don\'t answer. I know the state of it.' },
+  { line: 'And the ship? Don\'t answer. I know the state of it.' },   // lark 12-10d D2 re-sign (no em dash)
   { line: 'It needs a part. Parts need hands. Hollis keeps the manatech shop here in Rune Hold.' },
   { line: 'Go and ask him.' },
 ]
 /** T10 The gate in the square [trigger: station:veyra-gate] fires after T9; then the map opens, Gale Haven is uncovered */
+// lark 12-10d D1 re-sign (SIGNED Alex 12-10, MAIN): Veyra points, Hollis explains (his 12-10c lines keep the Sky Port and the
+// gate route), Veyra owns the gate's warning. T10.2 is cut; the signed scene stays between the first line and the warning.
 export const T10_GATE: readonly StationLine[] = [
-  { line: "Hollis can't manage it alone. The parts for a ship are sold in Gale Haven, at the Sky Port." },
-  { line: "The old gate in the square skips you across. It's the short way." },
-  { scene: "She taps the map on her desk, once, at a spot you can't make out.", line: "Nobody asks what's on the other side. I'd not make a habit of it." },
+  { line: 'Hollis will tell you what it needs. The parts are in Gale Haven.' },
+  { scene: "She taps the map on her desk, once, at a spot you can't make out.", line: "Nobody asks what's on the other side of the old gate. I'd not make a habit of it." },
 ]
 /** T10 [trigger: map:unlock-galehaven] the map opens */
 export const T10_MAP = 'Map updated. Gale Haven.'

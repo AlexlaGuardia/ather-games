@@ -16,7 +16,7 @@ if (existsSync(A) && existsSync(C)) {
   ok(main(a, 'act4:quest-hollis') === `QUEST: ${ACT4_QUEST_HOLLIS}`, `F3 hollis quest (${main(a, 'act4:quest-hollis')})`)
   ok(main(a, 'act4:quest-gate') === `QUEST: ${ACT4_QUEST_GATE}`, `F3 gate quest (${main(a, 'act4:quest-gate')})`)
   ok(main(a, 'station:veyra-return') === T9_RETURN[0].scene, `F2 T9 scene (${T9_RETURN[0].scene})`)
-  ok(main(a, 'station:veyra-gate') === T10_GATE[2].scene, `F2 T10 scene (${T10_GATE[2].scene})`)
+  ok(main(a, 'station:veyra-gate') === T10_GATE[1].scene, `F2 T10 scene (${T10_GATE[1].scene})`   /* lark 12-10d D1: T10.2 cut, the scene is on the warning (now [1]) */)
   ok([...T9_RETURN, ...T10_GATE].every(l => !/the Player/i.test(`${l.scene ?? ''} ${l.line}`)), 'F2 no "the Player" printed in T9/T10')
   const talk = [...c.matchAll(/^\| (\d) \| HOLLIS: (.+?) \| HOLLIS: .+? \|$/gm)].map(m => m[2])
   ok(JSON.stringify(talk) === JSON.stringify(ACT4_HOLLIS_TALK), `12-10c (a) the four lines (${talk.length})`)

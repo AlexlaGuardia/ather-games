@@ -14,8 +14,9 @@ import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
+import { GO_ON } from '../src/app/shimmer/open/ather/spine-greg'   // lark 12-10d D3: the T11 scene box's go-on
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
-import { ACT4_QUEST_ARCH_PLACEHOLDER } from '../src/app/shimmer/open/shared/act4-hollis-lines'   // BETA M536
+import { ACT4_QUEST_ARCH } from '../src/app/shimmer/open/shared/act4-hollis-lines'   // BETA M536
 import { T11, T11_SCENE, WHERE_BOUND, WHERE_ANSWER, T12, T12_SCENE, SPLIT_MAIN, SPLIT_ASK, T13, T13_SCENE, TAKECARE_BARK, T14, T14_SCENE, STAY, STAY_YES, STAY_NO, HUB_OPEN, GATE_PROMPT } from '../src/app/shimmer/open/shared/spine-gate-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m402-s4-2026-12-04'); mkdirSync(out, { recursive: true })
@@ -95,10 +96,14 @@ try {
   ok(await poll(async () => (await A('zone')) === 'glade', 90000), `in the Glade (zone ${await A('zone')})`)
   ok((await S())?.glade === true && (await T()) === 'greg', `glade:arrive recorded, marker on Greg (${await T()})`)
   ok(!/spinegate/.test(p.url()), 'the param is dropped from the URL')
-  // T11 opens by itself
-  ok((await hear(T11[0])) === T11[0], `T11 opens on its own: "${await bubble()}"`)
-  ok((await scene()) === T11_SCENE, 'T11 scene word for word')
-  await sleep(800); await shot('b-t11.png')
+  // T11 opens by itself. lark 12-10d D3 (signed): its scene is its OWN narrator box (no nameplate), a tap goes on, then Greg's
+  // bubble holds only his line, plated Greg
+  ok(await poll(async () => (await scene()) === T11_SCENE, 8000), `T11 opens on its own, the scene word for word (${JSON.stringify(await scene())})`)
+  ok(await p.evaluate(() => !document.querySelector('[data-talk-bubble] [data-talk-name]')), 'D3: the scene box has no nameplate')
+  await sleep(800); await shot('b-t11-scene.png')
+  await pick(GO_ON); ok((await hear(T11[0])) === T11[0] && (await scene()) === '', `T11 line 1 alone: "${await bubble()}"`)
+  ok(await p.evaluate(() => document.querySelector('[data-talk-bubble] [data-talk-name]')?.textContent) === 'Greg', 'D3: his nameplate reads Greg')
+  await sleep(600); await shot('b-t11.png')
   await pick(ANSWERS.more); ok((await hear(T11[1])) === T11[1], 'T11 line 2')
   await pick(ANSWERS.more); ok((await hear(WHERE_BOUND)) === WHERE_BOUND && JSON.stringify(await opts()) === JSON.stringify([WHERE_ANSWER]), 'where bound? > Gale Haven.')
   await pick(WHERE_ANSWER); ok((await hear(T12[0])) === T12[0], 'T12 line 1')
@@ -117,10 +122,10 @@ try {
   const t536 = Date.now(); let q536 = '', b536 = ''
   while (Date.now() - t536 < 2000) {
     q536 = await p.evaluate(() => document.querySelector('[data-hud="objective"]')?.textContent ?? '').catch(() => ''); b536 = String((await p.evaluate(() => (window as any).__tutBeat?.()).catch(() => null))?.beat)
-    if (q536.includes(ACT4_QUEST_ARCH_PLACEHOLDER) && b536 === 'spine:greg-gate') break
+    if (q536.includes(ACT4_QUEST_ARCH) && b536 === 'spine:greg-gate') break
     await sleep(150)
   }
-  ok(q536.includes(ACT4_QUEST_ARCH_PLACEHOLDER), `M536: the quest line within 2 s of the talk closing: "${q536}" (${Date.now() - t536} ms)`)
+  ok(q536.includes(ACT4_QUEST_ARCH), `M536: the quest line within 2 s of the talk closing: "${q536}" (${Date.now() - t536} ms)`)
   ok(b536 === 'spine:greg-gate', 'the \'!\' + trail points at his garden gate (M536: within the same 2 s)')
   await dismissStartCard(p).catch(() => false); await sleep(1500); await shot('e-marker-garden-gate.png')
   await A('open', 'greg'); ok((await hear(TAKECARE_BARK)) === TAKECARE_BARK, 'a re-talk: the take-care bark')
@@ -131,7 +136,8 @@ try {
   await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 }).catch(() => {})
   await dismissStartCard(p).catch(() => false)
   ok(await poll(async () => (await A('zone')) === 'glade', 90000) && (await S())?.split === null, `back at the split (zone ${await A('zone')}, split ${(await S())?.split})`)
-  await A('open', 'greg'); ok((await hear(T11[0])) === T11[0], 'a re-talk before the split: T11 again')
+  await A('open', 'greg'); ok(await poll(async () => (await scene()) === T11_SCENE, 8000), 'a re-talk before the split: T11 again (the scene box)')
+  await pick(GO_ON); ok((await hear(T11[0])) === T11[0], 'then T11 line 1')
   await pick(ANSWERS.more); await pick(ANSWERS.more); await pick(WHERE_ANSWER); await pick(ANSWERS.more)
   ok(await pick(SPLIT_ASK), 'What is this place?')
   ok((await hear(T14[0])) === T14[0], 'T14 line 1')

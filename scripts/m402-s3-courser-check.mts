@@ -213,11 +213,10 @@ try {
   ok(await click('No.'), 'the Player answers "No."'); await sleep(600)
   ok(/No\. He wouldn't\. Not to me\./.test(await text()), 'T9: "No. He wouldn\'t. Not to me."')
   for (let i = 0; i < 4; i++) { await click('…'); await sleep(450) }
-  ok(/The parts for a ship are sold in Gale Haven, at the Sky Port\./.test(await text()), 'T10: Gale Haven, the Sky Port')
-  await click('…'); await sleep(450)
-  ok(/The old gate in the square skips you across\./.test(await text()), 'T10: the old gate in the square')
+  ok(/Hollis will tell you what it needs\. The parts are in Gale Haven\./.test(await text()), 'T10.1: Hollis, Gale Haven (lark 12-10d D1 re-sign)')
   await click('…'); await sleep(600)
   const t10 = await text()
+  ok(/Nobody asks what's on the other side of the old gate\. I'd not make a habit of it\./.test(t10), 'T10.3: the old gate\'s warning (12-10d D1; T10.2 cut)')
   ok(t10.includes(`She taps the map on her desk, once, in a place ${who} can't read.`), 'T10 scene with the chosen name')
   await shot('i-t10.png')
   await click('…')

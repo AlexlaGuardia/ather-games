@@ -878,7 +878,7 @@ function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePic
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
             {t === 'walls' ? WALL_MAT_ORDER.map(m => {
               const have = countOf(inv, WALL_MATS[m].item), open = lvl >= WOOD_GATE[m] || have > 0
-              const sub = !isWood(m) ? `${have} ${itemDef(WALL_MATS[m].item).name}${paintable(m) ? ' · any colour' : ' · set colour'}` : open ? `${have} planks · set colour` : `Forestry ${WOOD_GATE[m]} · saw at your Woodwork Pad`
+              const sub = !isWood(m) ? `${have} ${itemDef(WALL_MATS[m].item).name}${m === 'stucco' && have === 0 ? ' · mix at a Stone Pad' /* lark 12-10d A1b */ : paintable(m) ? ' · any colour' : ' · set colour'}` : open ? `${have} planks · set colour` : `Forestry ${WOOD_GATE[m]} · saw at your Woodwork Pad`
               return card(`walls:${m}`, WALL_MATS[m].name, sd(sub, storedCount(stored, `wall:${m}`)), true, () => pick('walls', m), WALL_MATS[m].color)   // a plan needs no materials to draw: the list is paid at Build
             }) : FLOOR_PAT_ORDER.map(f => card(`paint:${f}`, FLOOR_PATS[f].name, sd(`${countOf(inv, FLOOR_PATS[f].item)} ${itemDef(FLOOR_PATS[f].item).name} · any colour`, storedCount(stored, `deck:${f}`)), true, () => pick('paint', undefined, f), FLOOR_PATS[f].color))}
           </div>
@@ -950,8 +950,8 @@ function WallTools({ owned, cat, onCat }: { owned: React.MutableRefObject<Readon
             {t === 'stairs' && <StairShape btn={btn} />}
             {(t === 'walls' || t === 'column' || t === 'stairs') && WALL_MAT_ORDER.map(m => (
         <button key={m} type="button" data-wall-mat={m} title={`${WALL_MATS[m].name} · ${countOf(inv, WALL_MATS[m].item)} ${itemDef(WALL_MATS[m].item).name}`} onClick={() => { wallMat = m; wdEmit() }}
-          style={{ ...btn(false), flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 5, textTransform: 'none', letterSpacing: 0, boxShadow: mat === m ? `inset 0 0 0 2px ${H.ink}` : `inset 0 0 0 1px ${H.rule}` }}>
-          <i style={{ width: 14, height: 14, borderRadius: 3, background: WALL_MATS[m].color, display: 'inline-block' }} />{countOf(inv, WALL_MATS[m].item)}
+          style={{ ...btn(false), flex: '0 0 auto', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 2, textTransform: 'none', letterSpacing: 0, boxShadow: mat === m ? `inset 0 0 0 2px ${H.ink}` : `inset 0 0 0 1px ${H.rule}` }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><i style={{ width: 14, height: 14, borderRadius: 3, background: WALL_MATS[m].color, display: 'inline-block' }} />{countOf(inv, WALL_MATS[m].item)}</span><span data-wall-mat-name style={{ fontSize: 9.5, lineHeight: 1, fontWeight: 600, opacity: 0.8 }}>{WALL_MATS[m].name}</span>
         </button>
       ))}
           </div>
@@ -983,8 +983,8 @@ function WallTools({ owned, cat, onCat }: { owned: React.MutableRefObject<Readon
       </div>}
       {(t === 'walls' || t === 'column' || t === 'stairs') && WALL_MAT_ORDER.map(m => (
         <button key={m} type="button" data-wall-mat={m} title={`${WALL_MATS[m].name} · ${countOf(inv, WALL_MATS[m].item)} ${itemDef(WALL_MATS[m].item).name}`} onClick={() => { wallMat = m; wdEmit() }}
-          style={{ ...btn(false), display: 'flex', alignItems: 'center', gap: 5, textTransform: 'none', letterSpacing: 0, boxShadow: mat === m ? `inset 0 0 0 2px ${H.ink}` : `inset 0 0 0 1px ${H.rule}` }}>
-          <i style={{ width: 14, height: 14, borderRadius: 3, background: WALL_MATS[m].color, display: 'inline-block' }} />{countOf(inv, WALL_MATS[m].item)}
+          style={{ ...btn(false), display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 2, textTransform: 'none', letterSpacing: 0, boxShadow: mat === m ? `inset 0 0 0 2px ${H.ink}` : `inset 0 0 0 1px ${H.rule}` }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><i style={{ width: 14, height: 14, borderRadius: 3, background: WALL_MATS[m].color, display: 'inline-block' }} />{countOf(inv, WALL_MATS[m].item)}</span><span data-wall-mat-name style={{ fontSize: 9.5, lineHeight: 1, fontWeight: 600, opacity: 0.8 }}>{WALL_MATS[m].name}</span>
         </button>
       ))}
       {houseOpen && <span data-house-options style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', flexBasis: '100%' }}>   {/* M315: the house's settings behind House, as on the phone */}
@@ -1059,7 +1059,7 @@ function anchorIfFree(q: number, w: number, d: number, floor = false): boolean {
   if (getPrefs().snap !== 0) return false
   setAnchor({ x: ghost.x, z: ghost.z, q, w, d, floor }); return true
 }
-function clearAnchor() { setAnchor(null); hudSay('Anchor cleared · the grid is the world\'s again', 'info', 2) }
+function clearAnchor() { setAnchor(null); hudSay('Lining up on the grid again.', 'info', 2) }   // lark 12-10d A5 (signed)
 const useAnchor = () => useSyncExternalStore(subscribeAnchor, getAnchor, () => null)
 /** one turn of what is being placed: rooms a quarter, furniture + Keepstones by the chosen step */
 const turnOnce = (p: NonNullable<Placing>): NonNullable<Placing> => ({ ...p, q: p.kind === 'piece' || p.kind === 'chest' ? turnQ(p.q, getPrefs().step) : (p.q + 1) % 4 }) as NonNullable<Placing>
@@ -1119,7 +1119,7 @@ function confirmPlace(owned: ReadonlySet<string>) {
     const kind = placing.kind, r = planRoom(getW(), owned, kind, ghost.x, ghost.z, placing.q, Date.now(), placing.from)
     if ('why' in r) { hudSay(r.why, 'info'); return }
     setWorks(r.works); setPlacing(null)
-    hudSay(`${ROOMS[kind].name} planned · Build on the plan card pays for it and raises it`, 'info', 5)   // placeholder words, @lark
+    hudSay(`${ROOMS[kind].name} planned. Build pays for it and raises it.`, 'info', 5)   // lark 12-10d C1 (signed)
     return
   }
   const r = place(getW(), owned, getInv(), placing.kind, ghost.x, ghost.z, placing.q, Date.now(), getB())
@@ -1129,7 +1129,7 @@ function confirmPlace(owned: ReadonlySet<string>) {
   const st = r.room.kind === 'farm' && farmStarterOn(loadTut()) ? grantStarter(currentFarm(), r.works, r.room.id) : null
   if (st) setFarm(st.sv)
   setWorks(st ? st.works : r.works)
-  hudSay(`${ROOMS[r.room.kind].name} · the scaffolding is up. Ready in ${Math.round(ROOMS[r.room.kind].raiseMs / 1000)} s.${st?.given ? ' A packet of seeds waits in its store.' : ''}`, 'item', 5)
+  hudSay(`${ROOMS[r.room.kind].name} · rising. Ready in ${Math.round(ROOMS[r.room.kind].raiseMs / 1000)} s.${st?.given ? ' A packet of seeds waits in its store.' : ''}`, 'item', 5)
 }
 
 /** While placing: R turns, E / Enter sets, Esc cancels. Capture phase, so the page's own E never sees these keys.
@@ -1791,7 +1791,7 @@ export function TablePanel({ owned, onClose }: { owned: ReadonlySet<string>; onC
     <HearthFrame title="The planning table" maxWidth={560} onClose={onClose} fixed dataPanel="planning-table">
       <div style={{ padding: '26px 16px 14px', display: 'grid', gap: 10 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'stretch', minWidth: 0 }}>
-          <button type="button" data-act="plan" onClick={() => { startBuild(null); onClose(); hudSay(window.matchMedia?.('(pointer: coarse)').matches ? 'Planning · drag to move · pinch to zoom' : 'Planning · drag or WASD to move · wheel zooms · Q Z turn · Esc lands', 'info', 8) }}
+          <button type="button" data-act="plan" onClick={() => { startBuild(null); onClose(); hudSay(window.matchMedia?.('(pointer: coarse)').matches ? 'Planning · drag to move · pinch to zoom' : 'Planning · drag or WASD to move · wheel zooms · Q Z · turn the view · Esc lands', 'info', 8) }}
             style={{ flex: '0 0 auto', width: 92, border: 0, borderRadius: 14, cursor: 'pointer', background: '#e0823f', color: '#fff', ...hearthDisplay, fontSize: 18, fontWeight: 700, letterSpacing: '0.08em', boxShadow: '0 2px 8px rgba(0,0,0,.2)' }}>
             PLAN
           </button>
@@ -1868,6 +1868,7 @@ function PlanBom({ slim = false }: { slim?: boolean }) {
     <span data-act="cancel-plan-yes"><HearthButton small primary onClick={cancel}>Throw it away</HearthButton></span>
   </>
   const build = () => {
+    const roomed = bom.rooms > 0   // lark 12-10d A4: 'The house stands.' only when the plan enclosed a room
     const c = currentWorks(), r = buildWithStore(c, getInv(), getB())   // M47: every level's draft; M144: the store's pieces first
     if (!r.ok) { hudSay(r.why, 'info'); return }
     setInv(r.inv); if (r.bank) setBank(r.bank)
@@ -1876,7 +1877,7 @@ function PlanBom({ slim = false }: { slim?: boolean }) {
     for (const room of r.raised) if (room.kind === 'farm' && farmStarterOn(loadTut())) { const st = grantStarter(sv, works, room.id); if (st.given) { sv = st.sv; works = st.works; seeds = true } }
     if (seeds) setFarm(sv)
     setWorks(works)
-    hudSay(r.raised.length ? `Built. ${r.raised.length === 1 ? `The ${ROOMS[r.raised[0].kind].name} scaffolding is up` : `${r.raised.length} Pads' scaffolding is up`}.${seeds ? ' A packet of seeds waits in its store.' : ''}` : 'Built. The house stands.', 'item')   // placeholder words, @lark
+    hudSay(r.raised.length ? `Built. ${r.raised.length === 1 ? `The ${ROOMS[r.raised[0].kind].name} rises in ${Math.round(ROOMS[r.raised[0].kind].raiseMs / 1000)} s.` : `${r.raised.length} Pads are rising.`}${seeds ? ' A packet of seeds waits in its store.' : ''}` : roomed ? 'Built. The house stands.' : 'Built.', 'item')   // lark 12-10d C7 + A4 (signed)
   }
   if (slim) {
     // PHONE (11-21): one slim line above the bottom HUD (rendered OUTSIDE the transformed build bar, so 'fixed' means the screen):
@@ -1909,8 +1910,8 @@ function PlanBom({ slim = false }: { slim?: boolean }) {
       ))}
       {bom.stored > 0 && <div data-bom-stored={bom.stored} style={{ fontSize: 11.5, color: H.inkSoft }}>{bom.stored} piece{bom.stored === 1 ? '' : 's'} from the store (nothing to pay for {bom.stored === 1 ? 'it' : 'them'})</div>}
       {bom.set.length > 0 && <div data-bom-set style={{ fontSize: 11.5, color: H.inkSoft }}>{bom.set.map(c => `${c.n} x ${FURNITURE[c.id].name}`).join(' · ')}</div>}
-      {bom.pads.length > 0 && <div data-bom-pads={bom.pads.map(c => `${c.id}:${c.n}`).join(',')} style={{ fontSize: 11.5, color: H.inkSoft }}>{bom.pads.map(c => `${c.n} x ${ROOMS[c.id as RoomKind].name}`).join(' · ')}</div>}   {/* M531 */}
-      <div style={{ fontSize: 11.5, color: H.inkSoft }}>{edit ? 'Editing: Erase takes planned pieces out, the other tools add.' : bom.ok ? 'Everything is here.' : 'Planks: Woodwork Pad. Bricks and panes: Stone Pad.'}</div>
+      {bom.pads.length > 0 && <div data-bom-pads={bom.pads.map(c => `${c.id}:${c.n}`).join(',')} style={{ fontSize: 11.5, color: H.inkSoft }}>{bom.pads.map(c => `${c.n} ${ROOMS[c.id as RoomKind].name}${c.n === 1 ? '' : 's'}`).join(' · ')}</div>}   {/* M531 */}
+      <div style={{ fontSize: 11.5, color: H.inkSoft }}>{edit ? 'Editing: Erase takes planned pieces out, the other tools add.' : bom.ok ? 'Everything is here.' : 'Planks: Woodwork Pad. Bricks, stucco and panes: Stone Pad.'}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         {ask && planned ? askRow : <>{planActs}<span style={{ flex: 1 }} />
         <span data-act="build-plan"><HearthButton primary disabled={!bom.ok} onClick={build}>Build</HearthButton></span></>}
@@ -1919,7 +1920,7 @@ function PlanBom({ slim = false }: { slim?: boolean }) {
   )
 }
 /** M210 s1 (Alex 11-26): where the hotbar was, a big 'Back to the garden' and a few key guides (placeholder words, @lark) */
-export const PLAN_GUIDES = { back: 'Back to the garden', desk: ['E · catalog', 'R · turn', 'WASD · move', 'wheel · zoom', 'Esc · back'], touch: ['Catalog · pick a piece', 'drag · move', 'pinch · zoom'] } as const
+export const PLAN_GUIDES = { back: 'Back to the garden', desk: ['E · catalog', 'R · turn the piece', 'WASD · move', 'wheel · zoom', 'Esc · back'], touch: ['Catalog · pick a piece', 'drag · move', 'pinch · zoom'] } as const
 function PlanBack({ touchy }: { touchy: boolean }) {
   return (
     <div data-plan-back style={{ position: 'fixed', bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)', zIndex: 42, pointerEvents: 'none', display: 'grid', justifyItems: 'center', gap: 6, width: 'min(520px, calc(100vw - 32px))' }}>
@@ -1973,7 +1974,7 @@ export function BuildBar({ owned }: { owned: ReadonlySet<string> }) {
       {tool === 'blueprint' && <BlueprintBar />}
       <DownAsk />
       {sel && <BuildCard k={sel} onBuilt={() => setSel(null)} />}
-      {!p && !sel && <div data-build-hint data-erase-target={tool === 'erase' ? aim?.kind ?? '' : undefined} style={{ justifySelf: 'center', fontSize: 11.5, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.6)', pointerEvents: 'none' }}>{tool === 'walls' ? `Drag along the grid to draw ${rail ? 'a railing (1 m, a third the cost)' : 'a plan'} · it costs nothing until you Build · ${touchy ? 'two fingers move the view' : 'right-drag or WASD moves the view'}` : tool === 'erase' ? (aim ? `Erase: ${aim.name} · click to take it away` : ERASE_IDLE_HINT) : tool === 'floor' ? `Drag a rectangle of open floor in the picked pattern: a patio on the ground, a balcony upstairs (held by a wall, column or room under it, 1 m past at most) · drag from floor already down to take it up` : tool === 'column' ? 'Tap a grid corner for a column (pick its material) · tap a column to take it away' : tool === 'stairs' ? `Tap a cell: stairs climb one floor, away from you (${touchy ? 'turn the view' : 'Q / Z turns the view'} to turn them) · tap stairs to take them away` : tool === 'door' ? 'Tap a wall for a 2 m doorway · tap a door to fill it in' : tool === 'window' ? 'Tap a wall for a window · tap it again to fill it in' : tool === 'paint' ? `Pick a pattern and a colour, then tap a floor (the whole room) or a stucco wall · ${touchy ? 'long-press' : 'right-click'} paints everything connected. Wood and brick keep their own colour` : <>Pick something to build{touchy ? '' : ' · drag to move · wheel to zoom · WASD · Q Z turn'}</>}</div>}
+      {!p && !sel && <div data-build-hint data-erase-target={tool === 'erase' ? aim?.kind ?? '' : undefined} style={{ justifySelf: 'center', fontSize: 11.5, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.6)', pointerEvents: 'none' }}>{tool === 'walls' ? `Drag along the grid to draw ${rail ? 'a railing (1 m, a third the cost)' : 'a plan'} · it costs nothing until you Build · ${touchy ? 'two fingers move the view' : 'right-drag or WASD moves the view'}` : tool === 'erase' ? (aim ? `Erase: ${aim.name} · click to take it away` : ERASE_IDLE_HINT) : tool === 'floor' ? `Drag a rectangle of open floor in the picked pattern: a patio on the ground, a balcony upstairs (held by a wall, column or room under it, 1 m past at most) · drag from floor already down to take it up` : tool === 'column' ? 'Tap a grid corner for a column (pick its material) · tap a column to take it away' : tool === 'stairs' ? `Tap a cell: stairs climb one floor, away from you (${touchy ? 'turn the view' : 'Q / Z turns the view'} to turn them) · tap stairs to take them away` : tool === 'door' ? 'Tap a wall for a 2 m doorway · tap a door to fill it in' : tool === 'window' ? 'Tap a wall for a window · tap it again to fill it in' : tool === 'paint' ? `Pick a pattern and a colour, then tap a floor (the whole room) or a stucco wall · ${touchy ? 'long-press' : 'right-click'} paints everything connected. Wood and brick keep their own colour` : <>Pick something to build{touchy ? '' : ' · drag to move · wheel to zoom · WASD · Q Z · turn the view'   /* lark 12-10d A3b */}</>}</div>}
     </div>
     </>
   )

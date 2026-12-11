@@ -8,7 +8,7 @@ import { ACTS, COURSE_PAR, MISS_PENALTY, advance, arriveYard, readNote, inspectS
 import { T1_START, T1_BARK, T2_DONE, T3_SLOW, T3_AGAIN, T4_MARKER, T4_BARK } from './station-course-lines'
 import { courseAt, courseBoxes, layCourse, startRun, stepRun, runFinished, hitPlate, missedPlates, PLATE_COUNT } from '../continent/station-course'
 import { freshTut, legacyTut } from '../ather/glade-tutorial'
-import { ACT4_QUEST_ARCH_PLACEHOLDER } from './act4-hollis-lines'   // M536
+import { ACT4_QUEST_ARCH } from './act4-hollis-lines'   // M536
 import { YARD_MAIL, MAIL_RIFLE, MAIL_KEYS, MAIL_NOTE, COURSER_KEYS, T5_SCENE, T5_NARRATION, T5_QUEST, T6_PROMPT, T6_SCENE, T6_RIFLE, T6_KEYS, T6_NOTE,
   T7_NOTE, T7_SIGN, T7_DESC, T7_QUEST, T8_PROMPT, T8_SCENE, T8_NARRATION, T8_QUEST, T8_COURSER } from './spine-yard-lines'
 import { emptyMail, deliver, takeAll } from './mailbox'
@@ -128,6 +128,7 @@ ok(away.fx === -1 || Math.abs(away.fz) === 1, 'the lane avoids the road')
 
 // (H) the signed lines, word for word (lark 12-03i: MAIN everywhere, T4 = ALT)
 const CANON = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03i.md'
+const CANON_10D = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-10d.md'   // lark 12-10d D1/D2 re-signs + E
 if (existsSync(CANON)) {
   const md = readFileSync(CANON, 'utf8')
   ok(/^\*\*SIGNED by Alex 2026-12-03/m.test(md) && /T4 = ALT/.test(md), 'batch SIGNED, T4 = ALT')
@@ -196,13 +197,16 @@ if (existsSync(CANON)) {
   const veyra = (t: string) => [...t.matchAll(/^VEYRA: (.+)$/gm)].map(m => m[1])
   const scenes = (t: string) => [...t.matchAll(/^\[SCENE: (.+)\]$/gm)].map(m => m[1])
   const t9 = sec('T9 '), t10 = sec('T10 ').split('\n---')[0]
-  ok(JSON.stringify(veyra(t9)) === JSON.stringify(T9_RETURN.map(l => l.line)), 'T9 lines')
+  // lark 12-10d D2 re-signs T9.3 (no em dash) and D1 re-signs T10 (T10.2 cut): 03i's other lines stand, the re-signed ones read 12-10d
+  const d10 = existsSync(CANON_10D) ? readFileSync(CANON_10D, 'utf8') : ''
+  const re = (row: string) => { const m = d10.match(new RegExp(`^\\| ${row} \\| [^|]+ \\| VEYRA: (.+?) \\|`, 'm')); return m ? m[1] : null }
+  ok(JSON.stringify(veyra(t9).map((l, i) => (i === 2 ? (d10.match(/^\| VEYRA: And the ship\? — .+? \| VEYRA: (.+?) \|/m)?.[1] ?? l) : l))) === JSON.stringify(T9_RETURN.map(l => l.line)), 'T9 lines (T9.3 = 12-10d D2 MAIN)')
   // M523 s3: the scene lines are now lark 12-10a F2 (signed 12-10; act4-hollis-lines.test.ts diffs the words): 03i's own scene
   // sits on the same line, with its 'the Player' token rewritten as 'you'
   ok(scenes(t9).length === 1 && T9_RETURN.filter(l => l.scene).length === 1 && !!T9_RETURN[0].scene && /the Player/.test(scenes(t9)[0]), 'T9 scene: one, on her first line (12-10a F2 words)')
   ok(T9_RETURN[0].reply === 'No.' && t9.includes('> No.') && T9_RETURN.filter(l => l.reply).length === 1, 'T9 the Player\'s "No."')
-  ok(JSON.stringify(veyra(t10)) === JSON.stringify([...T10_GATE.map(l => l.line), T10_BARK]), 'T10 lines + bark')
-  ok(scenes(t10).length === 1 && T10_GATE.filter(l => l.scene).length === 1 && !!T10_GATE[2].scene && /the Player/.test(scenes(t10)[0]), 'T10 scene: one, on her third line (12-10a F2 words)')
+  ok(JSON.stringify([re('T10.1'), re('T10.3'), veyra(t10)[3]]) === JSON.stringify([...T10_GATE.map(l => l.line), T10_BARK]) && T10_GATE.length === 2, 'T10 lines (12-10d D1 MAIN, T10.2 cut) + bark (03i)')
+  ok(scenes(t10).length === 1 && T10_GATE.filter(l => l.scene).length === 1 && !!T10_GATE[1].scene && /the Player/.test(scenes(t10)[0]), 'T10 scene: one, on her third line (12-10a F2 words)')
   ok(t10.includes(`PROMPT: ${T10_MAP}`), 'T10 map prompt')
   ok(sceneFor(T9_RETURN[0].scene!, 'Ash') === 'She sees you coming and puts the pen down.', 'T9 scene: narration to the keeper, no name put in (M523 F2)')
 }
@@ -318,19 +322,19 @@ if (existsSync(CANON_K)) {
     return { s, lines, scenes, hub }
   }
   const main = walk(g, [WHERE_ANSWER, SPLIT_MAIN])
-  ok(main.lines.join('|') === [...T11, WHERE_BOUND, ...T12, ...T13].join('|'), 'S4 main: T11, where bound, T12, T13 in order')
+  ok(main.lines.join('|') === ['' /* lark 12-10d D3: T11's scene alone, a narrator box */, ...T11, WHERE_BOUND, ...T12, ...T13].join('|'), 'S4 main: T11, where bound, T12, T13 in order')
   ok(main.scenes.join('|') === [T11_SCENE, T12_SCENE, T13_SCENE].join('|'), 'S4 main: the three scenes')
   ok(main.s.split === 'main' && spineTarget(main.s) === 'greg-gate', 'S4 main: split=main, marker on Greg\'s garden gate')
   ok(spineGregStart(main.s)?.seg === 'bark' && spineGregNode(spineGregStart(main.s)!, { go: () => {}, split: () => {}, hub: () => {}, hubLabels: { a: '', b: '' } }).line === TAKECARE_BARK, 'S4 main: a re-talk = the take-care bark')
   ok(chooseSplit(main.s, 'tour') === main.s, 'S4 the split is answered once')
   const tour = walk(g, [WHERE_ANSWER, SPLIT_ASK, STAY_YES, 'Spirits?'])
-  ok(tour.lines.join('|') === [...T11, WHERE_BOUND, ...T12, ...T14, STAY, HUB_OPEN].join('|'), 'S4 ask: T11, T12, T14, stay, the hub opener')
+  ok(tour.lines.join('|') === ['', ...T11, WHERE_BOUND, ...T12, ...T14, STAY, HUB_OPEN].join('|'), 'S4 ask: T11, T12, T14, stay, the hub opener')
   ok(tour.scenes.includes(T14_SCENE) && tour.s.split === 'tour' && tour.hub === 'spirits', 'S4 Lead on: split=tour, the hub hands into the live Beat 1 (Spirits?)')
   ok(spineTarget(tour.s) === 'tour' && spineGregStart(tour.s) === null, 'S4 tour sub-state: the live Beat 1 + tour lead (no spine spot, no spine talk)')
   const no = walk(g, [WHERE_ANSWER, SPLIT_ASK, STAY_NO])
   ok(no.lines[no.lines.length - 1] === STAY_NO_LINE && no.s.split === 'main' && spineTarget(no.s) === 'greg-gate', 'S4 Another time. rejoins the main line')
   // M536 (walk 4 N1): the tracker is never blank after the main line (it was null in the Glade): Greg's garden gate
-  ok(spineQuest(g) === null && spineQuest(main.s) === ACT4_QUEST_ARCH_PLACEHOLDER && spineQuest(tour.s) === null, 'M536 main: quest line = Greg\'s garden gate; before the split / on the tour none')
+  ok(spineQuest(g) === null && spineQuest(main.s) === ACT4_QUEST_ARCH && spineQuest(tour.s) === null, 'M536 main: quest line = Greg\'s garden gate; before the split / on the tour none')
   ok(parseSpine(JSON.parse(JSON.stringify(tour.s)))!.split === 'tour' && parseSpine({ ...tour.s, split: 'x' })!.split === null && parseSpine(JSON.parse(JSON.stringify(g)))!.glade, 'S4 glade + split survive the save')
   ok(spineAt(5).glade && spineAt(5).split === 'tour', 'S4 spinejump past act 4 = through the gate, on the tour')
   // Greg never names Kael in act 4 (G6); Ather side: no em dashes, no semicolons

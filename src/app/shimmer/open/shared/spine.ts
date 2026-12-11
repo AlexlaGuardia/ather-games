@@ -15,7 +15,7 @@ import { ACT1_QUEST_COURSE, ACT1_QUEST_COUNTER } from './act1-quest-lines'   // 
 import { ACT2_QUEST_DRIVE } from './act2-courser-lines'   // BETA M522 (lark 12-09c): 'Drive to the yard.' replaces M521's 'Go to the yard.'
 import { T5_QUEST, T7_QUEST, T8_QUEST } from './spine-yard-lines'
 import { QUEST_BACK, QUEST_CLIMB, QUEST_DEFEAT, QUEST_FIND } from './spine-champion-lines'
-import { ACT4_QUEST_HOLLIS, ACT4_QUEST_GATE, ACT4_QUEST_ARCH_PLACEHOLDER } from './act4-hollis-lines'   // M523 s3 (lark 12-10a F3, signed)
+import { ACT4_QUEST_HOLLIS, ACT4_QUEST_GATE, ACT4_QUEST_ARCH } from './act4-hollis-lines'   // M523 s3 (lark 12-10a F3, signed)
 
 export const SPINE_KEY = 'open.spine.v1'
 export const ACTS = ['course', 'yard', 'courser', 'gate', 'champion', 'fold', 'atc'] as const
@@ -291,7 +291,7 @@ export function spineQuest(s: Spine, act1 = true): string | null {
   // M523 s3 (lark 12-10a F3, signed): act 4 = Hollis's shop, then (his talk's line 4 = metHollis) the old gate; through it, none
   // M536 (walk 4 N1): through the gate, the talk owed = none (Greg's '!' leads); THE SPLIT's main line = Greg's garden gate
   // (placeholder words, @lark); the tour = none (the live Beat 1 hub + tour lead it)
-  if (s.act === 4) return s.glade ? (s.split === 'main' ? ACT4_QUEST_ARCH_PLACEHOLDER : null) : s.hollis ? ACT4_QUEST_GATE : ACT4_QUEST_HOLLIS
+  if (s.act === 4) return s.glade ? (s.split === 'main' ? ACT4_QUEST_ARCH : null) : s.hollis ? ACT4_QUEST_GATE : ACT4_QUEST_HOLLIS
   // s5 (12-03k 5.2, signed): find -> climb -> defeat; act 6 until Greg's welcome back: 'Go back to Greg at the Glade.'
   if (s.act === 5) return !s.asked ? null : !s.found ? QUEST_FIND : !s.climbed ? QUEST_CLIMB : QUEST_DEFEAT
   if (s.act === 6 && s.felled && !s.back) return QUEST_BACK

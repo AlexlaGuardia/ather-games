@@ -1789,7 +1789,7 @@ function AtherSliceGame() {
         const bagN = getInv().slots.reduce((a, st) => a + (st?.n ?? 0), 0)
         if (bagBase.current === null) bagBase.current = bagN
         const tr = aimRef.current.tree
-        const mo = momentsOf({ zone: zone.kind, crucible: !!crucibleRef.current, near: n?.kind ?? null, prompt: p, treePrompt: !!tr && atNode(tr.id) && !!toolsRef.current.forestry, bagGrew: bagN > bagBase.current })
+        const mo = momentsOf({ zone: zone.kind, crucible: !!crucibleRef.current, near: n?.kind ?? null, prompt: p, treePrompt: !!tr && atNode(tr.id) && !!toolsRef.current.forestry, bagGrew: bagN > bagBase.current, heldWaymark: heldRef.current === 'waymark' })   // lark 12-10d F2
         setMoments(m => (m.join() === mo.join() ? m : mo))
       }
       let where = 'your plot'
@@ -3122,7 +3122,7 @@ function AtherSliceGame() {
         {folkTalk.node && folkTalk.bubbleAt && zone.kind !== 'plot' && <TalkBubble at={folkTalk.bubbleAt} name={folkTalk.name} line={folkTalk.node.line} scene={(folkTalk.node as { scene?: string }).scene} />}
         {zone.kind === 'plot' && tableVisit && !visitNow && (() => {   /* M61: your Greg never stands at a mate's table */ const g = TABLE_STOP.at, p = poseRef.current; return (
           <group position={[g.x, plotHeightAt(g.x, g.z), g.z]} rotation-y={Math.atan2(p.x - g.x, p.z - g.z)}><GregModel action={tourNode || talkNode ? 'talk' : 'idle'} /></group>) })()}
-        {(talkNode ?? tourNode) && !(talkNode && dewOn) && (zone.kind === 'glade' || (tableVisit && !visitNow)) && <TalkBubble at={[gregHead.x, gregHead.y + 0.95, gregHead.z]} name="Gregory" line={(talkNode ?? tourNode)!.line} scene={(talkNode ?? tourNode)!.scene} />}
+        {(talkNode ?? tourNode) && !(talkNode && dewOn) && (zone.kind === 'glade' || (tableVisit && !visitNow)) && <TalkBubble at={[gregHead.x, gregHead.y + 0.95, gregHead.z]} name={(talkNode ?? tourNode)!.narrator ? '' : 'Greg'} line={(talkNode ?? tourNode)!.line} scene={(talkNode ?? tourNode)!.scene} />}
         {zone.kind === 'plot' && fennelAt && <Fennel spot={fennelAt} y={plotHeightAt(fennelAt.x, fennelAt.z)} talking={!!fennelNode} />}
         {zone.kind === 'plot' && !visitNow && <IdleMoglins w={works} />}   {/* P1 11-23: recruits with no room wait by the planning table */}
         {spiritTalk.node && spiritTalk.head && zone.kind === 'plot' && <TalkBubble at={[spiritTalk.head.x, spiritTalk.head.y + 0.5, spiritTalk.head.z]} name={spiritTalk.name} line={spiritTalk.node.line} />}   {/* M109 s1 */}
@@ -3162,8 +3162,8 @@ function AtherSliceGame() {
           { label: hud.where },
           ...(zone.kind === 'wilds' && chud ? [{ label: shopName(chud.gun),   /* M152 s2: the shop's casing (a word with a digit kept: 'DB2 Twins', ruled b9d6897) */ value: chud.reloading ? 'reloading' : `${chud.ammo} / ${chud.clip}` }] : []),
           ...(potionCool > 0 ? [{ label: 'Potion', value: `${potionCool} s` }] : []),   // M78: the shared cooldown
-          { label: 'Grey matter', value: garden.grey, accent: true },
-          { label: 'Grimoire', value: pagesNow },
+          { label: 'Grey matter', value: garden.grey, accent: true, tip: 'greyMatter' },   // lark 12-10d D7: first-view tips
+          { label: 'Grimoire', value: pagesNow, tip: 'grimoire' },
           ...(tune && spread ? [{ label: `Tune · day ${Math.floor((clock() - spread.epoch) / GAME_DAY_MS)}`, value: `${allNodes.length - spread.clean.length}/${allNodes.length} grey · [ clear all · ] +1d · ⇧] +5d`, accent: true }] : []),
         ]}
         // M218: the E prompt + the waymark refusal used to sit at 58% / 64%, in the middle of the view; the template places them now
@@ -3211,7 +3211,7 @@ function AtherSliceGame() {
       {/* M282 s4: while the camera is on the Dewbears (Spirits? .1-.2) Greg's head is off to the side, so his box sits on the HUD
           above the answers (the cutscene's place, same TalkBox), always whole on screen; back over his head on .6 */}
       {talkNode && dewOn && <div data-talk-hud style={{ position: 'absolute', left: 0, right: 0, bottom: hudSize === 'phone' ? 230 : 160, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 30 }}>
-        <div style={{ transform: 'translateY(50%)' }}><TalkBox name="Gregory" line={talkNode.line} scene={talkNode.scene} /></div>
+        <div style={{ transform: 'translateY(50%)' }}><TalkBox name="Greg" line={talkNode.line} scene={talkNode.scene} /></div>
       </div>}
       {(talkNode ?? fennelNode ?? friendTalkNode ?? settlerTalkNode ?? gFennel.node ?? idleTalk.node ?? tourNode) && <TalkChoices node={(talkNode ?? fennelNode ?? friendTalkNode ?? settlerTalkNode ?? gFennel.node ?? idleTalk.node ?? tourNode)!} phone={hudSize === 'phone'} />}
       {spiritTalk.node && <TalkChoices node={spiritTalk.node} phone={hudSize === 'phone'} />}

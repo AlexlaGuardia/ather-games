@@ -13,7 +13,7 @@ import { isOptionsOpen } from '../options'   // BETA M446 s6: under the Options 
 export interface TalkOption { label: string; pick: () => void
   /** M109: shown greyed and not pickable (a coming answer), with an optional small tag ('soon') */
   disabled?: boolean; tag?: string }
-export interface TalkNode { line: string; options: TalkOption[]; /** a stage direction above the line (a signed [SCENE] box) */ scene?: string; /** optional HUD panel drawn above the answers (M46: a Moglin's card) */ panel?: ReactNode }
+export interface TalkNode { line: string; options: TalkOption[]; /** a stage direction above the line (a signed [SCENE] box) */ scene?: string; /** lark 12-10d D3: a NARRATOR box (the scene alone, no nameplate) */ narrator?: boolean; /** optional HUD panel drawn above the answers (M46: a Moglin's card) */ panel?: ReactNode }
 
 /** In the scene (inside the Canvas): the NPC's name plate with the bubble above it. `at` = the point just over their head. */
 export function TalkBubble({ at, name, line, scene }: { at: [number, number, number]; name: string; line: string
@@ -40,8 +40,8 @@ export function TalkBox({ name, line, scene }: { name: string; line: string; sce
         {line}
         <div style={{ position: 'absolute', left: '50%', bottom: -7, marginLeft: -7, width: 14, height: 14, transform: 'rotate(45deg)', background: 'rgba(250,244,232,.96)' }} />
       </div>
-      <div data-talk-name style={{ marginTop: 10, padding: '2px 9px', borderRadius: 6, background: 'rgba(20,22,26,.72)', color: '#f3e3c3',
-        font: '700 11px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{name}</div>
+      {name && <div data-talk-name style={{ marginTop: 10, padding: '2px 9px', borderRadius: 6, background: 'rgba(20,22,26,.72)', color: '#f3e3c3',
+        font: '700 11px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{name}</div>}   {/* lark 12-10d D3: a narrator box has no nameplate */}
     </div>
   )
 }

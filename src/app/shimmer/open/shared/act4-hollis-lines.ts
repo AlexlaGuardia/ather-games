@@ -11,9 +11,9 @@ export const ACT4_QUEST_HOLLIS = "Go to Hollis's manatech shop."
 export const ACT4_QUEST_GATE = 'Take the old gate in the square.'
 /** BETA M536 (walk 4 N1): act 4 after THE SPLIT's main line (T13 'Take care.': 'The arch brightens. Past it, the way on.'), the
  *  marker on Greg's garden gate. The STEP is ruled (12-03i T13 trigger: Greg's garden gate opens, the keeper goes on toward Gale
- *  Haven; CANON_GAPS (4): Greg's garden gate is the way on toward Gale Haven). The WORDS are NOT signed: a plain placeholder in the
- *  signed tracker shape (short imperative, full stop), owed to @lark. Until then the tracker was blank in the Glade. */
-export const ACT4_QUEST_ARCH_PLACEHOLDER = "Go through Greg's garden gate."
+ *  Haven; CANON_GAPS (4): Greg's garden gate is the way on toward Gale Haven). WORDS: lark 12-10d E (SIGNED Alex 12-10, MAIN):
+ *  'arch', the thing T11/T13 put on screen (the walk lost the keeper on an arch not in view). Test: shared/lines-12-10d.test.ts. */
+export const ACT4_QUEST_ARCH = "Go through the arch in Greg's garden."   // lark 12-10d E act4:quest-arch (signed MAIN)
 
 /** act4:hollis-talk, the 12-10c [SCENE:] box (shown in his talk box over the choice, as his shop scenes are) */
 export const ACT4_HOLLIS_SCENE = 'He looks up from a casing, lens still screwed into one eye.'
