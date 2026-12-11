@@ -45,7 +45,14 @@ import {
   type World,
   type Wyrm,
   type Element,
+  type LifeDive,
 } from './lib/voranyx'
+// M544 s3: the life game on desktop behind ?lives=1 (named serpents, Return banks, a fall writes the memorial)
+import LifeHall, { MemorialCardView } from './LifeHall'
+import { load as loadLives, save as saveLives, hatch as hatchLife, endRunReturn, endRunFall, type Account, type MemorialCard } from './lib/lives'
+import { diveOf, newRun, feed, returnShown, startSink, sinkDone, sinkProgress, resultOf, runPips, runSeconds, causeOf, type LifeRun } from './lib/life-run'
+import { buy as buyNode, shedId } from './lib/wheel'
+import { line } from './lib/lines'
 import { sfx } from './lib/sfx'
 import { isNewBest, ringNear } from '@/lib/arcade/sfx-takes'
 import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, skinById, markingFor, type Marking, type Skin } from './lib/serpent'
@@ -121,14 +128,22 @@ export default function VoranyxPage() {
   const [streak, setStreak] = useState(0)
   const [opened, setOpened] = useState<string[]>([])
   const previewRef = useRef(false) // ?skin= preview: shows that skin, never saves a pick
+  // M544 s3 life game (?lives=1 only; off = the arcade exactly as before)
+  const livesRef = useRef(false)
+  const [lives, setLives] = useState(false)
+  const [acct, setAcct] = useState<Account | null>(null)
+  const acctRef = useRef<Account | null>(null); acctRef.current = acct
+  const lifeRunRef = useRef<LifeRun | null>(null)
+  const [lifeHud, setLifeHud] = useState({ ret: false, sink: 0, pips: 0 })
+  const [card, setCard] = useState<MemorialCard | null>(null)
 
   useNoScroll()
 
-  const boot = useCallback(() => {
+  const boot = useCallback((dive?: LifeDive) => {
     let seed: number
     if (modeRef.current === 'daily') seed = dailySeed()
     else { seedRef.current = (seedRef.current * 1103515245 + 12345) >>> 0; seed = seedRef.current ^ (Date.now() >>> 0) }
-    const w = makeWorld(seed)
+    const w = makeWorld(seed, 6, dive)
     worldRef.current = w
     probedRef.current = false
     ringRef.current = false
@@ -144,6 +159,54 @@ export default function VoranyxPage() {
     setLen(length(w))
     setPeak(score(w))
   }, [])
+
+  // ── M544 s3 life game (?lives=1) ───────────────────────────────────────────
+  // back to the hall: the run is over (a return banked, or the memorial card was read)
+  const toHall = useCallback(() => {
+    lifeRunRef.current = null
+    startedRef.current = false; setStarted(false)
+    setCard(null); setLifeHud({ ret: false, sink: 0, pips: 0 })
+    boot()
+  }, [boot])
+  // the sink ran out: the serpent lives, the run's points + seeds are banked
+  const finishReturn = useCallback((r: LifeRun, t: number) => {
+    lifeRunRef.current = null
+    overRef.current = true // the sim stops this frame
+    const a0 = acctRef.current
+    if (a0) {
+      const a1 = endRunReturn(a0, r.slot, resultOf(r, t))
+      try { saveLives(localStorage, a1) } catch { /* storage unavailable */ }
+      acctRef.current = a1; setAcct(a1)
+    }
+    toHall()
+  }, [toHall])
+  const tryReturn = useCallback(() => {
+    const w = worldRef.current, r = lifeRunRef.current
+    if (!w || !r || overRef.current || pausedRef.current || !returnShown(r, w.t)) return
+    afkRef.current = null; setAfk(false)
+    setBoost(w, false)
+    lifeRunRef.current = startSink(r, w.t)
+    setLifeHud((h) => ({ ...h, ret: false }))
+  }, [])
+  const onHatch = useCallback((slot: number, name: string, niche: Element) => {
+    const a0 = acctRef.current
+    if (!a0) return false
+    const h = hatchLife(a0, slot, name, niche, Date.now())
+    if (!h.ok) return false
+    try { saveLives(localStorage, h.a) } catch { /* storage unavailable */ }
+    acctRef.current = h.a; setAcct(h.a)
+    return true
+  }, [])
+  const dive = useCallback((slot: number) => {
+    const life = acctRef.current?.slots[slot]
+    if (!life || startedRef.current) return
+    sfx.ensure(); sfx.play('start')
+    boot(diveOf(life))
+    const w = worldRef.current!
+    lifeRunRef.current = newRun(slot, w.t, player(w)!.mass)
+    setLifeHud({ ret: false, sink: 0, pips: 0 })
+    startedRef.current = true; setStarted(true)
+  }, [boot])
 
   const pickMode = (m: 'endless' | 'daily') => {
     if (m === modeRef.current) return
@@ -161,6 +224,10 @@ export default function VoranyxPage() {
 
   useEffect(() => {
     seedRef.current = Date.now() >>> 0
+    if (new URLSearchParams(window.location.search).get('lives') === '1') {
+      livesRef.current = true; setLives(true)
+      try { setAcct(loadLives(localStorage)) } catch { /* storage unavailable */ }
+    }
     boot()
     setMuted(sfx.isMuted())
     setBest(loadBest())
@@ -198,6 +265,13 @@ export default function VoranyxPage() {
           else steer(w, afkHeading(w.t - afkNow.t0, afkNow.base, pa.x, pa.y, w.radius))
         }
         const ev = tick(w, dt)
+        const lr0 = lifeRunRef.current
+        if (lr0) {
+          const lr = feed(lr0, ev, player(w)?.mass ?? 0)
+          lifeRunRef.current = lr
+          if (lr.sinkAt !== null) setBoost(w, false) // the sink: boost off, steering live, still hittable
+          if (!ev.died && sinkDone(lr, w.t)) finishReturn(lr, w.t)
+        }
         if (ev.ate) sfx.play('eat')
         if (ev.seed) sfx.play('seed')
         if (ev.killed) sfx.play('kill')
@@ -206,11 +280,21 @@ export default function VoranyxPage() {
           overRef.current = true // the sim stops now; the overlay waits for the body to dissolve
           afkRef.current = null; setAfk(false)
           let newBest = false // M494 s2b: the end card's `best` cue (silent until its row is yay); a probed run never saves, never bests
-          if (probedRef.current) { /* a probed run never saves */ }
+          const fallen = lifeRunRef.current
+          if (fallen) {
+            // M544 s3: hardcore. The run's points die with it; the life goes to the memorial hall, its sheds to the legacy
+            lifeRunRef.current = null
+            const a0 = acctRef.current
+            if (a0) {
+              const a1 = endRunFall(a0, fallen.slot, resultOf(fallen, w.t), causeOf(ev.cause), Date.now())
+              try { saveLives(localStorage, a1) } catch { /* storage unavailable */ }
+              acctRef.current = a1; setAcct(a1); setCard(a1.memorial[0] ?? null)
+            }
+          } else if (probedRef.current) { /* a probed run never saves */ }
           else if (modeRef.current === 'daily') { newBest = isNewBest(score(w), loadDailyBest('voranyx')); setDailyBest(saveDailyBest('voranyx', score(w))) }
           else { newBest = isNewBest(score(w), loadBest()); setBest(saveBest(score(w))) }
           // every finished run counts toward skins + the streak (cosmetic, this device only)
-          try {
+          if (!fallen) try {
             const r = recordPeak(localStorage, score(w)); setTop(r.top); setOpened(r.opened)
             setStreak(recordRunDay(localStorage))
           } catch { /* storage unavailable */ }
@@ -225,13 +309,18 @@ export default function VoranyxPage() {
         // M494 s2: magnet / stasis pickups have no synth (silent today); each plays its row's take once Alex votes it yay
         if (p) { if (p.magnetT > powT.current.magnet) sfx.play('magnet'); if (p.stasisT > powT.current.stasis) sfx.play('stasis'); powT.current = { magnet: p.magnetT, stasis: p.stasisT } }
         syncT.current += dt
-        if (syncT.current >= 0.1) { syncT.current = 0; setLen(length(w)); setPeak(score(w)); if (p) setBoostPct((p.boost / BOOST_MAX) * 100) }
+        if (syncT.current >= 0.1) {
+          syncT.current = 0; setLen(length(w)); setPeak(score(w)); if (p) setBoostPct((p.boost / BOOST_MAX) * 100)
+          const lr = lifeRunRef.current, life = lr && acctRef.current?.slots[lr.slot]
+          if (lr && life) setLifeHud({ ret: returnShown(lr, w.t), sink: sinkProgress(lr, w.t), pips: runPips(lr, life) })
+        }
       }
 
       const zr = zoomRef.current
       zr.user = easeZoom(zr.user, zr.target, dt)
       const afkLeft = afkRef.current ? Math.max(0, AFK_TIME - (w.t - afkRef.current.t0)) : null
-      render(canvas, w, ts, camRef.current, startedRef.current && !overRef.current, skinRef.current, zr.user, afkLeft)
+      const lrs = lifeRunRef.current
+      render(canvas, w, ts, camRef.current, startedRef.current && !overRef.current, skinRef.current, zr.user, afkLeft, lrs ? sinkProgress(lrs, w.t) : 0)
     }
     raf = requestAnimationFrame(draw)
     // read-only probe for the prod turn check (M427 s2): the player's heading + eased turn rate
@@ -289,6 +378,39 @@ export default function VoranyxPage() {
         p.x = (w.radius + 50) * Math.cos(p.angle); p.y = (w.radius + 50) * Math.sin(p.angle)
         return true
       }
+      // M544 s3 life game: the store + the live run; push the run clock ahead (the return chip at 60 s); give a life sheds
+      hook.__vxLife = () => {
+        const w = worldRef.current, r = lifeRunRef.current
+        let stored: Account | null = null
+        try { stored = loadLives(localStorage) } catch { /* none */ }
+        return { lives: livesRef.current, stored, run: r && w ? { slot: r.slot, t: runSeconds(r, w.t), intake: r.intake, sinking: r.sinkAt !== null, ret: returnShown(r, w.t) } : null }
+      }
+      // steer for the centre (a headless check has no hand on the stick: the spawn heading would coast into the edge)
+      hook.__vxHome = () => {
+        const w = worldRef.current, p = w && player(w)
+        if (!w || !p || modeRef.current === 'daily') return false
+        probedRef.current = true
+        if (Math.hypot(p.x, p.y) > 300) steer(w, Math.atan2(-p.y, -p.x))
+        return true
+      }
+      hook.__vxRunAhead = (sec: number) => {
+        const r = lifeRunRef.current
+        if (!r) return false
+        probedRef.current = true
+        lifeRunRef.current = { ...r, t0: r.t0 - sec }
+        return true
+      }
+      hook.__vxLifeShed = (slot: number, n: number) => {
+        const a = acctRef.current, l = a?.slots[slot]
+        if (!a || !l || lifeRunRef.current) return false
+        let wh = { ...l.wheel, points: l.wheel.points + 999 }
+        for (let s = 1; s <= n; s++) for (let k = 0; k < 3; k++) { const b = buyNode(wh, shedId(wh.niche, s)); if (!b.ok) return b.why; wh = b.w }
+        wh = { ...wh, points: l.wheel.points }
+        const slots = a.slots.slice(); slots[slot] = { ...l, wheel: wh }
+        const a1 = { ...a, slots }
+        saveLives(localStorage, a1); acctRef.current = a1; setAcct(a1)
+        return true
+      }
       hook.__vxGiant = (mass: number) => {
         const w = worldRef.current, p = w && player(w)
         if (!w || !p || modeRef.current === 'daily') return false // never on the shared daily board
@@ -317,7 +439,7 @@ export default function VoranyxPage() {
   // START owns launching the run (flip started WITHOUT committing a heading — the worm coasts on its
   // spawn heading so you can read the silt; your first stick input then steers). Decoupled from movement.
   const start = useCallback(() => {
-    if (startedRef.current || overRef.current) return
+    if (startedRef.current || overRef.current || livesRef.current) return // the life game launches from a slot's dive
     sfx.ensure(); sfx.play('start') // M494 s2: silent until its row is yay
     startedRef.current = true
     setStarted(true)
@@ -344,7 +466,7 @@ export default function VoranyxPage() {
   }, [endAfk])
 
   // dedicated boost (touch thumb + Space) — acts only once launched
-  const boostOn = useCallback(() => { if (!startedRef.current || overRef.current || pausedRef.current) return; endAfk(); if (worldRef.current) setBoost(worldRef.current, true) }, [endAfk])
+  const boostOn = useCallback(() => { if (!startedRef.current || overRef.current || pausedRef.current || lifeRunRef.current?.sinkAt != null) return; endAfk(); if (worldRef.current) setBoost(worldRef.current, true) }, [endAfk])
   const boostOff = useCallback(() => { if (worldRef.current) setBoost(worldRef.current, false) }, [])
   const zoomBy = useCallback((deltaY: number) => { const z = zoomRef.current; z.target = zoomTarget(z.target, deltaY) }, [])
   useEffect(() => {
@@ -353,6 +475,7 @@ export default function VoranyxPage() {
       if (e.code === 'Space') { e.preventDefault(); boostOn(); return }
       const k = e.key.toLowerCase()
       if (k === 'f') { if (!e.repeat) toggleAfk(); return }
+      if (k === 'r' && livesRef.current) { if (!e.repeat) tryReturn(); return }
       if (k === '=' || k === '+') { zoomBy(-100); return }
       if (k === '-' || k === '_') { zoomBy(100); return }
       endAfk()
@@ -363,7 +486,7 @@ export default function VoranyxPage() {
     const blur = () => keysRef.current.clear() // a key released in another window never sends keyup here
     window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', blur)
     return () => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); window.removeEventListener('blur', blur) }
-  }, [boostOn, boostOff, toggleAfk, zoomBy, endAfk])
+  }, [boostOn, boostOff, toggleAfk, zoomBy, endAfk, tryReturn])
   // wheel zoom on the screen (non-passive: the page must not scroll under it)
   useEffect(() => {
     const c = canvasRef.current
@@ -395,7 +518,7 @@ export default function VoranyxPage() {
   }, [onCanvasMove, boostOn])
   const onCanvasUp = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => { if (e.pointerType === 'mouse') boostOff() }, [boostOff])
 
-  const restart = useCallback(() => { sfx.ensure(); boot() }, [boot])
+  const restart = useCallback(() => { sfx.ensure(); if (livesRef.current) toHall(); else boot() }, [boot, toHall])
 
   // M471 s2 pause: Esc / P toggles a live run; the window losing focus (blur / hidden tab) pauses it,
   // EXCEPT while AFK is on (AFK is the walk-away mode: it keeps looping when you leave the window).
@@ -461,7 +584,9 @@ export default function VoranyxPage() {
         <span className="gx-label text-[9px] text-[#7fd8e6]/40">length</span>
         <span className="gx-value text-[#e8feff] text-lg leading-none" style={{ textShadow: '0 0 8px #37e6ff70' }}>{fmtScore(len)}</span>
         <span className="gx-label text-[9px] text-[#7fd8e6]/40 ml-1">peak {fmtScore(peak)}</span>
-        <span className="gx-label text-[9px] text-[#7fd8e6]/30 ml-1">best {fmtScore(best)}</span>
+        {lives
+          ? <span data-vx-pips={lifeHud.pips} className="flex items-center gap-1 ml-1">{Array.from({ length: 5 }, (_, i) => <span key={i} aria-hidden="true" className="inline-block w-2 h-2 rotate-45" style={{ background: i < lifeHud.pips ? ATHER : 'transparent', border: `1px solid ${ATHER}`, boxShadow: i < lifeHud.pips ? `0 0 6px ${ATHER}` : 'none' }} />)}</span>
+          : <span className="gx-label text-[9px] text-[#7fd8e6]/30 ml-1">best {fmtScore(best)}</span>}
         <div data-vx-boost className="flex-1 flex items-center gap-2 ml-auto max-w-[170px]">
           <div className="flex-1 h-2 rounded-full bg-white/[0.05] overflow-hidden">
             <div className="h-full rounded-full transition-all duration-100" style={{ width: `${boostPct}%`, background: lowBoost ? '#ff5d9e' : '#37e6ff', boxShadow: `0 0 10px ${lowBoost ? '#ff5d9e' : '#37e6ff'}` }} />
@@ -481,7 +606,20 @@ export default function VoranyxPage() {
         />
         <div className="pointer-events-none absolute inset-0 rounded-md vx-crt" />
 
-        {!started && (
+        {!started && lives && acct && <LifeHall acct={acct} onHatch={onHatch} onDive={dive} />}
+
+        {live && lives && lifeHud.ret && !paused && (
+          <button data-vx-return onClick={tryReturn} className="absolute left-2 bottom-2 gx-label !normal-case text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-4 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 14px #37e6ff80' }}>
+            {line('voranyx.life.return')} <span className="opacity-60 font-mono">R</span>
+          </button>
+        )}
+        {live && lives && lifeHud.sink > 0 && (
+          <div data-vx-sink className="pointer-events-none absolute left-2 bottom-2 w-28 h-2 rounded-full bg-white/[0.08] overflow-hidden">
+            <div className="h-full bg-[#37e6ff]" style={{ width: `${lifeHud.sink * 100}%`, boxShadow: '0 0 8px #37e6ff' }} />
+          </div>
+        )}
+
+        {!started && !lives && (
           <div className="pointer-events-none absolute inset-0 isolate overflow-hidden flex flex-col items-center justify-center gap-3 rounded-md text-center px-6">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/voranyx/card.webp" alt="" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-[0.6]" />
@@ -534,7 +672,16 @@ export default function VoranyxPage() {
           </div>
         )}
 
-        {over && (
+        {over && lives && (
+          <div data-vx-fell className="absolute inset-0 overflow-y-auto bg-[#04040a]/80 rounded-md">
+            <div className="min-h-full flex flex-col items-center justify-center gap-3 px-6 py-4">
+              {card && <div className="w-full max-w-[340px]"><MemorialCardView c={card} fresh /></div>}
+              <button data-vx-hall-back aria-label="back" onClick={toHall} className="gx-label text-[13px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-5 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 18px #37e6ff80' }}>→</button>
+            </div>
+          </div>
+        )}
+
+        {over && !lives && (
           <div className="absolute inset-0 overflow-y-auto bg-[#04040a]/75 rounded-md">
            <div className="min-h-full flex flex-col items-center justify-center gap-2.5 text-center px-6 py-4">
             <div className="gx-title text-[#c86bff] text-lg tracking-[0.3em] uppercase" style={{ textShadow: '0 0 14px #c86bff' }}>Scattered</div>
@@ -597,7 +744,7 @@ export default function VoranyxPage() {
 }
 
 // ── rendering ───────────────────────────────────────────────────────────────────
-function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: number; y: number }, live: boolean, playerSkin: Skin, userZoom: number, afkLeft: number | null) {
+function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: number; y: number }, live: boolean, playerSkin: Skin, userZoom: number, afkLeft: number | null, sink = 0) {
   const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
   const cw = canvas.clientWidth || 440
   const ch = canvas.clientHeight || 587
@@ -714,8 +861,10 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
     const br = bodyRadius(s.grown) // world units — what the swallow has landed, not what you scored
     const pts = slitherPoints(s, br, zoom, toX, toY, cw, ch)
     const skin = s.isPlayer ? playerSkin : SKINS[DEFAULT_SKIN]
+    if (s.isPlayer && sink > 0) ctx.filter = `opacity(${1 - 0.7 * sink})` // M544 s3: the return sink fades you down (still hittable); drawSerpent sets its own alphas
     const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch })
     DRAWN.push({ id: s.id, isPlayer: s.isPlayer, head: SKELETON.head, marking, skin: skin.id, beads: pts.length / 3 })
+    if (s.isPlayer && sink > 0) ctx.filter = 'none'
   }
   ctx.globalAlpha = 1; ctx.shadowBlur = 0
 

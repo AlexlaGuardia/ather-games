@@ -139,6 +139,8 @@ export interface World {
   nextId: number
   state: GameState
   rng: Rng
+  cap?: number // M544 s3 life game: the player's size cap (mass never grows past it); undefined = the arcade (no cap)
+  niche?: Element // M544 s3 life game: the player's colour for life (fading to the thread never blanks it)
 }
 
 export interface TickEvents {
@@ -146,6 +148,10 @@ export interface TickEvents {
   seed: boolean // player ate a seed (colour) this frame
   killed: number // rival wyrms the player felled this frame
   died: boolean // player died this frame
+  // M544 s3 (life game reads these; the arcade ignores them)
+  gain: number // gross mass the player ate this frame (before the size cap)
+  seedEls: Element[] // the element of each seed the player ate this frame
+  cause: 'rival' | 'edge' | null // what the player fell to this frame (head into a body / past the void ring)
 }
 
 // segments a wyrm's mass buys (its visible length)
@@ -217,7 +223,9 @@ function scatterFood(w: World, n: number) {
   }
 }
 
-export function makeWorld(seed: number, aiCount = 6): World {
+// M544 s3 life game: a hatched serpent dives with its own start mass, size cap and niche colour (the arcade passes none)
+export interface LifeDive { startMass: number; cap: number; niche: Element }
+export function makeWorld(seed: number, aiCount = 6, life?: LifeDive): World {
   const w: World = {
     wyrms: [],
     food: [],
@@ -229,6 +237,13 @@ export function makeWorld(seed: number, aiCount = 6): World {
     rng: mulberry32(seed >>> 0),
   }
   w.wyrms.push(spawnWyrm(w, true))
+  if (life) {
+    const p = w.wyrms[0]
+    p.mass = p.grown = p.peak = life.startMass
+    p.element = life.niche // the niche is its colour for life (canon: the first colour is its own)
+    w.cap = life.cap
+    w.niche = life.niche
+  }
   for (let i = 0; i < aiCount; i++) w.wyrms.push(spawnWyrm(w, false))
   scatterFood(w, foodTarget(w.radius))
   return w
@@ -368,7 +383,8 @@ function aiThink(w: World, s: Wyrm, dt: number) {
   }
 }
 
-function eatFoodNear(w: World, s: Wyrm): { ate: number; seed: boolean; motes: number } {
+function eatFoodNear(w: World, s: Wyrm, seedEls?: Element[]): { ate: number; seed: boolean; motes: number; gain: number } {
+  const m0 = s.mass
   const r = bodyRadius(s.grown) + 9
   const r2 = r * r
   let ate = 0
@@ -392,6 +408,7 @@ function eatFoodNear(w: World, s: Wyrm): { ate: number; seed: boolean; motes: nu
       s.mass += SEED_MASS
       s.swallows.push(0, SEED_MASS)
       if (!s.element && f.element) s.element = f.element // first seed paints you
+      if (seedEls && f.element) seedEls.push(f.element)
       seed = true
       ate++
     } else {
@@ -402,7 +419,11 @@ function eatFoodNear(w: World, s: Wyrm): { ate: number; seed: boolean; motes: nu
     w.food[i] = w.food[w.food.length - 1]
     w.food.pop()
   }
-  return { ate, seed, motes }
+  const gain = s.mass - m0
+  // M544 s3: the life game's size cap (the arcade has none). Gross intake still counts toward the growth bar.
+  // (a bulge still in flight lands in `grown`, which is clamped to `mass`, so the body never draws past the cap)
+  if (s.isPlayer && w.cap !== undefined && s.mass > w.cap) s.mass = w.cap
+  return { ate, seed, motes, gain }
 }
 
 // does point (px,py) hit wyrm s's body (excluding the very neck)? returns true/false
@@ -419,7 +440,7 @@ function hitsBody(s: Wyrm, px: number, py: number, headR: number): boolean {
 }
 
 export function tick(w: World, dt: number): TickEvents {
-  const ev: TickEvents = { ate: 0, seed: false, killed: 0, died: false }
+  const ev: TickEvents = { ate: 0, seed: false, killed: 0, died: false, gain: 0, seedEls: [], cause: null }
   if (w.state === 'over') return ev
 
   // void ring creeps in
@@ -463,7 +484,7 @@ export function tick(w: World, dt: number): TickEvents {
     s.hunger += dt
     if (s.stasisT <= 0) {
       s.mass = Math.max(BASE_MASS, s.mass - metabRate(s.mass, s.hunger, canBoost) * dt)
-      if (s.mass <= BASE_MASS + 0.01) s.element = null // reverted to blank
+      if (s.mass <= BASE_MASS + 0.01) s.element = (s.isPlayer && w.niche) || null // reverted to blank (a life keeps its niche)
     }
 
     // the swallow: bulges ride down the body; one that reaches the tail lands its mass in `grown`.
@@ -498,10 +519,10 @@ export function tick(w: World, dt: number): TickEvents {
     if (s.trail.length > maxLen) s.trail.length = maxLen
 
     // eat
-    const e = eatFoodNear(w, s)
+    const e = eatFoodNear(w, s, s.isPlayer ? ev.seedEls : undefined)
     if (e.ate) s.hunger = 0
     if (s.mass > s.peak) s.peak = s.mass
-    if (s.isPlayer) { ev.ate += e.ate; if (e.seed) ev.seed = true }
+    if (s.isPlayer) { ev.ate += e.ate; ev.gain += e.gain; if (e.seed) ev.seed = true }
   }
 
   // collisions — a head into any other living body kills the head's owner
@@ -512,7 +533,7 @@ export function tick(w: World, dt: number): TickEvents {
     if (Math.hypot(s.x, s.y) > w.radius) {
       s.alive = false
       burst(w, s)
-      if (s.isPlayer) ev.died = true
+      if (s.isPlayer) { ev.died = true; ev.cause = 'edge' }
       continue
     }
     for (const o of w.wyrms) {
@@ -520,7 +541,7 @@ export function tick(w: World, dt: number): TickEvents {
       if (hitsBody(o, s.x, s.y, headR(s))) {
         s.alive = false
         burst(w, s)
-        if (s.isPlayer) ev.died = true
+        if (s.isPlayer) { ev.died = true; ev.cause = 'rival' }
         else if (o.isPlayer) ev.killed++
         break
       }
