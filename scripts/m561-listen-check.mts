@@ -35,12 +35,12 @@ try {
         const a = b.audio
         const t0 = performance.now()
         while (performance.now() - t0 < 8000 && !(a.currentTime > 0.15)) await new Promise(r => setTimeout(r, 50))
-        out.push(`${b.textContent}:${a.error ? 'ERR' : ''}${a.duration.toFixed(2)}s@${a.currentTime.toFixed(2)}`)
+        out.push(`${b.textContent}:${a.error ? 'ERR' : ''}${a.duration.toFixed(2)}s@${a.currentTime > 0.15 ? 'adv' : 'stuck'}${a.currentTime.toFixed(3)}`)
         a.pause()
       }
       return out
     })
-    const good = r.length === 3 && r.every(x => { const m = x.match(/:(\d+\.\d+)s@(\d+\.\d+)/); return !!m && +m[1] >= 0.5 && +m[1] <= 1.5 && +m[2] > 0.15 })
+    const good = r.length === 3 && r.every(x => { const m = x.match(/:(\d+\.\d+)s@adv/); return !!m && +m[1] >= 0.5 && +m[1] <= 1.5 })
     ok(good, `${slot}: 3 takes play ${r.join(' ')}`)
   }
   await p.click('tr[data-slot="angry"] input[value="B"]'); await sleep(100)
