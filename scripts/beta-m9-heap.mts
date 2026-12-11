@@ -28,6 +28,10 @@ const p = await br.newPage(); const [VW, VH] = flag('--size', '1280x800').split(
 if (process.argv.includes('--nosound')) await p.evaluateOnNewDocument(() => { try { (window as any).AudioContext = undefined; (window as any).webkitAudioContext = undefined } catch { /* sandboxed */ } })
 if (process.argv.includes('--nosheen')) await p.evaluateOnNewDocument(() => { (window as any).__noBorrow = true })
 await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))   // born: the ritual does not take the screen
+// M446 s44: since M208 'home' for a keeper whose garden Greg has not folded is the Glade (garden-fold.ts gardenOpen = t.folded), so a
+// bare newborn never came back to 'plot' (edesk 1211-205610: toHome timed out after the first Wilds visit). This run measures the
+// plot <-> Wilds round trip, so the keeper is one past the tutorial with a folded garden (the seed arrival-programs-check uses).
+await p.evaluateOnNewDocument(() => { if (!localStorage.getItem('open.tutorial.v1')) localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true })) })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 const cdp = await p.createCDPSession(); await cdp.send('HeapProfiler.enable')
 const t0 = Date.now(), samples: { t: number; phase: string; mb: number }[] = []
@@ -100,7 +104,11 @@ const toWilds = async () => {
   for (let k = 0; k < 40 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; k++) { await A('travel', greg); await sleep(4000) }
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 }); await sleep(4000)
 }
-const toHome = async () => { await A('travel', { kind: 'home' }); await p.waitForFunction(() => (window as any).__ather.zone() === 'plot', { timeout: 60000 }) }
+const toHome = async () => {   // asked again like toWilds (the edesk runs at 1-3 fps: one arrival can outlast a single 60 s wait)
+  for (let k = 0; k < 12 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'plot'; k++) { await A('travel', { kind: 'home' }); await p.waitForFunction(() => (window as any).__ather.zone() === 'plot', { timeout: 20000 }).catch(() => {}) }
+  const z = await p.evaluate(() => (window as any).__ather.zone())
+  if (z !== 'plot') { console.log(`home never reached: zone ${z}\nFAIL`); await br.close(); process.exit(1) }
+}
 // home lasts past WILDS_RELEASE_MS (60 s: the Wilds' tiles are dropped then), and is judged on the samples after 70 s
 const homeLevel = async (phase: string) => {
   const t = Math.round((Date.now() - t0) / 1000)
