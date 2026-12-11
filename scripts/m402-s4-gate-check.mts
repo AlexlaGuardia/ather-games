@@ -98,7 +98,7 @@ try {
   ok(!/spinegate/.test(p.url()), 'the param is dropped from the URL')
   // T11 opens by itself. lark 12-10d D3 (signed): its scene is its OWN narrator box (no nameplate), a tap goes on, then Greg's
   // bubble holds only his line, plated Greg
-  ok(await poll(async () => (await scene()) === T11_SCENE, 8000), `T11 opens on its own, the scene word for word (${JSON.stringify(await scene())})`)
+  ok(await poll(async () => (await scene()) === T11_SCENE, 30000 /* edesk 12-11: the box came up just past 8 s (T11 waits for the epoch, M539) */), `T11 opens on its own, the scene word for word (${JSON.stringify(await scene())})`)
   ok(await p.evaluate(() => !document.querySelector('[data-talk-bubble] [data-talk-name]')), 'D3: the scene box has no nameplate')
   await sleep(800); await shot('b-t11-scene.png')
   await pick(GO_ON); ok((await hear(T11[0])) === T11[0] && (await scene()) === '', `T11 line 1 alone: "${await bubble()}"`)
