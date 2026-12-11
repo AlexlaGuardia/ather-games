@@ -130,32 +130,66 @@ export function drawFaceSet(g: THREE.Group, face: number, H: number, hair: strin
 // ── THE MOUTH ROW (BETA M548, Alex 12-11): the options sheet's five mouths (docs/looks/keeper-heads-2026-11-23/
 // mouths-and-torso.png rows 1-5, proto heads.ts drawMouth), first ported for the owner body bench (M116c) and now
 // the creator's Mouth row itself. Decals on the head surface like the eyes, so they follow the Chin taper / Chin length. ──
-const MOUTH_LINE = '#4a2620'
+// ★ M548 s1b (reviewer 12-11: the five read too thin, Neutral ~ Closed calm and Slight smile ~ Smirk, gone at 5 m): a wider,
+//   bolder, darker lip line; each mouth's SHAPE kept from the sheet, with the pair-splitters pushed: Neutral = the widest flat
+//   line, Closed calm = a shorter line + its lower-lip mark; Slight smile = an even curve up at BOTH corners, Smirk = flat on the
+//   left, lifted on ONE side with a corner tick. The mouth also takes the eyes' game-distance boost (boostAt, about its centre).
+export const MOUTH_LINE = '#2e1611'
+/** the mouth's base width and line weight, as fractions of the head size H (s1: 0.1 and 0.017) */
+export const MOUTH_W = 0.125, MOUTH_TH = 0.026
 /** the lips' tint: the skin pulled toward a muted rose by k */
 export const lipOf = (skin: string, k: number) => '#' + new THREE.Color(skin).lerp(new THREE.Color('#8a3a34'), k).getHexString()
+/** a tapered stroke of width w along y = w * ys(u), u 0..1 left to right; thickest mid-stroke */
+function stroke(w: number, th: number, ys: (u: number) => number, taper = 0.3) {
+  const sh = new THREE.Shape(), n = 14, top: [number, number][] = [], bot: [number, number][] = []
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, x = (u - 0.5) * w, y = w * ys(u), t = th * (taper + (1 - taper) * Math.sin(Math.PI * u)) * 0.5
+    top.push([x, y + t]); bot.push([x, y - t])
+  }
+  top.forEach(([x, y], i) => (i ? sh.lineTo(x, y) : sh.moveTo(x, y)))
+  for (let i = n; i >= 0; i--) sh.lineTo(bot[i][0], bot[i][1])
+  return new THREE.ShapeGeometry(sh)
+}
 /** Draw mouth `m` (0-4 = OPT.mouth: Neutral line, Slight smile, Soft full lips, Smirk, Closed calm) at height `my` (head-local)
  *  on a head group centred at (0,0,0), head size H. Returns the meshes it added (the caller tags them). */
 export function drawKeeperMouth(g: THREE.Object3D, m: number, H: number, f: HeadShape, skin: string, my: number): THREE.Mesh[] {
-  const mw = H * 0.1, out: THREE.Mesh[] = []
+  const mw = H * MOUTH_W, th = H * MOUTH_TH, out: THREE.Mesh[] = []
   const decal = (geo: THREE.BufferGeometry, color: string, x: number, y: number, dz: number, rotZ = 0, sx = 1, sy = 1) => {
     const s = surf(H, f, x, y), me = new THREE.Mesh(geo, flat2(color))
     me.position.set(x, y, s.z + H * dz); me.rotation.set(s.pitch, s.yaw, rotZ, 'YXZ'); me.scale.set(sx, sy, 1); g.add(me); out.push(me)
   }
-  const st = (w: number, th: number, arch: number) => memo(`ms|${w}|${th}|${arch}`, () => strip(w, th, arch))
-  if (m === 0) decal(st(mw * 0.95, H * 0.017, -0.03), MOUTH_LINE, 0, my, 0.02)
-  if (m === 1) { decal(st(mw, H * 0.017, -0.22), MOUTH_LINE, 0, my, 0.02); for (const s of [-1, 1]) decal(st(H * 0.022, H * 0.01, -0.5), MOUTH_LINE, s * mw * 0.55, my + H * 0.006, 0.02, s * 0.9) }
+  const sk = (k: string, w: number, t: number, ys: (u: number) => number, taper?: number) => memo(`mk|${k}|${H}`, () => stroke(w, t, ys, taper))
+  if (m === 0) decal(sk('neutral', mw * 1.05, th, u => -0.012 * (1 - (2 * u - 1) ** 2), 0.4), MOUTH_LINE, 0, my, 0.02)
+  if (m === 1) decal(sk('smile', mw, th, u => 0.13 * (2 * u - 1) ** 2), MOUTH_LINE, 0, my, 0.02)
   if (m === 2) {   // a small closed mouth: an upper + fuller lower lip in a tint of the skin, an ink line between
-    const w = mw * 0.55, h = H * 0.022
-    const lips = memo(`lips|${H}`, () => {
+    const w = mw * 0.5, h = H * 0.03
+    const lips = memo(`lips2|${H}`, () => {
       const up = new THREE.Shape()
       up.moveTo(-w, 0); up.bezierCurveTo(-w * 0.6, h * 0.6, -w * 0.25, h * 1.1, 0, h * 0.7); up.bezierCurveTo(w * 0.25, h * 1.1, w * 0.6, h * 0.6, w, 0); up.lineTo(-w, 0)
       return new THREE.ShapeGeometry(up, 8)
     })
-    decal(lips, lipOf(skin, 0.45), 0, my, 0.018)
-    decal(DISC, lipOf(skin, 0.35), 0, my - H * 0.016, 0.018, 0, w * 0.8, H * 0.017)
-    decal(st(w * 2.05, H * 0.011, -0.06), MOUTH_LINE, 0, my, 0.022)
+    decal(lips, lipOf(skin, 0.55), 0, my, 0.018)
+    decal(DISC, lipOf(skin, 0.42), 0, my - H * 0.019, 0.018, 0, w * 0.82, H * 0.022)
+    decal(sk('lipline', w * 2.1, th * 0.7, u => -0.04 * (1 - (2 * u - 1) ** 2)), MOUTH_LINE, 0, my, 0.022)
   }
-  if (m === 3) { decal(st(mw * 0.9, H * 0.017, -0.12), MOUTH_LINE, H * 0.006, my, 0.02, 0.14); decal(st(H * 0.026, H * 0.01, -0.5), MOUTH_LINE, mw * 0.5, my + H * 0.014, 0.02, 0.9) }
-  if (m === 4) { decal(st(mw * 0.7, H * 0.014, -0.1), MOUTH_LINE, 0, my, 0.02); decal(st(mw * 0.42, H * 0.012, -0.25), lipOf(skin, 0.3), 0, my - H * 0.03, 0.018) }
+  if (m === 3) {   // flat on the left, the right corner lifted, a small tick at that corner
+    decal(sk('smirk', mw * 0.95, th, u => 0.2 * Math.max(0, (u - 0.4) / 0.6) ** 2), MOUTH_LINE, H * 0.006, my, 0.02)
+    decal(sk('tick2', H * 0.018, th * 0.45, () => 0, 0.4), MOUTH_LINE, H * 0.006 + mw * 0.5, my + mw * 0.21, 0.02, 1.25)
+  }
+  if (m === 4) {   // a shorter, softer line + the small lower-lip mark under it
+    decal(sk('calm', mw * 0.72, th * 0.9, u => 0.03 * (2 * u - 1) ** 2), MOUTH_LINE, 0, my, 0.02)
+    decal(sk('calmlip', mw * 0.38, th * 0.75, u => 0.12 * (2 * u - 1) ** 2, 0.2), lipOf(skin, 0.75), 0, my - H * 0.034, 0.018)
+  }
+  // the game-distance boost, like the eyes: every mouth mesh scales about the mouth's centre (1x near, BOOST_MAX far)
+  if (out.length) {
+    const c = new THREE.Vector3(0, my, surf(H, f, 0, my).z), base = out.map(me => ({ p: me.position.clone(), s: me.scale.clone() }))
+    let k0 = 1
+    out[0].onBeforeRender = (_r, _s, cam) => {
+      const d = cam.getWorldPosition(_a).distanceTo(g.localToWorld(_b.copy(c))), k = boostAt(d)
+      if (Math.abs(k - k0) <= 0.01) return
+      k0 = k
+      out.forEach((me, i) => { me.position.copy(base[i].p).sub(c).multiplyScalar(k).add(c); me.scale.copy(base[i].s).multiplyScalar(k); me.updateMatrixWorld(true) })
+    }
+  }
   return out
 }

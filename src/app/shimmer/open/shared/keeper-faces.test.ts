@@ -1,6 +1,6 @@
 // M116 face sets. Run: npx tsx src/app/shimmer/open/shared/keeper-faces.test.ts
 import * as THREE from 'three'
-import { FACE_SETS, BOOST_MAX, BOOST_NEAR, BOOST_FAR, boostAt, faceSet } from './keeper-faces'
+import { FACE_SETS, BOOST_MAX, BOOST_NEAR, BOOST_FAR, boostAt, faceSet, MOUTH_W, MOUTH_TH } from './keeper-faces'
 import { buildKeeper } from './keeper-figure'
 import { OPT, DEFAULT_LOOK, PACK_KEYS, ROWS, packLook, unpackLook, parseLook, headForOldFace, type Look } from './keeper-look'
 import { proportionsFor } from './keeper-proportions'
@@ -58,6 +58,41 @@ ok(!!short && short.face === 3 && short.eyes === 2 && short.head === headForOldF
 const s2a = unpackLook(packLook({ ...lk, torso: 1 }).slice(0, -2))   // a pre-s2b client: lands on its torso's scarf + belt
 ok(!!s2a && s2a.scarfStyle === 1 && s2a.belt === 3, 'pack: a pre-s2b pack did not land on its torso\'s scarf + belt')
 ok(unpackLook(packLook(lk) + '0') === null, 'pack: an over-long pack read')
+
+// M548 s1b: the five mouths READ (reviewer 12-11: too thin; Neutral ~ Closed calm, Slight smile ~ Smirk; gone at 5 m)
+{
+  const mouthOf = (m: number) => {
+    const head = buildKeeper({ ...DEFAULT_LOOK, mouth: m }).group.getObjectByName('head')!
+    return head.children.filter(c => c.userData.mouth && (c as THREE.Mesh).isMesh) as THREE.Mesh[]
+  }
+  const H = 0.5 * 1.15
+  const ends = (me: THREE.Mesh) => {   // the stroke's left- and right-most vertex y, mesh-local
+    const pos = me.geometry.attributes.position; let l = 0, r = 0, lx = Infinity, rx = -Infinity
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i); if (x < lx) { lx = x; l = pos.getY(i) } if (x > rx) { rx = x; r = pos.getY(i) } }
+    return { l, r, w: rx - lx }
+  }
+  const lineHex = (me: THREE.Mesh) => (me.material as THREE.MeshBasicMaterial).color.getHexString()
+  const lum = (hex: string) => { const c = new THREE.Color('#' + hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b }
+  const [neu, smile, lips, smirk, calm] = [0, 1, 2, 3, 4].map(mouthOf)
+  ok(MOUTH_W * H >= 0.12 * H && MOUTH_TH >= 0.024, 'mouth: line not wider / bolder than s1 (0.1 / 0.017 of H)')
+  ok(lum(lineHex(neu[0])) < lum('4a2620') * 0.75, 'mouth: lip line not darker than s1 #4a2620')
+  const n0 = ends(neu[0]), c0 = ends(calm[0])
+  ok(neu.length === 1 && n0.w >= H * 0.12, `Neutral: one wide line (w ${(n0.w / H).toFixed(3)}H)`)
+  ok(calm.length === 2 && n0.w > c0.w * 1.3, 'Closed calm: not a clearly shorter line than Neutral')
+  ok(calm[1].position.y < calm[0].position.y - H * 0.02 && lineHex(calm[1]) !== lineHex(calm[0]) && ends(calm[1]).w >= H * 0.04,
+    'Closed calm: no visible lower-lip mark under the line')
+  const s0 = ends(smile[0]), k0 = ends(smirk[0])
+  ok(Math.abs(s0.l - s0.r) < H * 0.002 && s0.l > H * 0.012, 'Slight smile: corners not evenly up')
+  ok(k0.r - k0.l > H * 0.018 && smirk.length === 2 && smirk[1].position.x > 0, 'Smirk: not lifted on ONE side (right) with its tick')
+  ok(lips.length === 3, 'Soft full lips: upper + lower lip + line')
+  // the game-distance boost: 1x at the creator's distance, BOOST_MAX far, about the mouth's centre
+  const g = buildKeeper({ ...DEFAULT_LOOK, mouth: 3 }).group; g.updateMatrixWorld(true)
+  const ms = g.getObjectByName('head')!.children.filter(c => c.userData.mouth) as THREE.Mesh[]
+  const w0 = ms[0].scale.x, cam = new THREE.PerspectiveCamera()
+  const fire = (z: number) => { cam.position.set(0, 1.2, z); cam.updateMatrixWorld(true); ms[0].onBeforeRender(null as never, null as never, cam, null as never, null as never, null as never) }
+  fire(1.2); ok(Math.abs(ms[0].scale.x - w0) < 1e-6, 'mouth boost: not 1x close')
+  fire(12); ok(Math.abs(ms[0].scale.x / w0 - BOOST_MAX) < 0.02 && Math.abs(ms[1].scale.x / w0 - BOOST_MAX) < 0.02, 'mouth boost: not BOOST_MAX far (all meshes)')
+}
 
 console.log(`keeper-faces: ${pass} pass, ${fails.length} fail`)
 if (fails.length) { console.log(fails.join('\n')); process.exit(1) }
