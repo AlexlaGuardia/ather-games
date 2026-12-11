@@ -25,7 +25,7 @@
 // s4 (play, 12-11, M554 neighbours): leg A is STALE since 052ddc437 (T1 = the opening's briefing, no desk shortcut: m402-s1 fixed
 // in a650f5639) and M522 (act 2 keys at Veyra's pass, not the mailbox: m402-s1 93d7d4a57, m422-keys-check). Edesk 1211-224757:
 // 'T1 at the desk' FAIL, then the act-2 mailbox asserts, then a throw. Not M553/M554. Until A is rewritten for today's spine,
-// `--legs b` runs (B) alone (the no-flag Glade birth, the part the Glade opening rows can move).
+// `--legs b` runs (B) alone (the Glade birth, the part the Glade opening rows can move). (B) runs ?spine=0 since M457 (see B).
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
@@ -258,12 +258,14 @@ try {
   // ── (B) no flag: today's tutorial ──
   const q: Page = await (await br.createBrowserContext()).newPage(); await q.setViewport({ width: 1280, height: 800 })
   const errs2: string[] = []; q.on('pageerror', e => errs2.push(String(e).slice(0, 300)))
-  await q.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  // s4: MEANING MOVED with M457 (635381d3e, 12-06): every newborn starts on the spine with no flag; the old Glade tutorial is now
+  // the explicit OFF, ?spine=0 (spine-store.ts deviceFlag). 'No flag' here = ?spine=0; the assert (born in the Glade, no spine) is unchanged.
+  await q.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
   await q.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   await born(q)
   ok(await poll(async () => (await q.evaluate(() => (window as any).__ather?.zone?.())) === 'glade', 90000), 'no flag: born in the Glade (today\'s tutorial)')
   await sleep(4000)
-  ok(/\/shimmer\/open\/ather/.test(q.url()) && !(await q.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.includes('open.spine') || (k.endsWith('open.mail.v1') && localStorage.getItem(k)!.includes('spine:'))) return true } return false })), `no flag: no spine, no spine mail (${q.url()})`)
+  ok(/\/shimmer\/open\/ather/.test(q.url()) && !(await q.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if ((k.includes('open.spine') && !k.endsWith('open.spine.flag')) || (k.endsWith('open.mail.v1') && localStorage.getItem(k)!.includes('spine:'))) return true } return false })), `?spine=0: no spine, no spine mail (the device flag open.spine.flag aside: a toggle, not progress) (${q.url()})`)
   ok(errs2.length === 0, `0 page errors (no flag)${errs2.length ? ': ' + errs2.join(' | ') : ''}`)
 } finally { await br.close() }
 console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)
