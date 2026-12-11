@@ -212,7 +212,8 @@ if (legs.includes('s3')) {   // M563 s3: folds/removals + a walk of everything t
     if (st >= 400 || st === 0) dead.push(`${st} ${h.replace(url, '')}`)
   }
   ok(links.size > 10 && dead.length === 0, `s3 ${links.size} same-origin links walked, dead: ${dead.join(', ') || 'none'}`)
-  ok(posts.length === 0, `s3 nothing written (${posts.length} non-GET: ${posts.slice(0, 3).join(' | ')})`)
+  const writes = posts.filter(x => !x.includes('/cdn-cgi/'))   // Cloudflare's RUM beacon is not a site write (aborted anyway)
+  ok(writes.length === 0, `s3 nothing written (${writes.length} non-GET: ${writes.slice(0, 3).map(x => x.slice(0, 120)).join(' | ')})`)
   console.log(`INFO s3 4xx responses seen: ${bad.length ? bad.slice(0, 8).join(', ') : 'none'}`)
   await p.close()
 }
