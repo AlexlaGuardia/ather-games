@@ -1,5 +1,5 @@
 // M387: the hand as melds (complete sets stacked, then partial groups stacked (s1b), true singles loose). run: npx tsx src/app/magii/lib/hand-stacks.test.ts
-import { sortHandIntoSets, layoutHand, handUnits, SHOW_BURIED, SHOW_TOP } from './hand-groups'
+import { sortHandIntoSets, layoutHand, handUnits, fitHandCardW, SHOW_BURIED, SHOW_TOP } from './hand-groups'
 import { initGame, classifySet } from './engine'
 import type { Card, Element } from './data'
 
@@ -61,6 +61,15 @@ const C = (element: Element, rune: string, spirit: string): Card => ({ id: `c${n
   check('width = units x W', width === Math.round(handUnits(s) * W), `${width} vs ${handUnits(s) * W}`)
   check('fractions', SHOW_BURIED === 0.25 && SHOW_TOP === 0.5)
 }
+// 4b. M543 s3: the phone floor lifts a buried card's sliver to minVisible; a wider share is kept; the last card stays whole
+{
+  const h = [C('Mana', 'Barrier', 'owl'), C('Mana', 'Barrier', 'owl'), C('Mana', 'Barrier', 'owl'), C('Earth', 'Stone', 'fox'), C('Water', 'Tide', 'frog')]
+  const s = sortHandIntoSets(h)
+  const { slots, width } = layoutHand(s, 80, 38)
+  check('floor run', slots.map(x => x.visible).join() === '38,38,40,40,80', slots.map(x => x.visible).join())
+  check('floor width', width === 236, `${width}`)
+  check('fit shrinks to the room', fitHandCardW(s, 200, 82, 38) < 80 && layoutHand(s, fitHandCardW(s, 200, 82, 38), 38).width <= 200)
+}
 // 5. property: every dealt hand (8 and 9 cards): a partition, every stack a true set of three, loose holds no set the
 //    stacks could have taken greedily, and an 8-card hand fits a 390 phone at 82 px cards
 let dealt = 0, fan1 = 0, fan2 = 0, withSet = 0
@@ -86,6 +95,11 @@ for (let sd = 0; sd < 400; sd++) {
       if (classifySet(hand[L[a]], hand[L[b]], hand[L[c]])) leftover = true
     check(`seed ${sd}: no set left loose`, !leftover, JSON.stringify(s))
     // the phone hand holds 8 (the 9th waits in the pending slot); 9 loose cards (desktop) is 5 units
+    // M543 s3 (phone, 390): with the 38 px floor every 8-card hand still fits, no card shows under 38 px, and cards stay >= 72 px
+    if (hand.length === 8) {
+      const w = fitHandCardW(s, 390 - 16, 82, 38), lay = layoutHand(s, w, 38)
+      check(`seed ${sd}: phone strip >= 38`, lay.slots.every(x => x.visible >= 38) && lay.width <= 390 - 16 && w >= 72, `${w} ${lay.width} ${lay.slots.map(x => x.visible)}`)
+    }
     check(`seed ${sd}: fits`, handUnits(s) <= (hand.length === 8 ? 4.5 : 5) && (hand.length > 8 || handUnits(s) * 82 <= 390 - 16), `${handUnits(s)}`)
   }
 }

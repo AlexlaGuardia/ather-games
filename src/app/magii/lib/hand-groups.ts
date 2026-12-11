@@ -142,8 +142,9 @@ export function handUnits(sort: HandSort): number {
   return u - SHOW_TOP + 1 // the last card shows whole
 }
 
-/** left to right, each card over the one before it: stacks, then the loose cards */
-export function layoutHand(sort: HandSort, cardW: number): { slots: HandSlot[]; width: number } {
+/** left to right, each card over the one before it: stacks, then the loose cards. minVisible (M543 s3, phone): no card
+ *  shows less than this many px, so a buried card in a stack keeps a comfortable tap strip. */
+export function layoutHand(sort: HandSort, cardW: number, minVisible = 0): { slots: HandSlot[]; width: number } {
   const seq: { i: number; stack: number | null; depth: number; show: number }[] = []
   sort.stacks.forEach((g, s) => g.idx.forEach((i, k) => {
     const depth = g.idx.length - 1 - k
@@ -152,7 +153,7 @@ export function layoutHand(sort: HandSort, cardW: number): { slots: HandSlot[]; 
   for (const i of sort.loose) seq.push({ i, stack: null, depth: 0, show: SHOW_TOP })
   let x = 0
   const slots = seq.map((c, n) => {
-    const visible = n === seq.length - 1 ? cardW : Math.round(cardW * c.show)
+    const visible = n === seq.length - 1 ? cardW : Math.max(minVisible, Math.round(cardW * c.show))
     const slot = { i: c.i, x, stack: c.stack, depth: c.depth, visible }
     x += visible
     return slot
@@ -182,4 +183,12 @@ export function spreadHand(base: { slots: HandSlot[] }, cardW: number, avail: nu
   const step = Math.max(Math.round(cardW * SHOW_BURIED), Math.floor(Math.min(cardW + maxGap, fit)))
   const slots = base.slots.map((s, k) => ({ ...s, x: k * step, visible: k === n - 1 ? cardW : Math.min(cardW, step) }))
   return { slots, width: (n - 1) * step + cardW, step }
+}
+
+/** M543 s3 (phone): the widest card (<= maxW) whose hand, every card showing at least minVisible px, fits avail px. */
+export function fitHandCardW(sort: HandSort, avail: number, maxW: number, minVisible: number): number {
+  const units = handUnits(sort)
+  let w = Math.min(maxW, units ? Math.floor(avail / units) : maxW)
+  while (w > 40 && layoutHand(sort, w, minVisible).width > avail) w--
+  return w
 }

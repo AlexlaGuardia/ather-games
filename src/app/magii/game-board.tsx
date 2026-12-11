@@ -516,8 +516,9 @@ const HAND_MAX_GAP = 72
 function GameLog({ log, turn }: { log: string[]; turn: number }) {
   const recent = lastMoves(log)
   return (
-    // sits above the hand row (bottom ~170 px of the table): the M414 spread hand reaches the table's left edge
-    <div className="absolute bottom-[188px] left-4 md:left-6 max-w-[300px] pointer-events-none z-10" data-testid="magii-log">
+    // sits above the hand row (bottom ~170 px of the table): the M414 spread hand reaches the table's left edge.
+    // M543 s3: high enough that a set's colour bar over the hand (7 px above the cards) clears the last line
+    <div className="absolute bottom-[214px] left-4 md:left-6 max-w-[300px] pointer-events-none z-10" data-testid="magii-log">
       <p className="text-[13px] font-display font-bold tracking-wider text-gold/80 mb-1" data-testid="magii-log-turn">Turn {turn}</p>
       {recent.map((m, i) => (
         <p key={log.length - recent.length + i} data-testid="magii-log-move" className="text-[11px] leading-snug text-text-dim" style={{ opacity: m.opacity }}>

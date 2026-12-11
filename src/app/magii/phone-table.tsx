@@ -18,7 +18,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { GameState, Player } from './lib/engine'
 import { canCallMagii, getAvailableDiscardPiles } from './lib/engine'
-import { sortHandIntoSets, layoutHand, handUnits, choiceSlotIdx, handIdxWithoutChoice } from './lib/hand-groups'
+import { sortHandIntoSets, layoutHand, fitHandCardW, choiceSlotIdx, handIdxWithoutChoice } from './lib/hand-groups'
 import { Card } from './game-board'
 import { CardBack2, useCards2 } from './card-face2'
 import { parseFeel2, pendingSource, buzz, MAGI_PACE } from './lib/feel2'
@@ -230,13 +230,15 @@ export function PhoneTable({
 
   // hand geometry (M387): stacks then loose cards, each card over the one before; sized to fit the width
   const PAD = 8
-  const units = handUnits(melds)
-  const CARD_W = Math.min(82, units ? Math.floor((vw - 2 * PAD) / units) : 82)
+  // M543 s3: no card shows less than MIN_STRIP px (a buried stack card was a ~20 px sliver), and the whole hand sits on
+  // screen: the band is as tall as a card plus the deepest stack offset, so every card's bottom (its rune) shows
+  const MIN_STRIP = 38
+  const CARD_W = fitHandCardW(melds, vw - 2 * PAD, 82, MIN_STRIP)
   const STEP_Y = 7  // each card under a stack's top sits a little lower, so a stack reads as a stack
-  const lay = layoutHand(melds, CARD_W)
+  const lay = layoutHand(melds, CARD_W, MIN_STRIP)
   const x0 = Math.round((vw - lay.width) / 2)
   const slotOf = new Map(lay.slots.map((sl, n) => [sl.i, { ...sl, n }]))
-  const HAND_H = 104 // visible height of the hand band; the cards run ~20 px off the bottom
+  const HAND_H = Math.round(MD_H * CARD_W / MD_W) + Math.max(3, ...lay.slots.map(sl => sl.depth)) * STEP_Y + 8 // a card + the deepest stack's drop (room for 3 always, so nothing jumps) + a margin
 
   const DISC_W = 64, PEND_W = 74, DECK_W = 64
   const PEND_LIFT = 34 // the choice slot's gap above the hand band: clears a lifted hand card's top half
@@ -316,7 +318,7 @@ export function PhoneTable({
           <span className="block w-5 h-[2px] bg-text-dim rounded" /><span className="block w-5 h-[2px] bg-text-dim rounded" /><span className="block w-5 h-[2px] bg-text-dim rounded" />
         </button>
         {place && <span className="text-[10px] font-display" style={{ color: place.accent }} data-magi-phone-tavern={place.id}>{place.label}</span>}
-        <span className="text-[10px] text-text-faint/50 font-display">Turn {state.turn}</span>
+        <span className="text-[11px] text-text-dim font-display px-1.5 py-0.5 rounded bg-[#13111d]" data-testid="m543-turn">Turn {state.turn}</span>
         {menuOpen && (
           <div className="mt-1 min-w-[180px] rounded-lg bg-[#13111d]/95 backdrop-blur-sm border border-white/10 p-3 text-[12px] flex flex-col gap-2"
             onClick={e => { if ((e.target as HTMLElement).closest('a,button[data-closes]')) setMenuOpen(false) }}>
