@@ -6,7 +6,7 @@
 // (placeholders, not canon sigils); shed badges = v2 curled coil that bulks + lights per stage.
 // Layout + node states: lib/wheel-view.ts (tested). Rules + prices: lib/wheel.ts. Portrait column (the wheel) + a side panel;
 // the phone shell (s6) stacks the panel under the column.
-// Words: signed lark (lib/lines.ts) except WHEEL_UI below, plain functional labels owed to @lark.
+// Words: signed lark (lib/lines.ts, 12-11f for the wheel); only WHEEL_UI.legend is still owed to @lark.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ELEMENTS, type Element } from './lib/voranyx'
@@ -15,27 +15,27 @@ import { line, shedsLine, type LineKey } from './lib/lines'
 import { PAIR_KEY, ADJ, NODES, SHEDS, levelOf, maxLevel, otherOf, pairElements, quote, shedsOf, stageKey, JUNCTION_SEEDS, type WheelNode, type WheelState, type BuyRefusal } from './lib/wheel'
 import { layout, nodeState, nextCost, refusalCodes, FACE, NODE_R, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
 
-// [lark] UNSIGNED plain UI labels (s4). Owed to lark; replace with the signed words when the batch lands.
+// Signed lark 12-11f (lib/lines.ts) for the chrome + refusals; only the s4b legend chips below are still [lark] placeholders.
 export const WHEEL_UI = {
-  open: 'wheel',
-  buy: 'buy',
-  full: 'full',
+  open: line('voranyx.ui.wheel'),
+  buy: line('voranyx.ui.buy'),
+  full: line('voranyx.ui.full'),
   why: {
-    locked: 'not on this serpent\'s wheel',
-    max: 'full',
-    unreachable: 'needs a bought node beside it', // lark 12-11f MAIN (unsigned)
-    'shed-order': 'needs the shed before it',
-    seeds: 'needs 150 seeds of that color',
-    'sheds-done': 'no shed left to show it',
-    'junction-inner': 'needs second color at level 2', // lark 12-11f MAIN (unsigned)
-    points: 'not enough points',
+    locked: line('voranyx.why.locked'),
+    max: line('voranyx.why.max'),
+    unreachable: line('voranyx.why.unreachable'),
+    'shed-order': line('voranyx.why.shedorder'),
+    seeds: line('voranyx.why.seeds'),
+    'sheds-done': line('voranyx.why.shedsdone'),
+    'junction-inner': line('voranyx.why.junctioninner'),
+    points: line('voranyx.why.points'),
   } as Record<BuyRefusal, string>,
-  legacyShed: 'legacy can\'t buy a shed',
+  legacyShed: line('voranyx.why.legacyshed'),
   // s4b legend: one word-chip per node state. [lark] placeholders (not in 12-11f); 'not enough points' reuses the refusal.
   legend: {
     owned: 'bought',
     open: 'can buy',
-    short: 'not enough points',
+    short: line('voranyx.why.points'),
     gated: 'not yet',
     far: 'not reached',
     locked: 'closed',
@@ -107,6 +107,18 @@ export function nodeName(n: WheelNode): string {
     case 'feed': return line(`voranyx.node.forage.${n.el}` as LineKey)
     case 'perk': return line(`voranyx.node.perk.${n.el}` as LineKey)
     case 'junction': return line(n.ring === 'outer' ? 'voranyx.node.junction.outer' : 'voranyx.node.junction')
+  }
+}
+
+// signed lark 12-11f C: what a node does in play
+export function nodeEffect(n: WheelNode): string {
+  switch (n.kind) {
+    case 'niche': return line('voranyx.fx.niche')
+    case 'shed': return line('voranyx.fx.shed')
+    case 'coil': return line(n.tier === 2 ? 'voranyx.fx.coil.deep' : 'voranyx.fx.coil')
+    case 'feed': return line(`voranyx.fx.feed.${n.el}` as LineKey)
+    case 'perk': return line(`voranyx.fx.perk.${n.el}` as LineKey)
+    case 'junction': return line(n.ring === 'outer' ? 'voranyx.fx.junction.outer' : 'voranyx.fx.junction')
   }
 }
 
@@ -320,6 +332,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
                 <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: ELEM_COLOR[selNode.el], boxShadow: `0 0 6px ${ELEM_COLOR[selNode.el]}` }} />
                 <span className="text-[16px] text-[#fff1d8]">{nodeName(selNode)}</span>
               </div>
+              <div data-vx-fx className="text-[13px] leading-snug text-[#f0c898]">{nodeEffect(selNode)}</div>
               {selNode.pair && <div className="text-[12px] text-[#c49a6a]">{line(PAIR_KEY[selNode.pair] as LineKey)}</div>}
               {selNode.kind !== 'niche' && (
                 <div className="flex items-center gap-1">

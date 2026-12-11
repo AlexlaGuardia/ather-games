@@ -1,7 +1,8 @@
 // VORANYX life game (M544) signed words. Every value here is Alex-signed lark MAIN, verbatim:
 //   CANON/game/shimmer-lines-batch-2026-12-11b.md (stages, pairs, card) and -12-11d.md (life loop, card, wheel
 //   nodes, legacy, hazards), both SIGNED ALL MAIN (athernyx 0ff44ac / 020f6ec), and -12-11e.md (s3b clarity labels +
-//   help lines, SIGNED ALL MAIN athernyx dc3c309).
+//   help lines, SIGNED ALL MAIN athernyx dc3c309), and -12-11f.md (s4 wheel chrome, refusals, node effects, SIGNED ALL
+//   MAIN athernyx f2ece80).
 // lines.test.ts reads both canon files and fails if one word drifts. Do not edit a value here without a signed batch.
 // `voranyx.card.cause.void` (`the void`) is RETIRED by Alex's 12-11 amendment and must never come back.
 
@@ -67,6 +68,35 @@ export const LINES = {
   'voranyx.help.sheds': 'sheds: how many of its five a serpent reached.',
   'voranyx.help.stage': 'the word in the chip is the stage its last shed gave it.',
   'voranyx.help.legacy': 'legacy: free points every new hatch starts with, from the sheds of the fallen.',
+  // 12-11f A: wheel chrome
+  'voranyx.ui.wheel': 'wheel',
+  'voranyx.ui.buy': 'buy',
+  'voranyx.ui.full': 'full',
+  // 12-11f B: buy refusals (seeds takes the build's `(n / 150)` suffix)
+  'voranyx.why.locked': 'not on this serpent\'s wheel',
+  'voranyx.why.max': 'full',
+  'voranyx.why.unreachable': 'needs a bought node beside it',
+  'voranyx.why.shedorder': 'needs the shed before it',
+  'voranyx.why.seeds': 'needs 150 seeds of that color',
+  'voranyx.why.shedsdone': 'no shed left to show it',
+  'voranyx.why.junctioninner': 'needs second color at level 2',
+  'voranyx.why.points': 'not enough points',
+  'voranyx.why.legacyshed': 'legacy can\'t buy a shed',
+  // 12-11f C: node effects (shown beside the picked node's name)
+  'voranyx.fx.niche': 'your first color, yours for life',
+  'voranyx.fx.shed': 'lets you grow bigger. the third level is a shed',
+  'voranyx.fx.feed.mana': 'mana seeds feed you more',
+  'voranyx.fx.feed.storm': 'storm seeds feed you more',
+  'voranyx.fx.feed.earth': 'earth seeds feed you more',
+  'voranyx.fx.feed.water': 'water seeds feed you more',
+  'voranyx.fx.perk.mana': 'pulls motes in from farther',
+  'voranyx.fx.perk.storm': 'mana bubbles from the fallen feed you more',
+  'voranyx.fx.perk.earth': 'dross feeds you more',
+  'voranyx.fx.perk.water': 'you eat from a little farther out',
+  'voranyx.fx.coil': 'tightens your turn, never past a hatchling\'s',
+  'voranyx.fx.coil.deep': 'tightens your turn more, never past a hatchling\'s',
+  'voranyx.fx.junction': 'a second color on crest and fins, at your next shed',
+  'voranyx.fx.junction.outer': 'the second color grows bolder, at your next shed',
 } as const
 
 export type LineKey = keyof typeof LINES

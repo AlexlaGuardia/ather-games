@@ -198,6 +198,8 @@ try {
   ok((await text(p, '[data-vx-wheel-stage]')) === 'glowing', 'n: stage `glowing` (4 sheds)')
   await pick(p, 'shed:storm:5')
   ok((await st(p, 'shed:storm:5')) === 'owned' && (await attr(p, '[data-vx-buy="shed:storm:5"]', 'data-why')) === '', 'n: the radiant shed is one buy away')
+  ok((await text(p, '[data-vx-fx]')) === 'lets you grow bigger. the third level is a shed', `s4b: the picked shed says its signed 12-11f effect (${await text(p, '[data-vx-fx]')})`)
+  ok((await text(p, '[data-vx-buy="shed:storm:5"]')) === 'buy', 's4b: buy button = signed voranyx.ui.buy')
   await shot(p, 'c-near-radiant')
 
   // ---- s4b: 390x844 portrait holds ----
