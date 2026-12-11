@@ -131,6 +131,37 @@ try {
   ok((await shown(p, '[data-vx-settings]')) && (await text(p, '[data-vx-help]')).includes('points come from growing in a run.'), 'g: the gear opens the signed explainer')
   await p.click('[data-vx-gear-back]'); await sleep(200)
   ok(!(await shown(p, '[data-vx-settings]')), 'g: back closes it')
+  {
+    // s4f: the gear glints: its brightest pixels vs the floor around it (WCAG ratio of the top-5% gear luminance to the mean of
+    // a ring 1.0-1.8x the pebble box around it). Pre-s4f the pebble was dark stone + a faint hub line.
+    const gc = await p.evaluate(() => {
+  ;(globalThis as unknown as { __name?: unknown }).__name ??= (f: unknown) => f // tsx keepNames shim inside the page
+      const cv = document.querySelector('[data-vx-hall] canvas') as HTMLCanvasElement
+      const ctx = cv.getContext('2d')!, cr = cv.getBoundingClientRect(), s = cv.width / cr.width
+      const g = document.querySelector('[data-vx-gear]')!.getBoundingClientRect()
+      const cx = (g.left + g.width / 2 - cr.left) * s, cy = (g.top + g.height / 2 - cr.top) * s, hw = (g.width / 2) * s, hh = (g.height / 2) * s
+      const lin = (c: number) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
+      const lum = (d: Uint8ClampedArray, i: number) => 0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2])
+      const W = Math.round(hw * 3.6), H = Math.round(hh * 3.6), x0 = Math.round(cx - W / 2), y0 = Math.round(cy - H / 2)
+      const d = ctx.getImageData(x0, y0, W, H).data, inner: number[] = []
+      let ring = 0, rn = 0
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const dx = Math.abs(x + x0 - cx) / hw, dy = Math.abs(y + y0 - cy) / hh, i = (y * W + x) * 4, L = lum(d, i)
+        if (dx <= 1 && dy <= 1) inner.push(L); else if (dx <= 1.8 && dy <= 1.8) { ring += L; rn++ }
+      }
+      inner.sort((a, b) => b - a)
+      const top = inner.slice(0, Math.max(1, Math.round(inner.length * 0.05)))
+      const hi = top.reduce((a, b) => a + b, 0) / top.length, bg = ring / Math.max(1, rn)
+      return { ratio: (hi + 0.05) / (bg + 0.05), hi, bg }
+    })
+    // bar = WCAG 1.4.11 non-text contrast (3:1) for a UI control
+    ok(gc.ratio >= 3, `s4f g: the gear glints against the floor (contrast ${gc.ratio.toFixed(2)} >= 3; hi ${gc.hi.toFixed(3)} bg ${gc.bg.toFixed(3)})`)
+    // s4f: lark 12-11i SIGNED words on the home (chips lowercase; the memorial board title capitalised in code)
+    ok((await attr(p, '[data-vx-gear]', 'aria-label')) === 'settings', 's4f: gear aria `settings` (12-11i)')
+    ok((await text(p, '[data-vx-mem-open]')).trim() === 'memorial', `s4f: the stones read \`memorial\` (12-11i chip) (${(await text(p, '[data-vx-mem-open]')).trim()})`)
+    ok((await text(p, '[data-vx-mem-title]')).trim() === 'Memorial', `s4f: the memorial board title \`Memorial\` (titled in code) (${(await text(p, '[data-vx-mem-title]')).trim()})`)
+    ok((await text(p, '[data-vx-mem-back]')).replace(/\s+/g, ' ').trim() === '← nest', `s4f: back reads \`← nest\` (12-11i) (${(await text(p, '[data-vx-mem-back]')).trim()})`)
+  }
 
   // ---- w: wheel ----
   await p.click('[data-vx-wheel-open="0"]'); await sleep(600)

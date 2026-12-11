@@ -332,6 +332,14 @@ export function gearPebble(ctx: C2D, s: number) {
   ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? s * 0.2 : s * 0.26; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) } ctx.closePath(); ctx.stroke()
   ctx.beginPath(); ctx.arc(0, 0, s * 0.08, 0, 7); ctx.stroke()
   ctx.strokeStyle = A.ui; ctx.globalAlpha = 0.55; ctx.lineWidth = 1; ctx.shadowBlur = 6; ctx.shadowColor = A.ui; ctx.beginPath(); ctx.arc(0, 0, s * 0.08, 0, 7); ctx.stroke()
+  // M544 s4f: the gear GLINTS so a first-timer finds it: lit amber teeth + hub, and one bright catch-light on the upper rim
+  ctx.globalAlpha = 1; ctx.strokeStyle = A.fresh; ctx.lineWidth = Math.max(1.6, s * 0.05); ctx.shadowBlur = 12
+  ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? s * 0.2 : s * 0.26; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) } ctx.closePath(); ctx.stroke()
+  ctx.beginPath(); ctx.arc(0, 0, s * 0.08, 0, 7); ctx.stroke()
+  ctx.restore()
+  ctx.save()
+  const gl = ctx.createRadialGradient(-s * 0.16, -s * 0.13, 0, -s * 0.16, -s * 0.13, s * 0.17); gl.addColorStop(0, 'rgba(255,250,236,1)'); gl.addColorStop(0.35, 'rgba(255,226,180,0.7)'); gl.addColorStop(1, 'rgba(255,200,130,0)')
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(-s * 0.16, -s * 0.13, s * 0.17, 0, 7); ctx.fill()
   ctx.restore()
 }
 // the hatch spot v1: an empty cup in the silt with four seed motes settled in it, waiting for the first bite

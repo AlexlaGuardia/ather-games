@@ -2,7 +2,8 @@
 //   CANON/game/shimmer-lines-batch-2026-12-11b.md (stages, pairs, card) and -12-11d.md (life loop, card, wheel
 //   nodes, legacy, hazards), both SIGNED ALL MAIN (athernyx 0ff44ac / 020f6ec), and -12-11e.md (s3b clarity labels +
 //   help lines, SIGNED ALL MAIN athernyx dc3c309), and -12-11f.md (s4 wheel chrome, refusals, node effects, SIGNED ALL
-//   MAIN athernyx f2ece80).
+//   MAIN athernyx f2ece80), -12-11h.md (wheel level line, legacy legend, zoom names) and -12-11i.md (home words), both SIGNED
+//   ALL MAIN (athernyx 6b1685a / 2513e82).
 // lines.test.ts reads both canon files and fails if one word drifts. Do not edit a value here without a signed batch.
 // `voranyx.card.cause.void` (`the void`) is RETIRED by Alex's 12-11 amendment and must never come back.
 
@@ -97,6 +98,20 @@ export const LINES = {
   'voranyx.fx.coil.deep': 'tightens your turn more, never past a hatchling\'s',
   'voranyx.fx.junction': 'a second color on crest and fins, at your next shed',
   'voranyx.fx.junction.outer': 'the second color grows bolder, at your next shed',
+  // 12-11h: wheel level line (a format: `level N of M`), legacy legend row, zoom button names (SIGNED ALL MAIN athernyx 6b1685a)
+  'voranyx.wheel.level': 'level 1 of 3',
+  'voranyx.legend.legacy': 'legacy pays it',
+  'voranyx.zoom.in': 'zoom in',
+  'voranyx.zoom.out': 'zoom out',
+  // 12-11i: home words (SIGNED ALL MAIN athernyx 2513e82). Chip register is lowercase; a TITLE capitalises in code (titleCase)
+  'voranyx.home.caverns': 'Voranyx Caverns',
+  'voranyx.home.memorial': 'memorial',
+  'voranyx.home.nest': 'nest',
+  'voranyx.home.settings': 'settings',
+  'voranyx.home.el.mana': 'mana',
+  'voranyx.home.el.storm': 'storm',
+  'voranyx.home.el.earth': 'earth',
+  'voranyx.home.el.water': 'water',
 } as const
 
 export type LineKey = keyof typeof LINES
@@ -107,3 +122,9 @@ export const shedsLine = (n: number): string => LINES['voranyx.card.sheds'].repl
 
 // the signed `return 42 s` row is a format: the locked return chip counting down, one chip whose text changes
 export const countdownLine = (n: number): string => LINES['voranyx.ui.countdown'].replace('42', String(n))
+
+// the signed `level 1 of 3` row is a format: N bought of M (full reads `level 3 of 3`, no arrow: the price shows the next buy)
+export const levelLine = (n: number, m: number): string => LINES['voranyx.wheel.level'].replace(/\d+ of \d+/, `${n} of ${m}`)
+
+// 12-11i note: a chip word shown as a TITLE takes its capital in code, never in the signed row
+export const titleCase = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)

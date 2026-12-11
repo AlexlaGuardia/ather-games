@@ -126,8 +126,8 @@ for (const niche of ELEMENTS) {
     ok(`s4d ${niche}: points pay -> 'points'`, V.payWith(rich(niche, 5), W.shedId(niche, 1)) === 'points')
   }
   // level text + wedge
-  ok('s4d: levelText partial', V.levelText(1, 3) === 'L1 / 3 → L2')
-  ok('s4d: levelText full', V.levelText(3, 3) === 'L3 / 3')
+  ok('s4f: levelText partial = signed 12-11h `level 1 of 3`', V.levelText(1, 3) === 'level 1 of 3')
+  ok('s4f: levelText full `level 3 of 3`, no arrow', V.levelText(3, 3) === 'level 3 of 3' && !V.levelText(1, 3).includes('→'))
   ok('s4d: unbought wedge', V.unboughtFrac(1, 3) > 0.66 && V.unboughtFrac(1, 3) < 0.67 && V.unboughtFrac(3, 3) === 0 && V.unboughtFrac(0, 2) === 1)
   // hit discs never overlap (min hollow gap is 2*NODE_R+4, asserted above)
   ok('s4d: hit discs fit the closest hollows', 2 * V.HIT_R <= 2 * V.NODE_R + 4)
@@ -146,6 +146,23 @@ for (const niche of ELEMENTS) {
     const ids = V.labelIds(niche)
     ok(`s4d ${niche}: 3 label nodes on the own wheel`, ids.length === 3 && ids.every((id) => W.NODES.has(id) && W.node(id).el === niche))
     ok(`s4d ${niche}: kinds feed, coil, coil`, ids.map((id) => W.node(id).kind).join() === 'feed,coil,coil')
+  }
+}
+{
+  // s4f: the on-wheel names sit off every cup, pip row and price, never on each other, inside the rim, close to their node
+  const NAMES: Record<string, string> = { feed: 'storm feed', coil: 'coil', coil2: 'deep coil' }
+  const nm = (id: string) => (W.node(id).kind === 'feed' ? NAMES.feed : W.node(id).tier === 1 ? NAMES.coil : NAMES.coil2)
+  const hit = (a: V.Box, b: V.Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+  for (const niche of ELEMENTS) for (const fs of [15, 16, 20, 28]) {
+    const spots = V.labelSpots(niche, fs, nm), obs = V.obstacles(niche, fs), L = V.layout(niche)
+    // desktop fs is ~15-16 (zoom 1); a zoomed-out phone cut (fs 28) may drop a name that has no clear floor (it stays in the tooltip + panel)
+    ok(`s4f ${niche} fs${fs}: all 3 names placed`, fs > 20 || spots.length === 3)
+    ok(`s4f ${niche} fs${fs}: no name on a cup, pip row or price`, spots.every((s) => !obs.some((o) => hit(s.box, o))))
+    ok(`s4f ${niche} fs${fs}: names never on each other`, spots.every((a, i) => spots.every((b, j) => i === j || !hit(a.box, b.box))))
+    ok(`s4f ${niche} fs${fs}: inside the rim`, spots.every((s) => Math.hypot(s.box.x1, s.box.y0) < V.R_RIM && Math.hypot(s.box.x0, s.box.y1) < V.R_RIM))
+    ok(`s4f ${niche} fs${fs}: within ${(fs * 6).toFixed(0)} of its node (${spots.map((s) => Math.hypot(s.x - L.get(s.id)!.x, s.y - L.get(s.id)!.y).toFixed(0)).join(',')})`,
+      spots.every((s) => Math.hypot(s.x - L.get(s.id)!.x, s.y - L.get(s.id)!.y) <= fs * 6))
+    ok(`s4f ${niche} fs${fs}: the leader starts at its own cup's edge`, spots.every((s) => Math.abs(Math.hypot(s.lead[0] - L.get(s.id)!.x, s.lead[1] - L.get(s.id)!.y) - (V.NODE_R + 3)) < 1e-6))
   }
 }
 {

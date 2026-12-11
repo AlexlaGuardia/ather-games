@@ -8,6 +8,7 @@ import {
   NODES, SHEDS, coilId, forageId, isLocked, junctionId, levelOf, maxLevel, nicheId, quote, shedId,
   PAIRS, type BuyRefusal, type WheelNode, type WheelState,
 } from './wheel'
+import { levelLine } from './lines'
 
 export const R_NICHE = 62
 export const R_STEP = 56
@@ -131,8 +132,8 @@ export function payWith(w: WheelState, id: string): 'points' | 'legacy' | null {
   return q.fromLegacy > 0 ? 'legacy' : 'points'
 }
 
-// the level line for the picked node: `L1 / 3 → L2` (bought, of max, the next) or `L3 / 3` when full
-export const levelText = (lvl: number, ml: number) => (lvl >= ml ? `L${lvl} / ${ml}` : `L${lvl} / ${ml} → L${lvl + 1}`)
+// the level line for the picked node: lark 12-11h SIGNED `level 1 of 3` (full `level 3 of 3`, no arrow: the price shows the next buy)
+export const levelText = (lvl: number, ml: number) => levelLine(lvl, ml)
 
 // the share of a node still to buy, drawn as a dark wedge over a bought cup (0 = full, no wedge)
 export const unboughtFrac = (lvl: number, ml: number) => (ml <= 0 ? 0 : Math.max(0, Math.min(1, (ml - lvl) / ml)))
@@ -154,6 +155,54 @@ export function autoView(k: number): { z: number; x: number; y: number } {
 export function labelIds(niche: Element): string[] {
   const i = ELEMENTS.indexOf(niche)
   return [forageId('feed', 'inner', niche, PAIRS[i]), coilId(niche, 1), coilId(niche, 2)]
+}
+
+// ---- M544 s4f: the on-wheel names sit OFF the nodes, in the nearest clear floor, with a short leader back to their node ----
+// Every cup (+ its level pips) and every possible price (all non-niche nodes, any state, so the layout never jumps when a
+// state changes) is an obstacle; names are placed one by one and become obstacles too. fs = the price font (svg units).
+export interface Box { x0: number; y0: number; x1: number; y1: number }
+export interface LabelSpot { id: string; text: string; fl: number; x: number; y: number; box: Box; lead: [number, number, number, number] }
+const hits = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+export const LABEL_PAD = 3
+export const labelFont = (fs: number) => fs * 0.82
+export const labelWidth = (text: string, fl: number) => text.length * fl * 0.55
+// the floor a node occupies: its cup + the level pips under it
+export function cupBox(n: WheelNode, p: Pt): Box {
+  if (n.kind === 'niche') return { x0: p.x - 23, y0: p.y - 23, x1: p.x + 23, y1: p.y + 23 }
+  const hw = Math.max(NODE_R + 3, maxLevel(n) * 5 + 4)
+  return { x0: p.x - hw, y0: p.y - NODE_R - 3, x1: p.x + hw, y1: p.y + NODE_R + 12 }
+}
+// where a node's price can sit (Node draws it outward along the radius; a legacy diamond may sit to its left)
+export function costBox(p: Pt, fs: number): Box {
+  const out = (NODE_R + 9 + fs * 0.55) / Math.max(1, p.r), cx = p.x + p.x * out, cy = p.y + p.y * out // Node draws it node-local
+  return { x0: cx - fs * 1.6, y0: cy - fs * 0.55, x1: cx + fs * 0.7, y1: cy + fs * 0.5 }
+}
+export function obstacles(niche: Element, fs: number): Box[] {
+  const L = layout(niche), out: Box[] = []
+  for (const n of NODES.values()) { const p = L.get(n.id)!; out.push(cupBox(n, p)); if (n.kind !== 'niche') out.push(costBox(p, fs)) }
+  return out
+}
+export function labelSpots(niche: Element, fs: number, names: (id: string) => string): LabelSpot[] {
+  const L = layout(niche), obs = obstacles(niche, fs), fl = labelFont(fs), res: LabelSpot[] = []
+  for (const id of labelIds(niche)) {
+    const p = L.get(id)!, text = names(id), w = labelWidth(text, fl), h = fl * 1.15
+    let best: { d: number; box: Box } | null = null
+    for (let da = -40; da <= 40; da += 2) for (let dr = -70; dr <= 70; dr += 3) {
+      const a = ((p.a + da) * Math.PI) / 180, r = p.r + dr, cx = r * Math.cos(a), cy = r * Math.sin(a)
+      const box = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 }
+      const pad = { x0: box.x0 - LABEL_PAD, y0: box.y0 - LABEL_PAD, x1: box.x1 + LABEL_PAD, y1: box.y1 + LABEL_PAD }
+      if ([[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].some(([x, y]) => Math.hypot(x, y) > R_RIM - 10)) continue
+      if (obs.some((o) => hits(pad, o))) continue
+      const d = Math.hypot(cx - p.x, cy - p.y)
+      if (!best || d < best.d) best = { d, box }
+    }
+    if (!best) continue // no clear floor: the name stays in the node's tooltip + the panel
+    const b = best.box, bx = Math.max(b.x0, Math.min(p.x, b.x1)), by = Math.max(b.y0, Math.min(p.y, b.y1))
+    const dl = Math.hypot(bx - p.x, by - p.y) || 1, e = NODE_R + 3
+    res.push({ id, text, fl, x: (b.x0 + b.x1) / 2, y: b.y1 - fl * 0.3, box: b, lead: [p.x + ((bx - p.x) / dl) * e, p.y + ((by - p.y) / dl) * e, bx, by] })
+    obs.push(b)
+  }
+  return res
 }
 
 // the legend chips: lark 12-11g, SIGNED ALL MAIN (athernyx ac3e66c), kept inline (no lines.ts rows); `short` reuses the

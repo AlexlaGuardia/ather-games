@@ -13,7 +13,7 @@ import { ELEMENTS, type Element } from './lib/voranyx'
 import { ELEM_COLOR, BLANK } from './lib/serpent'
 import { line, shedsLine, type LineKey } from './lib/lines'
 import { PAIR_KEY, ADJ, NODES, SHEDS, levelOf, maxLevel, otherOf, pairElements, quote, shedsOf, stageKey, JUNCTION_SEEDS, type WheelNode, type WheelState, type BuyRefusal } from './lib/wheel'
-import { layout, nodeState, nextCost, refusalCodes, payWith, levelText, unboughtFrac, autoView, labelIds, LEGEND_WORDS, FACE, HIT_R, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
+import { layout, nodeState, nextCost, refusalCodes, payWith, levelText, unboughtFrac, autoView, labelSpots, LEGEND_WORDS, FACE, HIT_R, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
 
 // Signed lark 12-11f (lib/lines.ts) for the chrome + refusals; 12-11g for the legend chips.
 export const WHEEL_UI = {
@@ -160,7 +160,22 @@ export function NodeCup({ st, col, col2, lvl = 0, ml = 1, junction = false }: { 
   )
 }
 
-function Node({ n, p, w, st, sel, fs, label, onPick }: { n: WheelNode; p: Pt; w: WheelState; st: NodeState; sel: boolean; fs: number; label: boolean; onPick: (id: string) => void }) {
+// s4f: the picked-node marker: four square corner brackets in the panel's amber, drawn over every cup (distinct from the
+// can-buy face, which is a ring + pulse); the filled halo under it is drawn before the nodes
+const PANEL = '#ffa94a'
+const SEL_R = (id: string) => (NODES.get(id)!.kind === 'niche' ? 20 : 12)
+function SelMark({ id, p, r }: { id: string; p: Pt; r: number }) {
+  const c = r * 0.55
+  return (
+    <g data-vx-sel-mark={id} data-shape="bracket" transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`} filter="url(#vxw-glow)" style={{ pointerEvents: 'none' }}>
+      {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => (
+        <path key={`${sx}${sy}`} d={`M${sx * r},${sy * (r - c)} L${sx * r},${sy * r} L${sx * (r - c)},${sy * r}`} fill="none" stroke={PANEL} strokeWidth={3} strokeLinecap="square" />
+      ))}
+    </g>
+  )
+}
+
+function Node({ n, p, w, st, sel, fs, onPick }: { n: WheelNode; p: Pt; w: WheelState; st: NodeState; sel: boolean; fs: number; onPick: (id: string) => void }) {
   const lvl = levelOf(w, n.id)
   const ml = maxLevel(n)
   const col = n.kind === 'junction' ? ELEM_COLOR[pairElements(n.pair!)[0]] : ELEM_COLOR[n.el]
@@ -174,16 +189,12 @@ function Node({ n, p, w, st, sel, fs, label, onPick }: { n: WheelNode; p: Pt; w:
   const out = (r + 9 + fs * 0.55) / Math.max(1, p.r)
   const cx = p.x * out, cy = p.y * out
   return (
-    <g data-vx-node={n.id} data-state={st} data-level={lvl} data-max-level={ml} data-pay={pay ?? ''} className={`vx-node vx-node--${st}`} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`}
+    <g data-vx-node={n.id} data-state={st} data-level={lvl} data-max-level={ml} data-pay={pay ?? ''} data-sel={sel ? '1' : undefined} className={`vx-node vx-node--${st}`} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`}
       onClick={(e) => { e.stopPropagation(); onPick(n.id) }} style={{ cursor: 'pointer' }} opacity={st === 'far' ? 0.8 : st === 'locked' ? 0.55 : 1}>
       <title>{nodeName(n)}</title>
       {n.kind === 'niche'
         ? <><circle r={r + 3} fill="#050201" /><circle r={r} fill={st === 'niche' ? '#1b0f06' : '#0d0704'} stroke={st === 'niche' ? AMBER : '#3e2814'} strokeWidth={1.6} /><ElementMark el={n.el} size={15} lit={st === 'niche'} /></>
         : <NodeCup st={st as Exclude<NodeState, 'niche'>} col={col} col2={col2} lvl={lvl} ml={ml} junction={n.kind === 'junction'} />}
-      {sel && <g data-vx-sel-ring filter="url(#vxw-glow)">
-        <circle r={r + 9} fill="none" stroke="#ffffff" strokeWidth={3.2} />
-        <circle r={r + 14} fill="none" stroke="#ffa94a" strokeWidth={1.4} opacity={0.9} />
-      </g>}
       {n.kind === 'shed' && st !== 'locked' && st !== 'far' && <CoilBadge tier={n.tier!} col={lvl >= 3 ? '#fff1d8' : ELEM_COLOR[n.el]} lit={lvl >= 3} size={7} />}
       {n.kind === 'coil' && st !== 'locked' && <path d="M-5,4 C-5,-4 5,4 5,-4" fill="none" stroke={lvl > 0 ? '#fff1d8' : col} strokeWidth={1.8} opacity={lvl > 0 ? 1 : 0.7} strokeLinecap="round" />}
       {/* levels: diamonds under the cup, big enough to count: bought = lit amber, to buy = dark with a dim edge */}
@@ -199,10 +210,6 @@ function Node({ n, p, w, st, sel, fs, label, onPick }: { n: WheelNode; p: Pt; w:
           fill={COST_FILL[tone]} stroke="#050201" strokeWidth={fs * 0.28} paintOrder="stroke" style={{ pointerEvents: 'none' }}>{cost}</text>
       )}
       {cost !== null && tone && pay === 'legacy' && <LegacyMark x={cx - fs * (String(cost).length * 0.3 + 0.55)} y={cy} s={fs * 0.5} />}
-      {/* s4d: the own feed + coils carry their signed names once, to the right of the cup */}
-      {label && <text data-vx-label={n.id} x={n.kind === 'feed' ? (-p.x / p.r) * (r + fs * 1.3) : r + 7} y={n.kind === 'feed' ? (-p.y / p.r) * (r + fs * 1.3) + fs * 0.3 : fs * 0.3}
-        textAnchor={n.kind === 'feed' ? 'middle' : 'start'} fontSize={fs * 0.82} fontFamily="ui-serif,Georgia,serif"
-        fill="#f0c898" stroke="#050201" strokeWidth={fs * 0.24} paintOrder="stroke" style={{ pointerEvents: 'none' }}>{nodeName(n)}</text>}
       {/* s4d: a transparent hit disc so every node is a >= 24 px tap target at the opening zoom */}
       <circle data-vx-hit r={HIT_R} fill="transparent" style={{ pointerEvents: 'all' }} />
     </g>
@@ -237,7 +244,8 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
     return () => ro.disconnect()
   }, [])
   const fs = Math.max(15, Math.min(40, 12.5 / (k * view.z)))
-  const labels = useMemo(() => new Set(labelIds(w.niche)), [w.niche])
+  // s4f: the own feed + coils are named OFF their cups, in the nearest clear floor, with a leader (lib/wheel-view labelSpots)
+  const spots = useMemo(() => labelSpots(w.niche, Math.round(fs), (id) => nodeName(NODES.get(id)!)), [w.niche, fs])
   // pinch (two pointers) + drag (one)
   const ptrs = useRef(new Map<number, { x: number; y: number }>())
   const pinch = useRef<{ d: number; z: number } | null>(null)
@@ -356,13 +364,24 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
                 <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="24s" repeatCount="indefinite" /></g>
               <circle r={14} fill="#0b0604" stroke={AMBER} strokeWidth={1.2} />
               <path d="M0,0 m-6,0 a6,6 0 1,1 6,6 a4,4 0 1,1 -4,-4" fill="none" stroke={BLANK} strokeWidth={1.4} opacity={0.8} />
-              {[...NODES.values()].map((n) => <Node key={n.id} n={n} p={L.get(n.id)!} w={w} st={nodeState(w, n.id)} sel={sel === n.id} fs={fs} label={labels.has(n.id)} onPick={setSel} />)}
+              {/* s4f: the picked node = a FILLED panel-amber halo under it + square corner brackets over it (no ring: rings are
+                  the can-buy face) */}
+              {sel && L.get(sel) && <circle data-vx-sel-halo={sel} cx={L.get(sel)!.x} cy={L.get(sel)!.y} r={SEL_R(sel) + 10} fill={PANEL} opacity={0.3} filter="url(#vxw-glow)" style={{ pointerEvents: 'none' }} />}
+              {[...NODES.values()].map((n) => <Node key={n.id} n={n} p={L.get(n.id)!} w={w} st={nodeState(w, n.id)} sel={sel === n.id} fs={fs} onPick={setSel} />)}
+              {spots.map((s) => (
+                <g key={s.id} data-vx-label={s.id} style={{ pointerEvents: 'none' }}>
+                  <line x1={s.lead[0]} y1={s.lead[1]} x2={s.lead[2]} y2={s.lead[3]} stroke="#c48a4a" strokeWidth={1.1} opacity={0.75} />
+                  <text data-vx-label-text x={s.x} y={s.y} textAnchor="middle" fontSize={s.fl} fontFamily="ui-serif,Georgia,serif"
+                    fill="#f0c898" stroke="#050201" strokeWidth={s.fl * 0.3} paintOrder="stroke">{s.text}</text>
+                </g>
+              ))}
+              {sel && L.get(sel) && <SelMark id={sel} p={L.get(sel)!} r={SEL_R(sel) + 8} />}
             </g>
           </svg>
           {/* s4d: zoom buttons (pinch + the mouse wheel zoom too) */}
           <div className="absolute right-1 bottom-1 z-10 flex flex-col gap-1">
             {([['+', 1.25], ['−', 0.8]] as const).map(([t, f]) => (
-              <button key={t} data-vx-zoom-btn={t} onClick={() => zoomBy(f)} className="w-8 h-8 rounded-[2px] border border-[#ffa94a]/40 bg-[#120a05]/85 text-[16px] font-mono text-[#ffd9a0] hover:border-[#ffc27a]">{t}</button>
+              <button key={t} data-vx-zoom-btn={t} title={line(t === '+' ? 'voranyx.zoom.in' : 'voranyx.zoom.out')} aria-label={line(t === '+' ? 'voranyx.zoom.in' : 'voranyx.zoom.out')} onClick={() => zoomBy(f)} className="w-8 h-8 rounded-[2px] border border-[#ffa94a]/40 bg-[#120a05]/85 text-[16px] font-mono text-[#ffd9a0] hover:border-[#ffc27a]">{t}</button>
             ))}
           </div>
         </div>
@@ -425,10 +444,10 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
               <span className="leading-tight">{WHEEL_UI.legend[st]}</span>
             </div>
           ))}
-          {/* s4d: a hollow diamond before a price = legacy pays it (signed word 'legacy') */}
+          {/* s4f: a hollow diamond before a price = legacy pays it (lark 12-11h SIGNED `legacy pays it`, no `=`) */}
           <div data-vx-legend-legacy className="col-span-3 md:col-span-2 flex items-center gap-1.5 md:gap-2 text-[#ffe0b8]">
             <span className="inline-block w-2.5 h-2.5 ml-1.5 rotate-45 border" style={{ borderColor: '#ffe0b8' }} />
-            <span className="font-bold">2</span><span>= {line('voranyx.legacy.label')}</span>
+            <span className="font-bold">2</span><span data-vx-legend-legacy-text>{line('voranyx.legend.legacy')}</span>
           </div>
         </div>
         <button data-vx-wheel-back onClick={onBack} className="max-md:order-2 max-md:shrink-0 relative z-10 self-start max-md:self-center gx-label !normal-case text-[12px] text-[#ffa94a]/80 border border-[#ffa94a]/40 hover:text-[#ffc27a] hover:border-[#ffc27a] px-5 py-1.5 rounded-[2px]">{line('voranyx.ui.back')}</button>

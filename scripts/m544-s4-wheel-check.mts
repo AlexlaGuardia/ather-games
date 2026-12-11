@@ -70,6 +70,34 @@ const minCostPx = (p: Page) => p.evaluate(() => {
   return ts.length ? Math.min(...ts) : 0
 })
 
+// s4f: every on-wheel name sits off every cup, level pip and price (screen boxes, 1 px slack); a pre-s4f name is a bare
+// <text data-vx-label> inside its node, so the selector still finds it and the assert can fail
+const labelClear = (p: Page) => p.evaluate(() => {
+  ;(globalThis as unknown as { __name?: unknown }).__name ??= (f: unknown) => f // tsx keepNames shim inside the page
+  const box = (e: Element) => e.getBoundingClientRect()
+  const hit = (a: DOMRect, b: DOMRect) => a.left + 1 < b.right && b.left + 1 < a.right && a.top + 1 < b.bottom && b.top + 1 < a.bottom
+  const labs = [...document.querySelectorAll('[data-vx-label-text], text[data-vx-label]')]
+  const obs = [...document.querySelectorAll('[data-vx-node] circle[data-face], [data-vx-node] [data-vx-pip], [data-vx-cost], [data-vx-node] > circle:first-of-type')]
+  const bad: string[] = []
+  for (const l of labs) for (const o of obs) if (hit(box(l), box(o))) bad.push(`${l.textContent}~${o.closest('[data-vx-node]')?.getAttribute('data-vx-node') ?? '?'}`)
+  for (let i = 0; i < labs.length; i++) for (let j = i + 1; j < labs.length; j++) if (hit(box(labs[i]), box(labs[j]))) bad.push(`${labs[i].textContent}~${labs[j].textContent}`)
+  return { n: labs.length, bad }
+})
+// s4f: the picked marker vs the can-buy face: no ring (unfilled circle) added to the picked node, a bracket shape instead
+const selMark = (p: Page, id: string) => p.evaluate((id) => {
+  ;(globalThis as unknown as { __name?: unknown }).__name ??= (f: unknown) => f // tsx keepNames shim inside the page
+  // rings drawn AROUND the cup (unfilled, r > 16 = NODE_R + 4), not counting the can-buy pulse (it animates)
+  const rings = (g: Element | null) => g ? [...g.querySelectorAll('circle')].filter((c) => c.getAttribute('fill') === 'none' && Number(c.getAttribute('r')) > 16 && !c.querySelector('animate')).length : -1
+  const all = document.querySelectorAll('[data-vx-sel-mark]'), mk = all[0] ?? null, halo = document.querySelector('[data-vx-sel-halo]')
+  const node = document.querySelector(`[data-vx-node="${id}"]`)
+  const twin = [...document.querySelectorAll(`[data-vx-node][data-state="${node?.getAttribute('data-state')}"]`)].find((g) => g !== node && g.getAttribute('data-vx-node')!.split(':')[0] === id.split(':')[0]) ?? null
+  return {
+    marks: all.length, forId: mk?.getAttribute('data-vx-sel-mark') ?? '', shape: mk?.getAttribute('data-shape') ?? '', markCircles: mk ? mk.querySelectorAll('circle').length : -1,
+    markStroke: mk?.querySelector('path')?.getAttribute('stroke') ?? '', haloFill: halo?.getAttribute('fill') ?? 'none', haloFor: halo?.getAttribute('data-vx-sel-halo') ?? '',
+    rings: rings(node), twinRings: rings(twin), state: node?.getAttribute('data-state') ?? '', oldRing: document.querySelectorAll('[data-vx-sel-ring]').length,
+  }
+}, id)
+
 const DESK = '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', DESK] })
 try {
@@ -106,6 +134,15 @@ try {
   {
     const lab = await p.evaluate(() => [...document.querySelectorAll('[data-vx-label]')].map((e) => `${e.getAttribute('data-vx-label')}=${e.textContent}`).sort().join(' '))
     ok(lab === 'coil:water:1=coil coil:water:2=deep coil feed:inner:water-mana:water=water feed', `s4d f: own feed + coils named once on the wheel (${lab})`)
+    const lc = await labelClear(p)
+    ok(lc.n === 3 && lc.bad.length === 0, `s4f f: the 3 names sit off every cup, pip and price, never on each other (${lc.n} names; ${lc.bad.join(' ') || 'clear'})`)
+  }
+  {
+    const z = await p.evaluate(() => [...document.querySelectorAll('[data-vx-zoom-btn]')].map((b) => `${b.textContent}:${b.getAttribute('aria-label')}:${b.getAttribute('title')}`).join(' '))
+    ok(z === '+:zoom in:zoom in −:zoom out:zoom out', `s4f: zoom glyphs stay, named by signed 12-11h (${z})`)
+    const lg = (await text(p, '[data-vx-legend-legacy]')).replace(/\s+/g, ' ').trim()
+    ok(lg === '2legacy pays it' || lg === '2 legacy pays it', `s4f: legend row = diamond, 2, signed legacy pays it (${lg})`)
+    ok(!lg.includes('=') && (await has(p, '[data-vx-legend-legacy] .rotate-45')), 's4f: no =, the hollow diamond sample stays')
   }
   // own spoke drawn upward from the hub
   const up = await p.evaluate(() => {
@@ -127,6 +164,14 @@ try {
   ok((await pts(p)) === 20, 'b: the wheel reads 20 points')
   ok((await st(p, 'shed:water:1')) === 'open', 'b: shed 1 open')
   ok(await has(p, '[data-vx-node="shed:water:1"] animate'), 's4b: the open node pulses')
+  {
+    // s4f: picking a CAN-BUY node: its face is unchanged (same rings) and the marker is the bracket, so picked != can buy
+    const r0 = (await selMark(p, 'shed:water:1')).rings
+    await pick(p, 'shed:water:1')
+    const m = await selMark(p, 'shed:water:1')
+    ok(m.state === 'open' && m.rings === r0 && m.forId === 'shed:water:1' && m.shape === 'bracket' && m.markCircles === 0,
+      `s4f: a picked can-buy node keeps its own face (rings ${r0} -> ${m.rings}) + wears the bracket marker (${m.shape})`)
+  }
   ok((await attr(p, '[data-vx-node="shed:water:1"] [data-vx-cost]', 'data-vx-cost')) === 'bright', 's4b: an open node\'s price is bright')
   let b = await buy(p, 'shed:water:1')
   ok(b.ok && (await pts(p)) === 19, `b: buy shed 1 L1 with points (20 -> ${await pts(p)})`)
@@ -163,10 +208,10 @@ try {
   ok(b.ok && (await leg(p)) === 3 && (await lvl(p, 'feed:inner:water-mana:water')) === 2, 'l: legacy buys forage (feed L2, legacy 6 -> 3)')
   // s4d: shed 1 full, shed 2 partly bought
   await pick(p, 'shed:water:1')
-  ok((await attr(p, '[data-vx-sel-level]', 'data-vx-sel-level')) === '3/3' && (await text(p, '[data-vx-sel-level]')) === 'L3 / 3' && (await text(p, '[data-vx-sel-full]')) === 'full', `s4d: a full node's panel: L3 / 3 + signed full (${await text(p, '[data-vx-sel-level]')} / ${await text(p, '[data-vx-sel-full]')})`)
+  ok((await attr(p, '[data-vx-sel-level]', 'data-vx-sel-level')) === '3/3' && (await text(p, '[data-vx-sel-level]')) === 'level 3 of 3' && (await text(p, '[data-vx-sel-full]')) === 'full', `s4f: a full node's panel: signed level 3 of 3 + full (${await text(p, '[data-vx-sel-level]')} / ${await text(p, '[data-vx-sel-full]')})`)
   ok(!(await has(p, '[data-vx-node="shed:water:1"] [data-vx-wedge]')), 's4d: a full cup has no wedge')
   await pick(p, 'shed:water:2')
-  ok((await attr(p, '[data-vx-sel-level]', 'data-vx-sel-level')) === '1/3' && (await text(p, '[data-vx-sel-level]')) === 'L1 / 3 → L2', `s4d: a partly bought node's panel shows its level (${await text(p, '[data-vx-sel-level]')})`)
+  ok((await attr(p, '[data-vx-sel-level]', 'data-vx-sel-level')) === '1/3' && (await text(p, '[data-vx-sel-level]')) === 'level 1 of 3', `s4f: a partly bought node's panel: signed level 1 of 3, no arrow (${await text(p, '[data-vx-sel-level]')})`)
   ok((await attr(p, '[data-vx-node="shed:water:2"] [data-vx-wedge]', 'data-vx-wedge')) === '1/3', 's4d: a partly bought cup shows the unbought wedge (1/3)')
   ok((await p.$$('[data-vx-node="shed:water:2"] [data-vx-pip="on"]')).length === 1 && (await p.$$('[data-vx-node="shed:water:2"] [data-vx-pip="off"]')).length === 2, 's4d: shed 2 pips 1 on, 2 off')
   {
@@ -186,8 +231,13 @@ try {
     ok(Object.keys(F.legend).length === 6 && Object.keys(F.legend).every((k) => !F.wheel[k] || F.wheel[k][0] === F.legend[k]), `s4b: legend shows the 6 states with the wheel's own faces (${Object.keys(F.legend).join(',')})`)
     const px = await minCostPx(p)
     ok(px >= 12, `s4b: smallest price on the wheel ${px.toFixed(1)} px (>= 12)`)
-    ok(await has(p, '[data-vx-node="shed:water:2"] [data-vx-sel-ring]'), 's4b: the picked node wears the bright ring')
-    ok((await p.$$('[data-vx-sel-ring]')).length === 1, 's4b: exactly one picked ring')
+    const m = await selMark(p, 'shed:water:2')
+    ok(m.marks === 1 && m.forId === 'shed:water:2' && m.haloFor === 'shed:water:2', `s4f: exactly one picked marker, on shed 2 (${m.marks} / ${m.forId})`)
+    ok(m.shape === 'bracket' && m.markCircles === 0 && m.oldRing === 0, `s4f: the picked marker is corner brackets, no ring (circles in it ${m.markCircles}, old rings ${m.oldRing})`)
+    ok(m.haloFill !== 'none' && m.markStroke.toLowerCase() !== '#fff1d8', `s4f: a filled halo (${m.haloFill}) + panel-amber brackets (${m.markStroke}), not the can-buy white`)
+    ok(m.rings === 0, `s4f: picking adds no ring around the cup (rings around picked ${m.state} shed 2: ${m.rings})`)
+    const lc = await labelClear(p)
+    ok(lc.n === 3 && lc.bad.length === 0, `s4f mid: names clear of cups, pips, prices (${lc.bad.join(' ') || 'clear'})`)
   }
   await shot(p, 'b-mid')
 

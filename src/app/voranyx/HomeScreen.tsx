@@ -7,11 +7,11 @@
 // Dive = the DRAUGHT tunnel, the Wheel = the cut in the floor, the Memorial = five stones (a ranked board), the gear
 // pebble = settings (the signed explainer). Tap a sleeper = it wakes. Canon: athernyx world/voranyx.md Habitat.
 // Drawing: lib/home-draw.ts. Pure parts (pick, placement, ranking, layout): lib/home.ts (tested).
-// Words: signed lark (lib/lines.ts) except HOME_LARK below, owed to @lark.
+// Words: signed lark (lib/lines.ts); HOME_LARK = lark 12-11i SIGNED ALL MAIN (athernyx 2513e82), via lines.ts.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ELEMENTS, type Element } from './lib/voranyx'
 import { ELEM_COLOR } from './lib/serpent'
-import { line, shedsLine, type LineKey } from './lib/lines'
+import { line, shedsLine, titleCase, type LineKey } from './lib/lines'
 import { CAUSE_KEY, legacyGrant, validName, type Account, type Life, type MemorialCard } from './lib/lives'
 import { shedsOf, stageKey, SHEDS } from './lib/wheel'
 import { pickSelected, placeSlots, rankMemorial, homeLayout, type HomeLayout, type Spot } from './lib/home'
@@ -19,13 +19,13 @@ import * as D from './lib/home-draw'
 import { lifeLook } from './lib/stage-looks'
 import { fmtScore } from '@/lib/arcade/format'
 
-// [lark] placeholders, owed to @lark (plain functional labels; "Voranyx Caverns" is the place per Magii f203378)
+// lark 12-11i SIGNED ALL MAIN: chip register lowercase (tabs/buttons); the memorial board's TITLE capitalises in code (titleCase)
 export const HOME_LARK = {
-  caverns: 'Voranyx Caverns',
-  memorial: 'Memorial',
-  nest: 'Nest',
-  settings: 'settings',
-  el: { mana: 'mana', storm: 'storm', earth: 'earth', water: 'water' } as Record<Element, string>,
+  caverns: line('voranyx.home.caverns'),
+  memorial: line('voranyx.home.memorial'),
+  nest: line('voranyx.home.nest'),
+  settings: line('voranyx.home.settings'),
+  el: { mana: line('voranyx.home.el.mana'), storm: line('voranyx.home.el.storm'), earth: line('voranyx.home.el.earth'), water: line('voranyx.home.el.water') } as Record<Element, string>,
 }
 
 const GOLD = '#ffd29a', GLOW = '#ff9d3a'
@@ -91,9 +91,10 @@ function paintNest(ctx: CanvasRenderingContext2D, L: HomeLayout, acct: Account, 
   const fallen = rankMemorial(acct.memorial).slice(0, 5).map((c) => c.niche as Element | null)
   while (fallen.length < 5) fallen.push(null)
   ctx.save(); ctx.translate(L.mem.x, L.mem.y); D.memorialStones(ctx, 96, fallen); ctx.restore()
-  ctx.save(); ctx.translate(L.gear.x, L.gear.y); D.gearPebble(ctx, 42); ctx.restore()
   D.overhead(ctx, W, H)
   D.vignette(ctx, W, H)
+  // s4f: the gear sits in the top corner the vignette darkens most: paint it over the vignette so it reads (with its glint)
+  ctx.save(); ctx.translate(L.gear.x, L.gear.y); D.gearPebble(ctx, 42); ctx.restore()
 }
 function paintMemorial(ctx: CanvasRenderingContext2D, L: HomeLayout) {
   D.silt(ctx, L.W, L.H, L.portrait ? 96 : 70); D.overhead(ctx, L.W, L.H)
@@ -314,7 +315,7 @@ export default function HomeScreen({ acct, onHatch, onDive, onWheel }: {
 
       {/* ── the memorial: your fallen, ranked by peak length then sheds; tap a row = its card ── */}
       <div data-vx-memorial={acct.memorial.length} className="absolute inset-0 flex flex-col" style={{ display: view === 'memorial' ? undefined : 'none' }}>
-        <div className="shrink-0 text-center pt-5 pb-2" style={{ fontSize: 24, fontWeight: 600, letterSpacing: 6, color: '#ffe2b8', textShadow: `0 0 10px ${GLOW}, 0 0 26px ${GLOW}88` }}>{HOME_LARK.memorial}</div>
+        <div className="shrink-0 text-center pt-5 pb-2" style={{ fontSize: 24, fontWeight: 600, letterSpacing: 6, color: '#ffe2b8', textShadow: `0 0 10px ${GLOW}, 0 0 26px ${GLOW}88` }} data-vx-mem-title>{titleCase(HOME_LARK.memorial)}</div>
         <div className="flex-1 min-h-0 overflow-y-auto px-4 mx-auto w-full" style={{ maxWidth: 420 }}>
           {ranked.map((c, i) => <MemorialRow key={`${c.name}-${c.fell}`} c={c} rank={i + 1} open={openCard === i} onTap={() => setOpenCard(openCard === i ? null : i)} />)}
         </div>
