@@ -6,7 +6,7 @@
 // deep coil off shed 4. Inner ring joins the spokes at shed 2, outer ring at shed 4. Each ring arc A->B (clockwise)
 // reads: shed2/4(A) - A feed - A perk - junction(A-B) - B perk - B feed - shed2/4(B).
 // Locked nodes are BRIDGES: not buyable, but adjacency passes through them, so the whole ring stays walkable.
-import { ELEMENTS, START_MASS, SPEED, TURN_RATE, bodyRadius, type Element } from './voranyx'
+import { ELEMENTS, START_MASS, SPEED, TURN_RATE, bodyRadius, type Element, type Forage } from './voranyx'
 
 export type Ring = 'inner' | 'outer'
 export type NodeKind = 'niche' | 'shed' | 'coil' | 'feed' | 'perk' | 'junction' | 'skin'
@@ -223,8 +223,10 @@ export function quote(w: WheelState, id: string): BuyQuote {
   const no = (why: BuyRefusal): BuyQuote => ({ ok: false, why, cost: 0, fromLegacy: 0, fromPoints: 0 })
   if (n.kind === 'niche' || isLocked(w, n)) return no('locked')
   if (lvl >= maxLevel(n)) return no('max')
-  // canon: a second colour comes out THROUGH a shed, so a junction level is bought only while a shed is still to come
-  if (n.kind === 'junction' && shedsOf(w) >= SHEDS) return no('sheds-done')
+  // canon: a second colour comes out THROUGH a shed. M559 (M555 finding): a junction was refused once all five sheds were
+  // taken, so a serpent that shed first lost its second colour for good (wheel 263 of 289). Past radiant it still sheds
+  // (canon: the Ancient's crest is 'the rims of a thousand sheds'): the buy itself is that shed, see buy(). `sheds-done`
+  // stays in the type + lines, unused.
   if (lvl === 0 && !isReachable(w, id)) return no('unreachable')
   // the next shed node opens by adjacency (plan §3b: M1 L1 -> M2 L1), but the sheds themselves come in order:
   // a node's L3 (the shed) needs the node before it at L3
@@ -252,7 +254,8 @@ export function buy(w: WheelState, id: string): { ok: true; w: WheelState; shed:
     legacy: w.legacy - q.fromLegacy,
     points: w.points - q.fromPoints,
   }
-  const shed = shedsOf(nw) > before
+  // M559: past radiant a junction level comes out through a shed of its own, at once (no shed node is left to wait for)
+  const shed = shedsOf(nw) > before || (NODES.get(id)!.kind === 'junction' && before >= SHEDS)
   // a shed brings out every junction level bought since the last one (canon: through sheds)
   if (shed) nw.shownJunction = Object.fromEntries(
     Object.entries(nw.levels).filter(([k, l]) => l > 0 && NODES.get(k)?.kind === 'junction'),
@@ -270,6 +273,13 @@ export function perkBonus(w: WheelState, el: Element): number {
   let l = 0
   for (const [id, v] of Object.entries(w.levels)) { const n = NODES.get(id); if (n?.kind === 'perk' && n.el === el) l += v }
   return 1 + PERK_STEP[el] * l
+}
+// M559: what the sim reads (LifeDive.forage): every element's feed + perk multiplier for this serpent
+export function forageOf(w: WheelState): Forage {
+  const feed = {} as Record<Element, number>
+  const perk = {} as Record<Element, number>
+  for (const el of ELEMENTS) { feed[el] = feedBonus(w, el); perk[el] = perkBonus(w, el) }
+  return { feed, perk }
 }
 // M557: the spare skin works only once its third level is bought
 export const SKIN_ON_LEVEL = 3

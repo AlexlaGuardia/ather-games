@@ -113,7 +113,28 @@ const shedUpTo = (w: W.WheelState, n: number) => {
   ok('outer junction of the other pair stays locked', W.quote(w, W.junctionId('outer', 'water-mana')).why === 'locked')
   const done = shedUpTo(rich('earth'), 5)
   const d2 = { ...done, ateSeeds: { ...done.ateSeeds, storm: 999 } }
-  ok('no junction after radiant (no shed left to show it)', W.quote(d2, W.junctionId('inner', 'storm-earth')).why === 'sheds-done')
+  // M559 (M555 finding): this was 'no junction after radiant' (sheds-done), which locked a serpent that shed first out of its
+  // second colour for good. Past radiant the buy is its own shed: buyable, and it shows at once.
+  const jr = W.junctionId('inner', 'storm-earth')
+  const d3 = buyAll(d2, [W.forageId('feed', 'inner', 'earth', 'storm-earth'), W.forageId('perk', 'inner', 'earth', 'storm-earth')])
+  ok('a junction after radiant is buyable (no lockout)', W.quote(d3, jr).ok)
+  const jb = W.buy(d3, jr)
+  ok('past radiant the junction comes out through its own shed, at once', jb.ok && jb.shed && jb.w.shownJunction[jr] === 1 && L.shownPair(jb.w) === 'storm-earth')
+  ok('a shed node bought before radiant is still a plain shed', (() => { const b = W.buy(rich('earth'), W.shedId('earth', 1)); return b.ok && !b.shed })())
+}
+
+// ---- M559 junction lockout: sheds-first still reaches the whole wheel ----
+{
+  const spentOf = (w: W.WheelState) => Object.entries(w.levels).reduce((t, [id, l]) => t + W.node(id).cost.slice(0, l).reduce((a, b) => a + b, 0), 0)
+  const greedy = (w: W.WheelState) => { for (let g = 0; g < 400; g++) { const id = [...W.NODES.keys()].find((k) => W.quote(w, k).ok); if (!id) break; const b = W.buy(w, id); if (b.ok) w = b.w } return w }
+  for (const el of ELEMENTS) {
+    // all five sheds first, THEN the seeds of a second colour arrive (the M555 sheds-first buyer): the wheel still fills
+    let w = shedUpTo(rich(el), 5)
+    w = greedy(w)
+    w = greedy({ ...w, ateSeeds: { mana: 999, storm: 999, earth: 999, water: 999 } })
+    ok(`${el}: sheds first, then seeds: the full wheel ${W.serpentWheelTotal()} is bought (was 263 + skin)`, spentOf(w) === W.serpentWheelTotal())
+    ok(`${el}: both junctions of one pair at L2, shown`, Object.values(w.shownJunction).filter((l) => l === 2).length === 2)
+  }
 }
 
 // ---- legacy: buys anything but a shed ----

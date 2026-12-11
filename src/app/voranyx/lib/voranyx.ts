@@ -69,6 +69,8 @@ export const MAGNET_TIME = 15 // s — pulls nearby motes to you
 export const STASIS_TIME = 30 // s — the "infinity": your points stop draining
 export const MAGNET_R = 260 // reach of the magnet pull
 export const MAGNET_SPEED = 640 // units/sec loose food streams toward your head while magnetised
+// M559: the player's mote pull (mana perk, plan §2b) widens its magnet reach; rivals keep MAGNET_R
+export const magnetReach = (w: World, s: Wyrm) => MAGNET_R * (s.isPlayer && w.forage ? w.forage.perk.mana : 1)
 
 // ── AI (anti-death-spiral) ───────────────────────────────────────────────────────
 export const AI_FOOD_RANGE = 720 // how far a rival looks for food (wide, for the big Silt — less aimless wander)
@@ -90,6 +92,7 @@ export interface FoodItem {
   y: number
   kind: 'dross' | 'seed' | 'mote' | 'magnet' | 'stasis'
   element?: Element // seeds carry an element (colour)
+  fallen?: boolean // M559: a mana bubble spilled by a fallen wyrm (dross-shaped; the storm perk feeds more from it)
 }
 
 export interface Wyrm {
@@ -168,6 +171,7 @@ export interface World {
   life?: LifeHooks
   silt?: Silt
   coil?: number // the player's coil levels (wheel §2d)
+  forage?: Forage // M559: the player's forage + perk multipliers from the wheel (§2b); undefined = all 1 (arcade, rivals)
   startMass?: number // the player's dive mass (rivals spawn around it)
   skinOwned?: boolean // M557: the player bought the spare skin to L3
   skinRegrowAt?: number | null // M557: world time the torn skin grows back (null = not torn)
@@ -278,7 +282,11 @@ function scatterFood(w: World, n: number) {
 }
 
 // M544 s3 life game: a hatched serpent dives with its own start mass, size cap and niche colour (the arcade passes none)
-export interface LifeDive { startMass: number; cap: number; niche: Element; coil?: number; sim?: LifeHooks; skin?: boolean }
+// M559 (plan §2b): the wheel's forage multipliers, built by wheel.ts forageOf (kept here: no import cycle). Player-only.
+// feed[el] = mass from that element's seeds · perk.mana = magnet reach · perk.storm = mass from the fallen's bubbles ·
+// perk.earth = mass from dross · perk.water = eat radius
+export interface Forage { feed: Record<Element, number>; perk: Record<Element, number> }
+export interface LifeDive { startMass: number; cap: number; niche: Element; coil?: number; sim?: LifeHooks; skin?: boolean; forage?: Forage }
 export function makeWorld(seed: number, aiCount = 6, life?: LifeDive): World {
   const w: World = {
     wyrms: [],
@@ -297,6 +305,7 @@ export function makeWorld(seed: number, aiCount = 6, life?: LifeDive): World {
     p.element = life.niche // the niche is its colour for life (canon: the first colour is its own)
     w.cap = life.cap
     w.niche = life.niche
+    if (life.forage) w.forage = life.forage
     if (life.skin) { w.skinOwned = true; w.skinRegrowAt = null; w.flares = [] }
     if (life.sim) { w.life = life.sim; w.coil = life.coil ?? 0; w.startMass = life.startMass; life.sim.setup(w) }
   }
@@ -376,7 +385,7 @@ function burst(w: World, victim: Wyrm) {
     const ti = tl >= 2 ? Math.min(tl - 2, Math.floor(w.rng() * (tl / 2)) * 2) : -1
     const bx = ti >= 0 ? victim.trail[ti] : victim.x
     const by = ti >= 0 ? victim.trail[ti + 1] : victim.y
-    w.food.push({ x: bx + (w.rng() - 0.5) * 16, y: by + (w.rng() - 0.5) * 16, kind: 'dross' })
+    w.food.push({ x: bx + (w.rng() - 0.5) * 16, y: by + (w.rng() - 0.5) * 16, kind: 'dross', fallen: true })
   }
   // an energy mote + its colour seed at the head, as before
   w.food.push({ x: victim.x, y: victim.y, kind: 'mote' })
@@ -452,7 +461,8 @@ export function aiForage(w: World, s: Wyrm): boolean {
 
 function eatFoodNear(w: World, s: Wyrm, seedEls?: Element[]): { ate: number; seed: boolean; motes: number; gain: number } {
   const m0 = s.mass
-  const r = bodyRadius(s.grown) + 9
+  const fo = s.isPlayer ? w.forage : undefined // M559: the wheel's forage nodes feed the player only (rivals have no wheel)
+  const r = (bodyRadius(s.grown) + 9) * (fo?.perk.water ?? 1)
   const r2 = r * r
   let ate = 0
   let seed = false
@@ -472,15 +482,17 @@ function eatFoodNear(w: World, s: Wyrm, seedEls?: Element[]): { ate: number; see
       s.stasisT = STASIS_TIME // the "infinity" — your points stop draining
       motes++
     } else if (f.kind === 'seed') {
-      s.mass += SEED_MASS
-      s.swallows.push(0, SEED_MASS)
+      const sm = SEED_MASS * (fo && f.element ? fo.feed[f.element] : 1)
+      s.mass += sm
+      s.swallows.push(0, sm)
       if (!s.element && f.element) s.element = f.element // first seed paints you
       if (seedEls && f.element) seedEls.push(f.element)
       seed = true
       ate++
     } else {
-      s.mass += DROSS_MASS
-      s.swallows.push(0, DROSS_MASS)
+      const dm = DROSS_MASS * (fo ? (f.fallen ? fo.perk.storm : fo.perk.earth) : 1)
+      s.mass += dm
+      s.swallows.push(0, dm)
       ate++
     }
     w.food[i] = w.food[w.food.length - 1]
@@ -588,7 +600,8 @@ export function tick(w: World, dt: number): TickEvents {
 
     // magnet — vacuum loose food within reach toward the head
     if (s.magnetT > 0) {
-      const pr2 = MAGNET_R * MAGNET_R
+      const pr = magnetReach(w, s)
+      const pr2 = pr * pr
       const step = MAGNET_SPEED * dt
       for (const f of w.food) {
         const dx = s.x - f.x, dy = s.y - f.y

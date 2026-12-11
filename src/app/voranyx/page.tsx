@@ -41,7 +41,7 @@ import {
   SWALLOW_BULGE,
   segCount,
   BOOST_MAX,
-  MAGNET_R,
+  magnetReach,
   advanceWave,
   type World,
   type Wyrm,
@@ -529,6 +529,8 @@ export default function VoranyxPage() {
         return true
       }
       // M544 s4: set a life's unspent points / legacy / lifetime seeds (the wheel check buys with them through the UI)
+      // M559: the dive's forage multipliers (wheel §2b) as the live world holds them, + the player's magnet reach
+      hook.__vxForage = () => { const w = worldRef.current, p = w && player(w); return w && p ? { forage: w.forage ?? null, reach: magnetReach(w, p) } : null }
       hook.__vxLifeGrant = (slot: number, g: { points?: number; legacy?: number; seeds?: Partial<Record<Element, number>> }) => {
         const a = acctRef.current, l = a?.slots[slot]
         if (!a || !l || lifeRunRef.current) return false
@@ -1113,7 +1115,7 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
       const hx = toX(pl.trail[0]), hy = toY(pl.trail[1])
       ctx.strokeStyle = MAGNET_COL; ctx.globalAlpha = 0.16 + 0.1 * Math.sin(t * 5)
       ctx.lineWidth = 2; ctx.setLineDash([5, 7])
-      ctx.beginPath(); ctx.arc(hx, hy, MAGNET_R * zoom, 0, Math.PI * 2); ctx.stroke()
+      ctx.beginPath(); ctx.arc(hx, hy, magnetReach(w, pl) * zoom, 0, Math.PI * 2); ctx.stroke() // M559: the mote pull widens it
       ctx.setLineDash([]); ctx.globalAlpha = 1
     }
     // the void-edge cue: the ring is 6400 across, and at zoom ~1 a small worm can be a screen from the
