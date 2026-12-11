@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>M561 emote sounds: pick one per emote</title>
+<meta name="robots" content="noindex">
+<style>
+  body { margin: 0; padding: 24px 32px; background: #1d1a16; color: #efe6d4; font: 15px/1.4 system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 18px; color: #b9ab92; }
+  table { border-collapse: collapse; }
+  td, th { padding: 8px 12px; border-bottom: 1px solid #3a332a; text-align: left; vertical-align: middle; }
+  th { color: #b9ab92; font-weight: 600; }
+  .chip { width: 40px; height: 40px; background-size: 480px 40px; background-repeat: no-repeat; border-radius: 8px;
+          background-color: #f3e8d2; animation: play 1s steps(12) infinite; image-rendering: auto; }
+  .chip.big { width: 80px; height: 80px; background-size: 960px 80px; animation-name: play80; }
+  @keyframes play { from { background-position: 0 0 } to { background-position: -480px 0 } }
+  @keyframes play80 { from { background-position: 0 0 } to { background-position: -960px 0 } }
+  .slot { font-weight: 600; text-transform: none; }
+  .spirit { color: #b9ab92; font-size: 13px; }
+  button.take { font: inherit; padding: 6px 14px; margin-right: 6px; border-radius: 6px; border: 1px solid #6b5d48;
+                background: #2b261f; color: #efe6d4; cursor: pointer; }
+  button.take[data-picked="1"] { background: #6d8a4a; border-color: #9cc06c; }
+  button.take.playing { outline: 2px solid #e7c46a; }
+  label.pick { margin-right: 14px; color: #b9ab92; font-size: 13px; }
+  #summary { margin-top: 18px; padding: 10px 14px; background: #2b261f; border-radius: 6px; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1>Emote sounds: one pick per emote</h1>
+<p class="sub">Click A / B / C to hear a take (the emote restarts with it); tick pick under the one you like. The line at the bottom collects your picks. 3 ElevenLabs takes per emote, Creator plan. Nothing here is in the game yet.</p>
+<table>
+  <thead><tr><th>Emote</th><th>40 px</th><th>80 px</th><th>Takes</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<div id="summary"></div>
+<script>
+const SLOTS = [
+  ['happy', 'Manalotl'], ['laugh', 'Croakling'], ['sad', 'Lepara'], ['angry', 'Noctyx'],
+  ['wow', 'Athowl'], ['gg', 'Vulnyx'], ['thanks', 'Shellmere'], ['oops', 'Dewbear'],
+];
+const TAKES = ['A', 'B', 'C'];
+const BASE = '/open/spirits/emotes/';
+const picks = {};
+const tbody = document.getElementById('rows');
+let current = null;
+for (const [slot, spirit] of SLOTS) {
+  const tr = document.createElement('tr');
+  tr.dataset.slot = slot;
+  tr.innerHTML = `<td><div class="slot">${slot === 'gg' ? 'GG' : slot}</div><div class="spirit">${spirit}</div></td>
+    <td><div class="chip" style="background-image:url(${BASE}${slot}-40.png)"></div></td>
+    <td><div class="chip big" style="background-image:url(${BASE}${slot}-80.png)"></div></td><td></td>`;
+  const cell = tr.lastElementChild;
+  TAKES.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.className = 'take'; b.textContent = t;
+    b.dataset.take = `${BASE}sfx/${slot}-${i + 1}.mp3`;
+    const a = new Audio(b.dataset.take); a.preload = 'auto';
+    b.audio = a;
+    b.onclick = () => {
+      if (current && current !== a) current.pause();
+      a.currentTime = 0; current = a;
+      tr.querySelectorAll('.chip').forEach(c => { c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; });
+      b.classList.add('playing'); a.onended = () => b.classList.remove('playing');
+      a.play();
+    };
+    const lab = document.createElement('label'); lab.className = 'pick';
+    lab.innerHTML = `<input type="radio" name="pick-${slot}" value="${t}"> pick`;
+    lab.querySelector('input').onchange = () => {
+      picks[slot] = t;
+      cell.querySelectorAll('button.take').forEach(x => x.dataset.picked = x === b ? '1' : '0');
+      summary();
+    };
+    cell.appendChild(b); cell.appendChild(lab);
+  });
+  tbody.appendChild(tr);
+}
+function summary() {
+  document.getElementById('summary').textContent = 'Picks: ' + SLOTS.map(([s]) => `${s} ${picks[s] || '-'}`).join(' · ');
+}
+summary();
+</script>
+</body>
+</html>
