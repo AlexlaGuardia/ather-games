@@ -81,6 +81,18 @@ const distToBody = (o: Wyrm, x: number, y: number) => { let d = Infinity; for (l
   ok(`held past SKIN_GHOST_MAX (${SKIN_GHOST_MAX} s) a head on its body falls as ever (fell ${fell.toFixed(2)} s)`, !p2.alive && fell > SKIN_GHOST + 0.5)
 }
 
+// ---- s2: the throw carries the whole body (canon: the blow throws the two bodies apart) ----
+{
+  const w = world(true); const p = player(w)!; p.skin = true
+  p.trail = Array.from({ length: 60 }, (_, i) => (i % 2 === 0 ? -6 * (i >> 1) : 0)) // a body 174 u long behind the head
+  const o = rival(w); across(w, o)
+  run(w, 0.4); freeze(o)
+  let gap = Infinity
+  for (let i = 0; i < p.trail.length; i += 2) for (let j = 0; j < o.trail.length; j += 2) gap = Math.min(gap, Math.hypot(o.trail[j] - p.trail[i], o.trail[j + 1] - p.trail[i + 1]))
+  const reach = bodyRadius(36) * 1.8
+  ok(`0.4 s after the bump your WHOLE body is clear of its whole body (gap ${gap.toFixed(0)} u > reach ${reach.toFixed(0)} + 20)`, p.alive && o.alive && gap > reach + 20)
+}
+
 // ---- regrow ----
 {
   const w = world(true); const p = player(w)!; p.skin = true

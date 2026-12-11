@@ -103,7 +103,7 @@ try {
   await sleep(300); await shot(p, 'a2-skin-on')
 
   // ---- b: the bump ----
-  ok((await call(p, '__vxRival')) === true, 'b: a rival body laid across your head (probe)')
+  ok((await call(p, '__vxRival', 8)) === true, 'b: a rival body laid across your path, 8 u ahead of your head (probe)')
   const b = await waitFor(clk, async () => { const k = await skin(p); return !!k && k.regrowIn !== null }, { gameS: 2 })
   await hold(p, true) // the hit frame, held at once: the burst over the two bodies at contact, and no rival brain runs while we look
   await call(p, '__vxFlare'); await sleep(140)

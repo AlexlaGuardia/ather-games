@@ -573,6 +573,10 @@ export function tick(w: World, dt: number): TickEvents {
     s.y += Math.sin(s.angle) * spd * dt
     if (s.kx || s.ky) { // M558: the bump's throw, decaying
       s.x += s.kx! * dt; s.y += s.ky! * dt
+      // s2: the throw carries the WHOLE body, not just the head (canon: the blow throws the two bodies apart); a head-only
+      // kick left the body trailing back through the contact point for ~2 s, the two still overlapping on screen
+      const ddx = s.kx! * dt, ddy = s.ky! * dt
+      for (let i = 2; i < s.trail.length; i += 2) { s.trail[i] += ddx; s.trail[i + 1] += ddy }
       const k = Math.exp(-SKIN_KICK_DECAY * dt)
       s.kx = s.kx! * k; s.ky = s.ky! * k
       if (Math.hypot(s.kx, s.ky) < 2) s.kx = s.ky = 0

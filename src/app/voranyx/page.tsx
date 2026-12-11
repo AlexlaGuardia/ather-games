@@ -465,12 +465,15 @@ export default function VoranyxPage() {
         return true
       }
       // M544 s3b: a rival's body laid across your head (the next tick is a `rival` fall, not the edge)
-      hook.__vxRival = () => {
+      // M557 s2: ahead = u in front of your head to lay it (0 = through the head; a few u ahead = a real head-on approach, so
+      // the bump's contact normal is the body's, not a degenerate one along it)
+      hook.__vxRival = (ahead = 0) => {
         const w = worldRef.current, p = w && player(w), o = w?.wyrms.find((x) => !x.isPlayer && x.alive)
         if (!w || !p || !o || modeRef.current === 'daily') return false
         probedRef.current = true
         const nx = -Math.sin(p.angle), ny = Math.cos(p.angle) // across your heading, its head well to one side
-        o.trail = Array.from({ length: 60 }, (_, i) => { const k = (i >> 1) - 8; return i % 2 === 0 ? p.x + nx * 6 * k : p.y + ny * 6 * k })
+        const ax = Math.cos(p.angle) * ahead, ay = Math.sin(p.angle) * ahead
+        o.trail = Array.from({ length: 60 }, (_, i) => { const k = (i >> 1) - 8; return i % 2 === 0 ? p.x + ax + nx * 6 * k : p.y + ay + ny * 6 * k })
         o.x = o.trail[0]; o.y = o.trail[1]
         return true
       }
