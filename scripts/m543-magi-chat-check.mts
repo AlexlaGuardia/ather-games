@@ -125,7 +125,7 @@ try {
     const A = await open('A'), B = await open('B')
     await Promise.all([A, B].map(x => x.p.goto(`${url}/magii`, { waitUntil: 'networkidle2', timeout: 90000 })))
     for (const x of [A, B]) {
-      const el = await x.p.waitForSelector('[data-magi-quick]', { visible: true, timeout: 45000 })
+      const el = await x.p.waitForSelector('[data-home-quick],[data-magi-quick]', { visible: true, timeout: 45000 })
       await el!.evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(150)
       if (phone) await el!.tap(); else await el!.click()
     }
