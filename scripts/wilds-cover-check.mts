@@ -85,5 +85,5 @@ for (let e = await sw.read(); e.gameS < 120 && e.realS < 1800 && !reached; await
 ok(reached || (chasing && closest <= 12), `a Hollow 18 m out comes for the keeper over the new ground (${reached ? 'reached' : 'chasing'}, closest ${closest.toFixed(1)} m)`)
 ok(errs.length === 0, `0 page errors (${errs.slice(0, 2).join(' | ')})`)
 await br.close()
-console.log(fails ? `FAIL ${fails}` : 'PASS: the page stands on relieved Wilds; from the arrival most far ground is hidden; a Hollow still reaches the keeper; 0 page errors')
+console.log(fails ? `FAIL ${fails}` : (RELIEF ? 'PASS: the page stands on relieved Wilds; from the arrival most far ground is hidden; a Hollow still reaches the keeper; 0 page errors' : 'PASS: the page stands on the game\'s own (unrelieved v2) Wilds; a Hollow still reaches the keeper; 0 page errors (M16 cover legs SKIPPED)'))
 process.exit(fails ? 1 : 0)
