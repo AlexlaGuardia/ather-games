@@ -1,12 +1,20 @@
 // ── THE GARDEN BANK, PLAYED (2026-11-17, play / Jin 2 95f19652) ─────────────────────────────────────────────────
-// A keeper makes a KEEPSTONE at the planning table (canon 5a20b8f), puts the bag away at the starter Keepstone, takes a
-// stack back, sets the new Keepstone on the plot (the bank's cap grows by one), opens it, and picks it back up.
-// SETUP (stated): BAG slots (not the hotbar) hold 40 goldwood logs + 10 blankstone + 2 raw mana shards + 4 mast; no works, no bank.
+// A keeper puts the bag away at the starter Keepstone, takes a stack back, sets a second Keepstone on the plot from the hand
+// (the bank's cap grows by one), opens it, and picks it back up.
+// 12-10 (world-plotbank): RE-AIMED. Since M210 s1 (279ccfdbc, 11-28) E at the planning table lifts straight into the overhead
+// builder and NOTHING opens the table panel (workshop.tsx TablePanel: "kept for M210 s2's one-panel rework"), so the old step 1
+// ('Make a Keepstone' at the table, made 1 = 3 blankstone + 1 shard) has no game path on prod: it went red 11-28, not with the
+// M446 card sweep. The Keepstone now starts IN THE HOTBAR (slot 4, as a made one would land) and is set from the hand (M45),
+// the way found-keepstone-check sets one. The make recipe stays covered by rooms.test.ts (makeKeepstone/makeKeepstoneFrom).
+// Step 1 now asserts what E at the table does today (the builder, no table panel). Every bank assert is unchanged except the
+// blankstone count (10 put away, none spent on a make).
+// SETUP (stated): BAG slots (not the hotbar) hold 40 goldwood logs + 10 blankstone + 2 raw mana shards + 4 mast; hotbar slot 4
+// holds 1 Keepstone; no works, no bank.
 // Hooks used for MOVEMENT only (__ather.tp) and for READING (localStorage). Every E, click and the place are real inputs.
 //   npx tsx scripts/plot-bank-check.mts [--url http://localhost:3203] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
-import { STARTER_CHEST, TABLE, KEEPSTONE_RECIPE } from '../src/app/shimmer/open/ather/rooms'
+import { STARTER_CHEST, TABLE } from '../src/app/shimmer/open/ather/rooms'
 import { CHEST_SLOTS } from '../src/app/shimmer/open/ather/garden-bank'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
@@ -21,7 +29,7 @@ await p.evaluateOnNewDocument(() => {
   if (sessionStorage.getItem('bank')) return; sessionStorage.setItem('bank', '1')
   localStorage.setItem('ather:shimmer:birthRune', 'star')
   const slots: unknown[] = Array(32).fill(null)
-  slots[0] = { id: 'repeater', n: 1 }; slots[1] = { id: 'waymark', n: 12 }; slots[2] = { id: 'bait', n: 10 }
+  slots[0] = { id: 'repeater', n: 1 }; slots[1] = { id: 'waymark', n: 12 }; slots[2] = { id: 'bait', n: 10 }; slots[3] = { id: 'keepstone', n: 1 }
   slots[8] = { id: 'goldwood_log', n: 40 }; slots[9] = { id: 'blankstone', n: 10 }; slots[10] = { id: 'mast', n: 4 }; slots[11] = { id: 'raw_mana_shard', n: 2 }
   localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] })); localStorage.removeItem('open.works.v1'); localStorage.removeItem('open.bank.v1')
 })
@@ -39,17 +47,17 @@ const res: Record<string, unknown> = { url }
 await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
 await hideCard()
-// 1. the table (reworked 11-18, 33501da3: a strip of icons, a card, Build lifts into the flying planner): the Keepstone icon →
-// Build makes one (it lands in the hotbar's first free slot) and lifts you with it on the pointer; Back to keeper lands without
-// setting it, so it stays in the bag
+// 1. the table (M210 s1, 11-28): E lifts straight into the overhead builder, no panel in between; Back to the garden lands,
+// the hotbar Keepstone still in the bag
 await tp(TABLE.x + 1.6, TABLE.z + 1.6, Math.PI / 4)
-await p.keyboard.press('e'); await sleep(900)
+await p.keyboard.press('e'); await sleep(1500)
 res.tablePanel = await panel('planning-table')
-await click('[data-pick="keepstone"]'); await sleep(600)
-res.made = await click('[data-build-card="keepstone"] [data-act="build"] button'); await sleep(1500)
-res.liftedToMake = await p.evaluate(() => (window as any).__build?.on() === true)
-res.afterMake = await bag(); await shot('bank-0-table')
+res.liftedAtTable = await p.evaluate(() => (window as any).__build?.on() === true)
+await shot('bank-0-table')
 await click('[data-act="land"]'); await sleep(1200)
+if (await p.evaluate(() => (window as any).__build?.on() === true)) { await p.keyboard.press('Escape'); await sleep(1200) }
+res.landed = await p.evaluate(() => (window as any).__build?.on() !== true)
+res.afterTable = await bag()
 // 2. the starter Keepstone: stand at its front (yaw 0 looks −z), E, put the bag away
 await tp(STARTER_CHEST.x, STARTER_CHEST.z + 1.3, 0); await shot('bank-1-keepstone')
 await aimAt(p, STARTER_CHEST.x, STARTER_CHEST.z, 0.5)
@@ -62,15 +70,11 @@ const logSlot = await p.evaluate(() => [...document.querySelectorAll<HTMLElement
 res.withdrew = logSlot != null && await click(`[data-bank-slot="${logSlot}"]`); await sleep(700)
 res.afterTake = { bag: await bag(), bank: await bank() }
 await p.keyboard.press('Escape'); await sleep(500)
-// 3. set the new one: the Keepstone icon → Set (one is in the bag) → the planner flies over open ground → click sets it
-await tp(TABLE.x + 1.6, TABLE.z + 1.6, Math.PI / 4)
-await p.keyboard.press('e'); await sleep(900)
-await click('[data-pick="keepstone"]'); await sleep(600)
-res.set = await click('[data-build-card="keepstone"] [data-act="build"] button'); await sleep(1500)
-await p.evaluate(() => (window as any).__build.to(-100, 112)); await sleep(2500)
-const vp = p.viewport()!, mid = { x: vp.width / 2, y: vp.height / 2 }
-await p.mouse.move(mid.x - 3, mid.y); await sleep(300); await p.mouse.move(mid.x, mid.y); await sleep(800); await shot('bank-4-ghost')
-await p.mouse.click(mid.x, mid.y); await sleep(1500)
+// 3. set the second one from the hand (M45): hold it from the hotbar on open ground (facing south, clear of the table), E sets it
+await tp(-130, 102.5, Math.PI)
+await p.keyboard.press('Digit4'); await sleep(900)
+res.set = await p.evaluate(() => document.querySelector('[data-placing]')?.getAttribute('data-placing') === 'chest'); await shot('bank-4-ghost')
+await p.keyboard.press('e'); await sleep(1500)
 const placed = ((await read('open.works.v1'))?.chests ?? []) as { x: number; z: number }[]
 res.chests = placed.length; res.keepstonesAfterSet = (await bag()).keepstone ?? 0
 if (await p.evaluate(() => (window as any).__build?.on() === true)) { await click('[data-act="land"]'); await sleep(1200) }
@@ -86,11 +90,11 @@ res.chestsAfterPickup = (await read('open.works.v1'))?.chests?.length ?? -1; res
 res.errs = errs
 console.log(JSON.stringify(res))
 const a = res.afterPut as { bag: Record<string, number>; bank: Record<string, number> }, t = res.afterTake as typeof a, u = res.afterPickup as typeof a
-const pass = res.tablePanel === true && (res.afterMake as Record<string, number>).keepstone === 1 && (res.afterMake as Record<string, number>).blankstone === 10 - KEEPSTONE_RECIPE[0].n
+const pass = res.tablePanel === false && res.liftedAtTable === true && res.landed === true && (res.afterTable as Record<string, number>).keepstone === 1 && (res.afterTable as Record<string, number>).blankstone === 10
   && res.bankPanel === true && res.capBefore === CHEST_SLOTS && res.starterPickup === false
-  && a.bank.goldwood_log === 40 && a.bank.blankstone === 7 && a.bank.mast === 4 && !a.bag.goldwood_log && a.bag.bait === 10 && a.bag.keepstone === 1   // bag away, hotbar kept
+  && a.bank.goldwood_log === 40 && a.bank.blankstone === 10 && a.bank.mast === 4 && !a.bag.goldwood_log && a.bag.bait === 10 && a.bag.keepstone === 1   // bag away, hotbar kept
   && t.bag.goldwood_log === 40 && !t.bank.goldwood_log
   && res.chests === 1 && res.keepstonesAfterSet === 0 && res.capAfter === 2 * CHEST_SLOTS
-  && res.chestsAfterPickup === 0 && u.bag.keepstone === 1 && u.bank.blankstone === 7 && errs.length === 0
-console.log(pass ? 'PASS: Keepstone made → bag put away at the starter (hotbar kept) → logs back → Keepstone set (cap 96) → picked back up, bank intact' : 'FAIL')
+  && res.chestsAfterPickup === 0 && u.bag.keepstone === 1 && u.bank.blankstone === 10 && errs.length === 0
+console.log(pass ? 'PASS: table lifts to the builder (no panel) → bag put away at the starter (hotbar kept) → logs back → Keepstone set from the hand (cap 96) → picked back up, bank intact' : 'FAIL')
 await br.close(); process.exit(pass ? 0 : 1)
