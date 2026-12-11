@@ -60,12 +60,18 @@ for (const t of [...index.tiles].sort((a, b) => Math.hypot(a.tx, a.ty) - Math.hy
 }
 ok(!!P, `A. a generated void strip: ${P ? `on ${PT.name}, (${P.x}, ${P.z}) across ${P.ax ? 'x' : 'z'}` : 'none on any tile'}`)
 const ways = new Map<number, number>(); for (const c of V0.crossings) for (const r of [c.a, c.b]) ways.set(r, (ways.get(r) ?? 0) + 1)
+// M446 s42: the seal is judged on the voids the editor will hold at E: the draft's own cells + C's erase at P + the neck's paint
+// (on v2 the erase at P opened a second way into the first pick's region, so its paint sealed nothing); and the same voids without
+// the neck's paint must pass (so the refusal is the neck's)
 let seal: { x: number; z: number; zone: string } | null = null
-for (const c of V0.crossings.filter(c => c.kind === 'neck' && (ways.get(c.a) === 1 || ways.get(c.b) === 1)).slice(0, 12)) {
-  if (voidGuard(index, net, paintVoids(undefined, c.x, c.z, 28, 1))) { seal = { x: c.x, z: c.z, zone: V0.regions[ways.get(c.a) === 1 ? c.a : c.b].zone }; break }
+function pickSeal(base: Record<string, number> | undefined) {
+  const erased = paintVoids(base as any, P!.x, P!.z, 40, -1)
+  if (voidGuard(index, net, erased)) return
+  for (const c of V0.crossings.filter(c => c.kind === 'neck' && (ways.get(c.a) === 1 || ways.get(c.b) === 1)).slice(0, 24)) {
+    if (voidGuard(index, net, paintVoids(erased, c.x, c.z, 28, 1))) { seal = { x: c.x, z: c.z, zone: V0.regions[ways.get(c.a) === 1 ? c.a : c.b].zone }; break }
+  }
 }
-ok(!!seal, `A. a neck whose paint seals a region: ${seal ? `(${seal.x}, ${seal.z}) -> ${seal.zone}` : 'none'}`)
-if (!P || !seal) process.exit(1)
+if (!P) process.exit(1)
 
 type Maps = Record<string, Record<string, number>>
 type LayerJ = { tiles?: Maps; water?: Maps; falls?: Maps; voids?: Record<string, number> }
@@ -92,6 +98,10 @@ ok(!!start && !!gladeStart && !!nyxStart, `owner: GET save-builder answers (wild
 if (!start || !gladeStart || !nyxStart) { await br.close(); process.exit(1) }
 const liveRaw0 = { wilds: await pubRaw(WM), glade: await pubRaw('glade'), nyx: await pubRaw('nyx') }
 const liveV0 = start.index.live
+pickSeal(start.draft.voids)
+ok(!!seal, `A. a neck whose paint seals a region, with the draft's voids + the erase at P: ${seal ? `(${(seal as any).x}, ${(seal as any).z}) -> ${(seal as any).zone}` : 'none'}`)
+if (!seal) { await br.close(); process.exit(1) }
+const SEAL = seal as { x: number; z: number; zone: string }
 // ── the mock store (M446 s42): what the editor's save-builder calls see; the real store is never written ──
 const mock = { draft: start.draft as LayerJ, draftAt: start.draftAt, live: liveRaw0.wilds, index: JSON.parse(JSON.stringify(start.index)) as Snap['index'] }
 const mockSnap = (): Snap => ({ draft: mock.draft, draftAt: mock.draftAt, live: JSON.parse(mock.live), index: mock.index, state: 'mock' })
@@ -113,12 +123,12 @@ function mockReply(r: HTTPRequest) {
 }
 
 let ed: Page | null = null
-async function openEditor(qs = '') {
+async function openEditor(qs = '', mockStore = true) {
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 900 })
   p.on('pageerror', e => errs.push('editor: ' + String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.setRequestInterception(true)
-  p.on('request', (r: HTTPRequest) => { if (r.url().includes('/shimmer/save-builder')) mockReply(r); else r.continue() })
+  if (mockStore) await p.setRequestInterception(true)
+  if (mockStore) p.on('request', (r: HTTPRequest) => { if (r.url().includes('/shimmer/save-builder')) mockReply(r); else r.continue() })
   await p.goto(`${url}/shimmer/dev?mode=builder${qs || `&map=${WM}`}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction('window.__terrain?.ready === true', { timeout: 240000, polling: 500 })
   return p
@@ -235,17 +245,17 @@ try {
   // ── E. PAINT a seal: Publish refused, naming the zone ──
   const liveMid = mock.live, idxMid = mock.index
   const rev1 = await T(ed, 'voidRev')
-  ok(await T(ed, 'voidStroke', seal.x - o.x, seal.z - o.z, 28, 1), `E. paint over the neck at (${seal.x}, ${seal.z})`)
+  ok(await T(ed, 'voidStroke', SEAL.x - o.x, SEAL.z - o.z, 28, 1), `E. paint over the neck at (${SEAL.x}, ${SEAL.z})`)
   await ed.waitForFunction((r: number) => (window as any).__terrain.voidRev > r, { timeout: 120000, polling: 300 }, rev1)
   const okPub = await T(ed, 'publish', 'check: builder-void-check seal')
   await sleep(500)
   const st = await T(ed, 'status')
-  ok(!okPub && /Publish refused/.test(st) && st.includes(seal.zone), `E. Publish REFUSED naming the zone: "${st}"`)
+  ok(!okPub && /Publish refused/.test(st) && st.includes(SEAL.zone), `E. Publish REFUSED naming the zone: "${st}"`)
   ok(mock.live === liveMid && mock.index.versions.length === idxMid.versions.length && posts.some(q => q === `${WM}:publish`), 'E. nothing written (mock): live + history unchanged')
   await ed.screenshot({ path: `${out}/4-refused.png` })
 
   // the Glade: brush disabled, one-line note
-  const gp = await openEditor('&map=glade')
+  const gp = await openEditor('&map=glade', false)   // read only (no stroke, no save): no interception (it slowed the Glade's model loads past 240 s on the edesk); F still checks the Glade's store
   const g = await gp.evaluate(() => ({ dis: (document.querySelector('[data-testid="brush-void"]') as HTMLButtonElement | null)?.disabled, note: document.querySelector('[data-testid="void-note"]')?.textContent ?? '' }))
   ok(g.dis === true && /no cloud voids/.test(g.note), `the Glade: void brush disabled, note "${g.note}"`)
   await gp.close()
