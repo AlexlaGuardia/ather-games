@@ -48,7 +48,8 @@ import {
   type LifeDive,
 } from './lib/voranyx'
 // M544 s3: the life game on desktop behind ?lives=1 (named serpents, Return banks, a fall writes the memorial)
-import LifeHall, { MemorialCardView } from './LifeHall'
+import { MemorialCardView } from './LifeHall'
+import HomeScreen from './HomeScreen' // M544 home: the amber den replaces the s3 hall's look
 import WheelScreen from './WheelScreen' // M544 s4
 import { load as loadLives, save as saveLives, hatch as hatchLife, endRunReturn, endRunFall, type Account, type MemorialCard } from './lib/lives'
 import { diveOf, newRun, feed, returnShown, returnIn, startSink, sinkDone, sinkProgress, resultOf, runPips, runSeconds, causeOf, type LifeRun } from './lib/life-run'
@@ -651,7 +652,7 @@ export default function VoranyxPage() {
         />
         <div className="pointer-events-none absolute inset-0 rounded-md vx-crt" />
 
-        {!started && lives && acct && <LifeHall acct={acct} onHatch={onHatch} onDive={dive} onWheel={setWheelSlot} />}
+        {!started && lives && acct && <HomeScreen acct={acct} onHatch={onHatch} onDive={dive} onWheel={setWheelSlot} />}
         {!started && lives && acct && wheelSlot !== null && acct.slots[wheelSlot] && (
           <WheelScreen name={acct.slots[wheelSlot]!.name} w={acct.slots[wheelSlot]!.wheel} onBuy={(id) => onBuyNode(wheelSlot, id)} onBack={() => setWheelSlot(null)} />
         )}
