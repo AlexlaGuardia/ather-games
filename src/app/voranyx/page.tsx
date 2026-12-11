@@ -395,11 +395,11 @@ export default function VoranyxPage() {
       // M544 caverns: what the last frame drew of the arena look (null = the arcade floor), + the floor's contrast table
       hook.__vxCaverns = () => (livesRef.current && lifeRunRef.current ? lastCaverns : null)
       hook.__vxCavernsContrast = (z: number) => cavernsContrast(z)
-      hook.__vxNearAncient = (back = 0) => { // your head inside the rim beside the Ancient's head (its eye peeks); back = units further in
+      hook.__vxNearAncient = (back = 0, da = 0.05) => { // your head inside the rim beside the Ancient's head (its eye peeks); back = units further in, da = radians round the rim from its head
         const w = worldRef.current, p = w && player(w)
         if (!w || !p || modeRef.current === 'daily') return false
         probedRef.current = true
-        const a = ANCIENT_HEAD_ANG + 0.05, r = w.radius - 200 - back
+        const a = ANCIENT_HEAD_ANG + da, r = w.radius - 200 - back
         p.x = r * Math.cos(a); p.y = r * Math.sin(a); p.angle = a - Math.PI / 2 - 0.5; p.stasisT = 60
         p.trail = Array.from({ length: p.trail.length }, (_, i) => i % 2 === 0 ? p.x - Math.cos(p.angle) * 6 * (i >> 1) : p.y - Math.sin(p.angle) * 6 * (i >> 1))
         camRef.current = { x: p.x, y: p.y }
