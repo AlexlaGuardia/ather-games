@@ -4,6 +4,7 @@
 //   A  Greg gets up and walks (moves off his bench); the keeper stays put -> walk-wait, then walk-wait2
 //   B  the keeper follows him (set down 4 m behind, FACING him, each poll): walk-1, walk-2 (lark 12-11l), walk-3, walk-4,
 //      walk-handoff, each once, in that order, each said with the keeper in range, each line on screen
+//   F  (s5) then E at Bonn on her path: her own welcome opens (no second handoff); f-bonn-welcome.png with her line up
 //   --legs c (its own run, s3): both C walks start from his BENCH, as in play. s2 restarted them beside Bonn (run 1211-202324):
 //      that walk runs Bonn -> his garden -> back to Bonn, so a keeper beside him projected onto the route's END = 45 m+ ahead =
 //      let go at once (started, on false, said []). Not a game bug: in play a walk only ever starts at his bench.
@@ -169,8 +170,9 @@ try {
       const w = await GW(); await markLines(); if (!w.greg) return w
       const k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number } | null, from = k ?? me0 ?? w.greg
       const dx = from.x - w.greg.x, dz = from.z - w.greg.z, d = Math.hypot(dx, dz) || 1
+      // s5: the stop's shot BEFORE this poll's set-down (s4 shot after it: the fresh veil outlived walk-1's line, c1 came out lineless)
+      for (const id of w.said) if (shotAt[id] && !(id in dists)) { dists[id] = d; await shot(shotAt[id]) }
       if (d > 5) { const x = w.greg.x + (dx / d) * 4, z = w.greg.z + (dz / d) * 4; await A('gladeAt', x, z, faceTo(x, z, w.greg.x, w.greg.z)) }
-      for (const id of w.said) if (shotAt[id] && !(id in dists)) { dists[id] = d; await shot(shotAt[id]) }   // s4: the stop's shot FIRST, while its line is up
       if (!midShot && w.said.includes('walk-1') && !w.said.includes('walk-2')) { midShot = true; await shot('c1b-walking-with-greg.png') }
       return w
     }
@@ -184,6 +186,20 @@ try {
     for (const id of ['walk-1', 'walk-2', 'walk-3', 'walk-4', 'walk-handoff'] as const) ok(said.includes(id) && WALK_LINES[id].every(l => lineSeen.has(l)), `B: ${id} said + every line on screen: "${WALK_LINES[id].map(l => `${l}${lineSeen.has(l) ? '' : ' [NOT SEEN]'}`).join(' ')}"`)
     const bonn = gladeKeepers().find(k => k.id === 'bonn')!, gEnd = (await GW()).greg
     ok(!!gEnd && Math.hypot(gEnd.x - bonn.x, gEnd.z - bonn.z) < 8, `B: Greg handed over beside Bonn (${gEnd ? Math.hypot(gEnd.x - bonn.x, gEnd.z - bonn.z).toFixed(1) : '?'} m)`)
+    // F (s5, hub): the REAL Bonn welcome on the normal walk: Greg has handed you over; stand on her path (the side away from Greg, so
+    // he stays in frame past her), facing her, E -> her own welcome (no second handoff), shot with her line in the bubble
+    const PLb = gregWalkPlaces(), cb = PLb.bonnRoad[0], bx = cb.x - bonn.x, bz = cb.z - bonn.z, bl = Math.hypot(bx, bz) || 1
+    const bspot = (deg: number) => { const r = (deg * Math.PI) / 180; return { x: bonn.x + ((bx * Math.cos(r) - bz * Math.sin(r)) / bl) * 2.8, z: bonn.z + ((bx * Math.sin(r) + bz * Math.cos(r)) / bl) * 2.8 } }
+    const gF = (await GW()).greg ?? bonn, [fA, fB] = [bspot(40), bspot(-40)], fS = Math.hypot(fA.x - gF.x, fA.z - gF.z) >= Math.hypot(fB.x - gF.x, fB.z - gF.z) ? fA : fB
+    ok(await setDown(fS.x, fS.z, faceTo(fS.x, fS.z, bonn.x, bonn.z)), 'F: set down on Bonn\'s path facing her')
+    ok(await poll(async () => /Bonn/.test(await promptTxt()), 30000), `F: her E prompt is up ("${await promptTxt()}")`)
+    await p.keyboard.press('e')
+    ok(await poll(async () => !!(await bubble()), 30000), 'F: E at Bonn opens her talk')
+    const allF = await p.evaluate(() => ((window as any).__gwalk?.said ?? []).map((x: any) => x.id)) as string[]
+    ok(allF.filter(x => x === 'bonn-welcome').length === 1 && allF.filter(x => x === 'walk-handoff').length === 1, `F: her welcome, his handoff not repeated (${JSON.stringify(allF)})`)
+    const welcome = (await bubble()) ?? ''
+    await shot('f-bonn-welcome.png')
+    ok(!!welcome && (await bubble()) === welcome, `F: her welcome on screen at the shot: "${welcome.slice(0, 80)}"`)
   } else {
   // ── C (s3): both walks from his bench. The route as the page builds it (gregWalkPlaces() = from his bench, his seat)
   const PL = gregWalkPlaces(), plan = walkPlan(PL), route = plan.route, bonn = gladeKeepers().find(k => k.id === 'bonn')!
