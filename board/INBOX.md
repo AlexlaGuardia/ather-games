@@ -472,3 +472,4 @@
 - 12-11 15:51 Alex (M542): extend the panel wide enough to hold the zigzag orbs; tab backgrounds fully transparent so the orbs float on the side.
 - 12-11 15:54 Alex: OK to generate art for the 2D orbs (M542 s4) or any other UI piece that needs it.
 - 12-11 16:01 Alex M560: 40 px bubbles; emotes should be animated.
+- 12-11 16:03 Alex M560: the emote animations double as in-game spirit emotes (same rigs), + a little sound per emote.
