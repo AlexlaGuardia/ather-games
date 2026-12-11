@@ -10,6 +10,9 @@
 //   D. (prod) PUBLISH: the public wilds-edits carries the voids; a fresh keeper walks across where the void was: never falls, ends on
 //      the far side; the game's ground at P is the rim
 //   E. PAINT over the sealing neck, Publish: REFUSED, the status names the zone, live unchanged (nothing written)
+//      (s43: the seal = strokes over one region's open border, world/void-seal-pick, judged on draft + erase + paint MERGED)
+//   G. (s43, prod) the REAL route's guard on ather2: POST action 'check' with the sealing voids -> 409 naming the zone; the real
+//      draft's own voids -> 200 (a dry run of Publish's refusal: the route reads and writes nothing)
 //   F. ALWAYS: the REAL store (draft + live + versions of ather2, glade, nyx) byte-for-byte as at the start. Brush disabled on the
 //      Glade with its note. 0 page errors.
 // ★ M446 s42: READ ONLY against prod (ather.games is Alex's live save): the editor opens the v2 Wilds (map=ather2) and every
@@ -25,6 +28,7 @@ import { readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { makeVoids, type IndexLike } from '../src/app/shimmer/open/ather/wilds-voids'
 import { paintVoids } from '../src/app/shimmer/open/ather/void-edits'
 import { voidGuard } from '../src/app/shimmer/world/void-guard'
+import { pickSeal } from '../src/app/shimmer/world/void-seal-pick'
 import { withGlade, type Network } from '../src/app/shimmer/open/ather/network'
 import { WILDS_DIR, WILDS_EDITS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -59,18 +63,19 @@ for (const t of [...index.tiles].sort((a, b) => Math.hypot(a.tx, a.ty) - Math.hy
   }
 }
 ok(!!P, `A. a generated void strip: ${P ? `on ${PT.name}, (${P.x}, ${P.z}) across ${P.ax ? 'x' : 'z'}` : 'none on any tile'}`)
-const ways = new Map<number, number>(); for (const c of V0.crossings) for (const r of [c.a, c.b]) ways.set(r, (ways.get(r) ?? 0) + 1)
-// M446 s42: the seal is judged on the voids the editor will hold at E: the draft's own cells + C's erase at P + the neck's paint
-// (on v2 the erase at P opened a second way into the first pick's region, so its paint sealed nothing); and the same voids without
-// the neck's paint must pass (so the refusal is the neck's)
-let seal: { x: number; z: number; zone: string } | null = null
-function pickSeal(base: Record<string, number> | undefined) {
-  const erased = paintVoids(base as any, P!.x, P!.z, 40, -1)
-  console.log(`   pickSeal: base ${Object.keys(base ?? {}).length} cells, erased ${Object.keys(erased).length}`)
-  if (voidGuard(index, net, erased)) return
-  for (const c of V0.crossings.filter(c => c.kind === 'neck' && (ways.get(c.a) === 1 || ways.get(c.b) === 1)).slice(0, 24)) {
-    if (voidGuard(index, net, paintVoids(erased, c.x, c.z, 28, 1))) { seal = { x: c.x, z: c.z, zone: V0.regions[ways.get(c.a) === 1 ? c.a : c.b].zone }; break }
-  }
+// M446 s42: the seal is judged on the voids the editor will hold at E: the draft's own cells + C's erase at P + the seal's paint.
+// ★ M446 s43: MERGED the way the editor merges a stroke (TerrainEditor voidStroke: mergeEdits(cur, paintVoids(cur, ...))).
+// paintVoids returns only the stroke's DELTA: s42 judged the delta alone (32 cells of paint, no draft) and picked a neck the real
+// draft (32.6k cells, the owner's erases open a 320 m seam beside it) does not seal -> E red 2 = a CHECK bug, not the game. The
+// seal is now the shared world/void-seal-pick (strokes over a region's open border), and the same voids without it must pass.
+let seal: { strokes: [number, number][]; r: number; zone: string; voids: Record<string, number> } | null = null
+function pickSealOn(base: Record<string, number> | undefined) {
+  const erased = { ...(base ?? {}), ...paintVoids(base as any, P!.x, P!.z, 40, -1) }
+  const why0 = voidGuard(index, net, erased, 'ather2')
+  console.log(`   pickSeal: base ${Object.keys(base ?? {}).length} cells, with the erase at P ${Object.keys(erased).length}; guard ${why0 ? 'REFUSES already: ' + why0 : 'passes'}`)
+  if (why0) return
+  const p = pickSeal(index, net, erased, 'ather2')
+  if (p) seal = { strokes: p.strokes, r: p.r, zone: p.zone, voids: p.voids }
 }
 if (!P) process.exit(1)
 
@@ -99,10 +104,10 @@ ok(!!start && !!gladeStart && !!nyxStart, `owner: GET save-builder answers (wild
 if (!start || !gladeStart || !nyxStart) { await br.close(); process.exit(1) }
 const liveRaw0 = { wilds: await pubRaw(WM), glade: await pubRaw('glade'), nyx: await pubRaw('nyx') }
 const liveV0 = start.index.live
-pickSeal(start.draft.voids)
-ok(!!seal, `A. a neck whose paint seals a region, with the draft's voids + the erase at P: ${seal ? `(${(seal as any).x}, ${(seal as any).z}) -> ${(seal as any).zone}` : 'none'}`)
-if (!seal) { await br.close(); process.exit(1) }
-const SEAL = seal as { x: number; z: number; zone: string }
+pickSealOn(start.draft.voids)
+const SEAL = seal as unknown as NonNullable<typeof seal>
+ok(!!SEAL, `A. paint strokes that seal a region, over the draft's voids + the erase at P: ${SEAL ? `${SEAL.strokes.length} strokes (r ${SEAL.r}) from (${SEAL.strokes[0]}) -> ${SEAL.zone}` : 'none'}`)
+if (!SEAL) { await br.close(); process.exit(1) }
 // ── the mock store (M446 s42): what the editor's save-builder calls see; the real store is never written ──
 const mock = { draft: start.draft as LayerJ, draftAt: start.draftAt, live: liveRaw0.wilds, index: JSON.parse(JSON.stringify(start.index)) as Snap['index'] }
 const mockSnap = (): Snap => ({ draft: mock.draft, draftAt: mock.draftAt, live: JSON.parse(mock.live), index: mock.index, state: 'mock' })
@@ -114,7 +119,7 @@ function mockReply(r: HTTPRequest) {
   if (b.map !== WM) { json(400, { error: `check mock: unexpected map ${b.map}` }); return }
   if (b.action === 'draft') { mock.draft = b.layer; mock.draftAt = Date.now(); json(200, { ok: true, map: WM, ...mockSnap() }); return }
   if (b.action === 'publish') {
-    const why = mock.draft.voids ? voidGuard(index, net, mock.draft.voids as any) : ''
+    const why = mock.draft.voids ? voidGuard(index, net, mock.draft.voids as any, 'ather2') : ''
     console.log(`   mock publish: ${Object.keys(mock.draft.voids ?? {}).length} void cells, guard ${why ? 'REFUSES' : 'passes'}`)
     if (why) { json(409, { error: why, refused: 'voids' }); return }
     const v = Math.max(0, ...mock.index.versions.map(q => q.v)) + 1
@@ -247,14 +252,22 @@ try {
   // ── E. PAINT a seal: Publish refused, naming the zone ──
   const liveMid = mock.live, idxMid = mock.index
   const rev1 = await T(ed, 'voidRev')
-  ok(await T(ed, 'voidStroke', SEAL.x - o.x, SEAL.z - o.z, 28, 1), `E. paint over the neck at (${SEAL.x}, ${SEAL.z})`)
+  let painted = 0; for (const [x, z] of SEAL.strokes) if (await T(ed, 'voidStroke', x - o.x, z - o.z, SEAL.r, 1)) painted++
+  ok(painted === SEAL.strokes.length, `E. paint the seal: ${painted}/${SEAL.strokes.length} strokes (r ${SEAL.r}) from (${SEAL.strokes[0]})`)
   await ed.waitForFunction((r: number) => (window as any).__terrain.voidRev > r, { timeout: 120000, polling: 300 }, rev1)
+  ok(await T(ed, 'voidCells') === Object.keys(SEAL.voids).length, `E. the editor holds the picked voids (${await T(ed, 'voidCells')} cells, pick ${Object.keys(SEAL.voids).length})`)
   const okPub = await T(ed, 'publish', 'check: builder-void-check seal')
   await sleep(500)
   const st = await T(ed, 'status')
   ok(!okPub && /Publish refused/.test(st) && st.includes(SEAL.zone), `E. Publish REFUSED naming the zone: "${st}"`)
   ok(mock.live === liveMid && mock.index.versions.length === idxMid.versions.length && posts.some(q => q === `${WM}:publish`), 'E. nothing written (mock): live + history unchanged')
   await ed.screenshot({ path: `${out}/4-refused.png` })
+
+  // ── G. (M446 s43) the REAL route's guard on the v2 map: action 'check' = Publish's refusal on a given layer, nothing written ──
+  const gSeal = await bpost({ action: 'check', layer: { v: 1, tiles: {}, water: {}, falls: {}, voids: SEAL.voids } })
+  ok(gSeal.status === 409 && (gSeal.j as any).refused === 'voids' && String(gSeal.j.error).includes(SEAL.zone), `G. prod route REFUSES the sealing ather2 layer: ${gSeal.status} "${gSeal.j.error ?? JSON.stringify(gSeal.j).slice(0, 120)}"`)
+  const gPass = await bpost({ action: 'check', layer: { v: 1, tiles: {}, water: {}, falls: {}, voids: { ...(start.draft.voids ?? {}) } } })
+  ok(gPass.status === 200 && (gPass.j as any).guarded === true, `G. prod route passes the real draft's own voids (${gPass.status}, guarded ${(gPass.j as any).guarded})`)
 
   // the Glade: brush disabled, one-line note
   const gp = await openEditor('&map=glade', false)   // read only (no stroke, no save): no interception (it slowed the Glade's model loads past 240 s on the edesk); F still checks the Glade's store

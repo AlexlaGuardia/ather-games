@@ -4,13 +4,14 @@
 //   POST { map, action: 'draft', layer }   -> autosave / Save: REPLACES the draft (data/builder/<map>/draft.json, runtime, never built)
 //   POST { map, action: 'publish', note? } -> the draft becomes a new version + the live layer (M104: 409 if its voids seal a zone)
 //   POST { map, action: 'rollback', v }    -> version v becomes a new version + the live layer + the draft
+//   POST { map, action: 'check', layer }   -> M446 s43: Publish's void guard on that layer, nothing written (409 = it would be refused)
 // Writes run in the plan's order (version -> live -> index) and are SERIALISED in this process (M62 lesson: parallel read-modify-
 // writes lost tiles). Every file write is atomic (safeWriteFile: tmp + rename) and backed up.
 import { NextRequest, NextResponse } from 'next/server'
 import { readFile, mkdir, stat } from 'fs/promises'
 import { join, dirname } from 'path'
 import { safeWriteFile as writeFile } from '../lib/backup'
-import { voidGuard } from '../world/void-guard'
+import { voidGuard, isGuardMap, GUARD_DIRS } from '../world/void-guard'
 import { withGlade, SEASON, type Network } from '../open/ather/network'
 import type { IndexLike } from '../open/ather/wilds-voids'
 import { isBuilderMap, cleanLayer, cleanIndex, planPublish, planRollback, versionFile, draftState, EMPTY_LAYER, type BuilderMap, type Layer, type Index, type Plan } from '../world/builder'
@@ -54,6 +55,17 @@ async function snapshot(m: BuilderMap) {
   return { map: m, draft: d.layer, draftAt: d.at, live, index, state: draftState(d.layer, live) }
 }
 
+/** M104 + M446 s43: a layer whose voids seal a zone off on foot -> the 409 (or a 500 if the map's tile index cannot be read);
+ *  null = it may go live. Runs on the v1 Wilds and the v2 Wilds ('ather2'), each over its own tiles + season network. */
+async function sealed(m: BuilderMap, layer: Layer): Promise<NextResponse | null> {
+  if (!isGuardMap(m) || !layer.voids || !Object.keys(layer.voids).length) return null
+  const dir = join(ROOT, GUARD_DIRS[m])
+  const [idx, nw] = await Promise.all([readJson(join(dir, 'tiles.json')), readJson(join(dir, `network-s${SEASON}.json`))])
+  if (!idx) return NextResponse.json({ error: 'Publish refused: could not read the Wilds tile index to check the voids' }, { status: 500 })
+  const why = voidGuard(idx as IndexLike, nw ? withGlade(nw as Network) : null, layer.voids, m)
+  return why ? NextResponse.json({ error: why, refused: 'voids' }, { status: 409 }) : null
+}
+
 export async function GET(req: NextRequest) {
   const m = req.nextUrl.searchParams.get('map')
   if (!isBuilderMap(m)) return NextResponse.json({ error: 'map must be one of the builder maps' }, { status: 400 })
@@ -75,15 +87,15 @@ export async function POST(req: NextRequest) {
       }
       if (body.action === 'publish') {
         const [d, live, index] = await Promise.all([readDraft(m), readLive(m), readIndex(m)])
-        if (m === 'wilds' && d.layer.voids) {   // M104: the void brush may not seal a zone off from Moonwell (409 names it; nothing written)
-          const [idx, nw] = await Promise.all([readJson(join(ROOT, 'public/open/wilds/tiles.json')), readJson(join(ROOT, `public/open/wilds/network-s${SEASON}.json`))])
-          if (!idx) return NextResponse.json({ error: 'Publish refused: could not read the Wilds tile index to check the voids' }, { status: 500 })
-          const why = voidGuard(idx as IndexLike, nw ? withGlade(nw as Network) : null, d.layer.voids)
-          if (why) return NextResponse.json({ error: why, refused: 'voids' }, { status: 409 })
-        }
+        const refused = await sealed(m, d.layer)   // M104: the void brush may not seal a zone off (409 names it; nothing written)
+        if (refused) return refused
         await run(m, planPublish(index, d.layer, live, at, body.note))
         if (d.at === null) await put(draftPath(m), d.layer)
         return NextResponse.json({ ok: true, ...(await snapshot(m)) })
+      }
+      if (body.action === 'check') {   // M446 s43: the publish guard on a GIVEN layer, nothing read or written (a dry run of Publish's refusal)
+        if (!body.layer || typeof body.layer !== 'object') return NextResponse.json({ error: 'expected layer' }, { status: 400 })
+        return (await sealed(m, cleanLayer(body.layer))) ?? NextResponse.json({ ok: true, map: m, guarded: isGuardMap(m) })
       }
       if (body.action === 'rollback') {
         const v = Number(body.v), index = await readIndex(m)
@@ -93,7 +105,7 @@ export async function POST(req: NextRequest) {
         await run(m, plan)
         return NextResponse.json({ ok: true, ...(await snapshot(m)) })
       }
-      return NextResponse.json({ error: "action must be 'draft', 'publish' or 'rollback'" }, { status: 400 })
+      return NextResponse.json({ error: "action must be 'draft', 'publish', 'check' or 'rollback'" }, { status: 400 })
     })
   } catch (e) {
     return NextResponse.json({ error: String(e) }, { status: 500 })

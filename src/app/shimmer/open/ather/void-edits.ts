@@ -79,9 +79,11 @@ export function voidOverrides(ov: VoidEdits | null | undefined): { erase(x: numb
 // ── the publish guard: the M41 on-foot walk ──
 export interface WalkField { regionAt(x: number, z: number): number; weight(x: number, z: number): number; regions: { id: number; zone: string; squares: number }[] }
 export const WALK = { step: 8, ox: -5200, oz: -5200, size: 10400 } as const
+/** the walk's square (M446 s43: the v2 map is wider than v1's WALK square, so its guard walks its own index's bounds) */
+export interface WalkBox { step: number; ox: number; oz: number; size: number }
 /** the regions a keeper reaches ON FOOT from (sx, sz): a raster walk (8-connected, WALK.step) over the zone grid, wall cells skipped */
-export function onFootRegions(V: Pick<WalkField, 'regionAt'>, sx: number, sz: number, wall: (x: number, z: number) => boolean): Set<number> {
-  const { step, ox, oz } = WALK, n = Math.ceil(WALK.size / step)
+export function onFootRegions(V: Pick<WalkField, 'regionAt'>, sx: number, sz: number, wall: (x: number, z: number) => boolean, walk: WalkBox = WALK): Set<number> {
+  const { step, ox, oz } = walk, n = Math.ceil(walk.size / step)
   const si = Math.round((sx - ox) / step), sj = Math.round((sz - oz) / step)
   const seen = new Uint8Array(n * n), st = [si + sj * n], R = new Set<number>(); seen[st[0]] = 1
   while (st.length) {
@@ -97,16 +99,16 @@ export function onFootRegions(V: Pick<WalkField, 'regionAt'>, sx: number, sz: nu
 }
 /** the regions the edited voids SEAL: reached from (sx, sz) with no voids at all, but not with these (weight >= fallW = a wall).
  *  `base` = a cached no-void walk (it depends on the zone grid alone). [] = every zone is still reachable on foot. */
-export function sealedRegions(V: WalkField, sx: number, sz: number, fallW: number, base?: Set<number>): { id: number; zone: string; squares: number }[] {
-  const b = base ?? onFootRegions(V, sx, sz, () => false)
-  const withV = onFootRegions(V, sx, sz, (x, z) => V.weight(x, z) >= fallW)
+export function sealedRegions(V: WalkField, sx: number, sz: number, fallW: number, base?: Set<number>, walk: WalkBox = WALK): { id: number; zone: string; squares: number }[] {
+  const b = base ?? onFootRegions(V, sx, sz, () => false, walk)
+  const withV = onFootRegions(V, sx, sz, (x, z) => V.weight(x, z) >= fallW, walk)
   return [...b].filter(r => !withV.has(r)).map(r => V.regions[r]).filter(Boolean)
 }
 /** the refusal's sentence: names each sealed zone once (largest first), so the owner knows where to look */
-export function sealedMessage(sealed: { zone: string; squares: number }[]): string {
+export function sealedMessage(sealed: { zone: string; squares: number }[], from = 'Moonwell'): string {
   if (!sealed.length) return ''
   const byZone = new Map<string, number>()
   for (const s of sealed) byZone.set(s.zone, (byZone.get(s.zone) ?? 0) + s.squares)
   const names = [...byZone].sort((a, b) => b[1] - a[1]).map(([z, n]) => `${z} (${n} square${n > 1 ? 's' : ''})`)
-  return `Publish refused: the edited voids cut ${names.join(', ')} off from Moonwell on foot. Erase a way across, then publish.`
+  return `Publish refused: the edited voids cut ${names.join(', ')} off from ${from} on foot. Erase a way across, then publish.`
 }

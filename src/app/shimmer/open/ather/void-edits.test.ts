@@ -3,9 +3,11 @@
 // the publish guard (world/void-guard.ts): on the REAL tile index + season-1 network.
 import { readFileSync } from 'node:fs'
 import { makeVoids, FALL_W, VOID_HALF, SQ, type IndexLike } from './wilds-voids'
-import { cleanVoids, paintVoids, voidOverrides, sealedMessage, VCELL, type VoidEdits } from './void-edits'
+import { cleanVoids, paintVoids, voidOverrides, sealedMessage, VCELL, WALK, type VoidEdits } from './void-edits'
 import { withGlade, type Network } from './network'
-import { voidGuard } from '../../world/void-guard'
+import { voidGuard, guardStart, V2_ARRIVE } from '../../world/void-guard'
+import { pickSeal, paintStrokes } from '../../world/void-seal-pick'
+import { GREG_WAYMARK } from './waymarks'
 import { cleanLayer, sameLayer, layerSize } from '../../world/builder'
 let pass = 0
 const fails: string[] = []
@@ -100,6 +102,27 @@ if (P) {
   ok(!!refused, `guard refuses a paint that seals a region (${tried} tried)`)
   ok(refused.startsWith('Publish refused') && refused.includes(zone), `the refusal names the zone (${zone}): ${refused}`)
   console.log(refused)
+}
+// 4. M446 s43: the v2 Wilds (builder map 'ather2'): the same guard, walked from Greg's stone over the v2 index's bounds, on the
+// owner's REAL live layer (world/ather2-edits.json: its erase cells opened borders no generated crossing lists)
+{
+  const i2 = JSON.parse(readFileSync('public/open/ather2/tiles.json', 'utf8')) as IndexLike & { tiles: { name: string; tx: number; ty: number }[] }
+  const n2 = withGlade(JSON.parse(readFileSync('public/open/ather2/network-s1.json', 'utf8')) as Network)
+  const live2 = cleanVoids(JSON.parse(readFileSync('src/app/shimmer/world/ather2-edits.json', 'utf8')))
+  ok(V2_ARRIVE.tile === GREG_WAYMARK.tile && V2_ARRIVE.x === GREG_WAYMARK.x && V2_ARRIVE.z === GREG_WAYMARK.z, 'v2 guard starts at GREG_WAYMARK')
+  const st = guardStart(i2, 'ather2'), w = st.walk
+  ok(i2.tiles.every(t => t.tx * 1000 - 500 >= w.ox && t.tx * 1000 + 500 <= w.ox + w.size && t.ty * 1000 - 500 >= w.oz && t.ty * 1000 + 500 <= w.oz + w.size),
+    `v2 walk covers every v2 tile (${w.ox}..${w.ox + w.size}, ${w.oz}..${w.oz + w.size})`)
+  ok(w.ox < WALK.ox, 'v2 runs past the v1 WALK square (the reason it walks its own)')
+  ok(guardStart(index, 'wilds').walk === WALK && guardStart(index, 'wilds').from === 'Moonwell', 'v1 guard unchanged (Glade start, WALK, Moonwell)')
+  ok(Object.keys(live2).length > 1000 && voidGuard(i2, n2, live2, 'ather2') === '', `the owner's live v2 voids (${Object.keys(live2).length} cells) pass`)
+  const pick = pickSeal(i2, n2, live2, 'ather2')
+  ok(!!pick, `a seal over the live v2 voids: ${pick ? `${pick.zone} (region ${pick.region}), ${pick.strokes.length} strokes` : 'none'}`)
+  if (pick) {
+    ok(pick.why.startsWith('Publish refused') && pick.why.includes(pick.zone) && pick.why.includes("Greg's stone"), `v2 refusal names the zone + Greg's stone: ${pick.why}`)
+    const mid = pick.strokes[pick.strokes.length >> 1], gap = pick.strokes.filter(t => Math.hypot(t[0] - mid[0], t[1] - mid[1]) > 2 * pick.r + 8)
+    ok(voidGuard(i2, n2, paintStrokes(live2, gap, pick.r), 'ather2') === '', `the seal with a gap at (${mid}) passes (${gap.length}/${pick.strokes.length} strokes: the refusal is the seal)`)
+  }
 }
 ok(sealedMessage([]) === '' && sealedMessage([{ zone: 'fen', squares: 2 }, { zone: 'fen', squares: 1 }]).includes('fen (3 squares)'), 'sealedMessage folds a zone')
 ok(SQ === 200, 'grid square')
