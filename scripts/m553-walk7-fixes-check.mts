@@ -111,11 +111,14 @@ try {
     await shot('b1-greg-prompt.jpg')
     // N2: no talk is up; the two chip tips are owed. Each shows (gap 1.5 s + 7 s up), the director's tour beat no longer holds them
     const seen: string[] = []
-    const tipNow = async () => { const t = await p.evaluate(() => (window as any).__hudTip ?? null) as { id: string | null; shown: boolean; held: boolean } | null; if (t?.id && t.shown && !seen.includes(t.id)) { seen.push(t.id); await shot(`b2-tip-${t.id}.jpg`) } return owed.every(id => seen.includes(id)) }
+    // a tip retires into the record only once it was SEEN its full time (hud-tips step), so the record is the proof; the EliteDesk
+    // runs a tip's 7 s (wall clock) faster than its game clock, and greyMatter can come and go during the N1 wait above
+    const retired = () => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.hudTips.v1')) return (JSON.parse(localStorage.getItem(k) ?? '{}').done ?? []) as string[] } return [] as string[] })
+    const tipNow = async () => { const t = await p.evaluate(() => (window as any).__hudTip ?? null) as { id: string | null; shown: boolean; held: boolean } | null; if (t?.id && t.shown && !seen.includes(t.id)) { seen.push(t.id); await shot(`b2-tip-${t.id}.jpg`) } const d = await retired(); for (const id of owed) if (d.includes(id) && !seen.includes(id)) seen.push(id); return owed.every(id => d.includes(id)) }
     const r = await waitFor(clk, tipNow, { gameS: 30, capRealS: 240, pollMs: 400 })
     const tb = await p.evaluate(() => (window as any).__tutBeat?.()).catch(() => null), ht = await p.evaluate(() => (window as any).__hudTip ?? null)
     console.log(`  (tips seen ${JSON.stringify(seen)}; guide ${JSON.stringify({ on: tb?.on, beat: tb?.beat })}; __hudTip ${JSON.stringify(ht)}; ${r.gameS.toFixed(1)} game s)`)
-    ok(r.ok && seen.includes('greyMatter') && seen.includes('grimoire'), `B: N2 greyMatter + grimoire both show with no talk up (seen ${JSON.stringify(seen)})`)
+    ok(r.ok, `B: N2 greyMatter + grimoire both shown their full time (retired in the record) with no talk up (seen ${JSON.stringify(seen)}, record ${JSON.stringify((await retired()).filter(id => owed.includes(id)))})`)
     await waitGameSeconds(clk, 1)
   }
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
