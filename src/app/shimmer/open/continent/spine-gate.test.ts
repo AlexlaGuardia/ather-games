@@ -1,7 +1,8 @@
 // M402 gate model: the Rune Hold gate's facing + arch stones. npx tsx src/app/shimmer/open/continent/spine-gate.test.ts
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { archStones, gateFace, GATE_FRAME, SPIRAL } from './spine-gate'
+import * as THREE from 'three'
+import { archStones, gateFace, gateInFrame, GATE_FRAME, GATE_IN, GATE_REACH, SPIRAL } from './spine-gate'
 let n = 0, fails = 0
 const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log('✗', m) } }
 const near = (a: number, b: number, e = 1e-6) => Math.abs(a - b) < e
@@ -34,5 +35,16 @@ ok(/<GateModel spiral=\{spiral\} \/>/.test(src) && /name="spine-gate-spiral"/.te
 const page = readFileSync(join(__dirname, 'page.tsx'), 'utf8')
 ok(/<SpineGate [^>]*face=\{runeGateFace\}/.test(page), 'the page passes the road-facing angle')
 
+// BETA M546 (walk-5 N5): the E prompt shows only with the gate in frame (or the keeper standing in it)
+{
+  const cam = new THREE.PerspectiveCamera(70, 1280 / 800, 0.1, 2000)
+  cam.position.set(0, 1.6, 0); cam.lookAt(0, 1.6, -10); cam.updateMatrixWorld(); cam.updateProjectionMatrix()
+  const pr = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).project(cam)
+  ok(gateInFrame(pr(0, 2.2, -5)), 'a gate 5 m ahead is in frame')
+  ok(!gateInFrame(pr(0, 2.2, 5)), 'a gate 5 m BEHIND is not (projection flips it into view: z rules it out)')
+  ok(!gateInFrame(pr(-5, 2.2, 0.5)), 'a gate off to the side (90 deg) is not')
+  ok(gateInFrame(pr(-2, 2.2, -5)), 'a gate a little left of centre is')
+  ok(GATE_IN < GATE_REACH && GATE_IN >= 2, 'standing in the gate still shows it (the inner zone sits inside the reach)')
+}
 console.log(`spine-gate: ${n - fails}/${n}`)
 if (fails) process.exit(1)

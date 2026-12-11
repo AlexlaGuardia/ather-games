@@ -47,7 +47,7 @@ if (existsSync(D) && existsSync(A)) {
   ok(n1.line === T11[0] && !n1.scene && !n1.narrator, `D3: Greg's first bubble = "${T11[0]}" only`)
   ok(GREG_PLATE === 'Greg' && md.includes('nameplate = Greg'), 'D3 / gap 2: the nameplate is Greg (signed)')
   const page = src('../ather/page.tsx')
-  ok(!page.includes('name="Gregory"') && /name=\{\(talkNode \?\? tourNode\)!\.narrator \? '' : 'Greg'\}/.test(page), 'D3: the page plates Greg, a narrator box none')
+  ok(!page.includes('name="Gregory"') && /name=\{\(talkNode \?\? tourNode\)!\.narrator \? '' : (?:'Greg'|GREG_PLATE)\}/.test(page) && !page.includes("title: 'Gregory'"), 'D3: the page plates Greg (GREG_PLATE, the Glade map mark too, M546), a narrator box none')
   ok(/\{name && <div data-talk-name/.test(src('./npc-talk.tsx')), 'D3: TalkBox draws no nameplate for a narrator box')
   ok(spineGregStart(freshSpine()) === null, 'D3: off act 4, no spine talk')
   // ── D4: the map footer

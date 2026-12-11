@@ -188,7 +188,7 @@ import { getLoadout, setLoadout } from '../shared/loadout'
 import { setTalkAt, clearTalkAt } from '../shared/npc-face'   // M282 s4: Greg faces the keeper while his box is on the HUD
 import { TalkBubble, TalkBox, TalkChoices, type TalkNode } from '../shared/npc-talk'   // M282 s4: + TalkBox (Greg's box on the HUD during the Dewbear turn)
 import { GregWildsMap } from './greg-wilds-map'   // M236: Greg's Wilds map
-import { gregMapCutscene, GREG_MAP_PANEL, GREG_MAP_CUTSCENE } from './greg-map-cutscene'   // M251 s3a: ...as a cutscene
+import { gregMapCutscene, GREG_MAP_PANEL, GREG_MAP_CUTSCENE, GREG_PLATE } from './greg-map-cutscene'   // M251 s3a: ...as a cutscene
 import { useCutscene } from '../shared/cutscene-overlay'
 import { SCRIPT, cutsceneAt, currentBeat, guideHere, seedTutAt, type Ctx as TutCtx, type Target as TutTarget } from './tutorial-script'   // M251 s2: the tutorial director
 import { WalkLayer, useWalkStep } from './walk-layer'   // M351 s1: the guided walkthrough's lock-step (walkthrough.ts)
@@ -696,7 +696,8 @@ function AtherSliceGame() {
   // BETA M457: no flag needed any more: every newborn goes to the Station course (spine.ts › newbornRoute); a returning keeper's save decides
   const ritualUp = useBirthRitualUp()   // M457: the look + kit close first (the rune alone is saved before them)
   const [hopping, setHopping] = useState(false)   // BETA M516: the ritual's dark stays up while the page hops (no Glade between)
-  useEffect(() => { if (birthUp || ritualUp) return; if (spineRoute() === 'station') { setHopping(true); window.location.replace('/shimmer/open/continent?at=rune-hold') } }, [birthUp, ritualUp])   // BETA M402 s7: the owner's ?spinejump runs first (it reloads)
+  const hopRef = useRef(false)   // BETA M546 (walk-5 N3): set in the same commit the hop starts, so the zone toast below stays quiet
+  useEffect(() => { if (birthUp || ritualUp) return; if (spineRoute() === 'station') { hopRef.current = true; setHopping(true); window.location.replace('/shimmer/open/continent?at=rune-hold') } }, [birthUp, ritualUp])   // BETA M402 s7: the owner's ?spinejump runs first (it reloads)
   // BUILD MODE (build-mode.tsx, Alex 11-18): the planning table's flying planner. The keeper freezes where they stand,
   // the mouse is freed (you click the ground), and the lens flies from the walker's tick below
   const building = useBuildMode()
@@ -2280,7 +2281,7 @@ function AtherSliceGame() {
   useEffect(() => { markDrawn('diamond', gregMark && zone.kind === 'glade') }, [gregMark, zone.kind])
   useEffect(() => {
     marksRef.current = fsOn || tg.on || crucible ? [] : zone.kind === 'glade'   // M493 s9: no Ather marks in the Crucible
-      ? [{ x: gregInGlade().x, z: gregInGlade().z, color: '#f2cf63', title: 'Gregory' }, { x: GLADE_GATE.x, z: GLADE_GATE.z, color: '#e7c766', title: 'the gate' }]
+      ? [{ x: gregInGlade().x, z: gregInGlade().z, color: '#f2cf63', title: GREG_PLATE }   /* BETA M546: the signed nameplate, the talk bubble's own */, { x: GLADE_GATE.x, z: GLADE_GATE.z, color: '#e7c766', title: 'the gate' }]
       : zone.kind === 'plot'
       ? [{ x: GATE.x, z: GATE.z, color: '#e7c766', title: 'the gate' }]
       : [
@@ -2906,7 +2907,10 @@ function AtherSliceGame() {
   }, [])
   // entering somewhere says so on the message line: the zone, and crossing a node border
   const zoneName0 = zone.kind === 'plot' ? 'Your plot' : zone.kind === 'glade' ? GLADE_ZONE_NAME : 'The Wilds'
-  useEffect(() => { hudSay(zoneName0, 'zone') }, [zoneName0])
+  // BETA M546 (walk-5 N3): not under the birth gate / ritual / the newborn's hop: a newborn's plot said 'Your plot' then 'Moonwell
+  // Glade' (the M71 backstop) behind the rune screen, places they never stand in (the hop takes them to the Station course)
+  const zoneQuiet = birthUp || ritualUp || hopping
+  useEffect(() => { if (zoneQuiet || hopRef.current) return; hudSay(zoneName0, 'zone') }, [zoneName0, zoneQuiet])
   const hotbar = useMemo(() => hotbarEntries(inv, { repeater: chud?.ammo ?? 12 }), [inv, chud?.ammo])
 
   useEffect(() => {
@@ -3122,7 +3126,7 @@ function AtherSliceGame() {
         {folkTalk.node && folkTalk.bubbleAt && zone.kind !== 'plot' && <TalkBubble at={folkTalk.bubbleAt} name={folkTalk.name} line={folkTalk.node.line} scene={(folkTalk.node as { scene?: string }).scene} />}
         {zone.kind === 'plot' && tableVisit && !visitNow && (() => {   /* M61: your Greg never stands at a mate's table */ const g = TABLE_STOP.at, p = poseRef.current; return (
           <group position={[g.x, plotHeightAt(g.x, g.z), g.z]} rotation-y={Math.atan2(p.x - g.x, p.z - g.z)}><GregModel action={tourNode || talkNode ? 'talk' : 'idle'} /></group>) })()}
-        {(talkNode ?? tourNode) && !(talkNode && dewOn) && (zone.kind === 'glade' || (tableVisit && !visitNow)) && <TalkBubble at={[gregHead.x, gregHead.y + 0.95, gregHead.z]} name={(talkNode ?? tourNode)!.narrator ? '' : 'Greg'} line={(talkNode ?? tourNode)!.line} scene={(talkNode ?? tourNode)!.scene} />}
+        {(talkNode ?? tourNode) && !(talkNode && dewOn) && (zone.kind === 'glade' || (tableVisit && !visitNow)) && <TalkBubble at={[gregHead.x, gregHead.y + 0.95, gregHead.z]} name={(talkNode ?? tourNode)!.narrator ? '' : GREG_PLATE} line={(talkNode ?? tourNode)!.line} scene={(talkNode ?? tourNode)!.scene} />}
         {zone.kind === 'plot' && fennelAt && <Fennel spot={fennelAt} y={plotHeightAt(fennelAt.x, fennelAt.z)} talking={!!fennelNode} />}
         {zone.kind === 'plot' && !visitNow && <IdleMoglins w={works} />}   {/* P1 11-23: recruits with no room wait by the planning table */}
         {spiritTalk.node && spiritTalk.head && zone.kind === 'plot' && <TalkBubble at={[spiritTalk.head.x, spiritTalk.head.y + 0.5, spiritTalk.head.z]} name={spiritTalk.name} line={spiritTalk.node.line} />}   {/* M109 s1 */}

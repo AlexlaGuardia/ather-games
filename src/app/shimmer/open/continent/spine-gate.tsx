@@ -20,6 +20,10 @@ export const GATE_E = `E · ${GATE_PROMPT}`
 /** how near (m) the gate's spot E works */
 export const GATE_REACH = 6
 export const GATE_URL = '/shimmer/open/ather?spinegate=1'
+/** BETA M546: standing this near the gate's spot (m) the prompt shows whatever the camera faces (the keeper is IN the gate) */
+export const GATE_IN = 2.5
+/** BETA M546: a projected point (NDC) is in frame: in front of the camera, inside the middle 90% of the screen across */
+export const gateInFrame = (p: { x: number; y: number; z: number }): boolean => p.z > -1 && p.z < 1 && Math.abs(p.x) <= 0.9 && Math.abs(p.y) <= 1
 
 /** the gate's frame (m): posts' inner half-gap, post height above the plinth, plinth height. The arch springs at PLINTH + POST_H. */
 export const GATE_FRAME = { half: 2.9, post: 1.1, postH: 5.2, plinth: 0.7, depth: 1.1 } as const
@@ -135,10 +139,15 @@ export function SpineGate({ at, groundY, face = 0, focus, enabled, onReach }: { 
       model: () => { const g = model.current; let meshes = 0; g?.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes++ }); return { mounted: !!g?.parent, visible: !!g?.visible, meshes, t: spiral.uniforms.uT.value } } }
     return () => { delete w.__spineGate }
   }, [at, groundY, face, spiral])
-  useFrame((_, dt) => {
+  const ndc = useMemo(() => new THREE.Vector3(), [])
+  useFrame(({ camera }, dt) => {
     spiral.uniforms.uT.value += Math.min(dt, 0.1)
     const c = focus.current
-    const n = !!c && enabledRef.current && gateOpens(getSpine()) && Math.hypot(c.x - at.x, c.z - at.z) <= GATE_REACH
+    const d = c ? Math.hypot(c.x - at.x, c.z - at.z) : Infinity
+    // BETA M546 (walk-5 N5): the prompt asks for the gate, so the gate is on screen when it shows: past GATE_IN of its spot, its
+    // opening (1.5 m over the plinth, where the keeper walks through) must be in frame (a keeper walking in from the road had 'E · Step through the gate' over the tunnel)
+    const seen = d <= GATE_IN || gateInFrame(ndc.set(at.x, groundY + GATE_FRAME.plinth + 1.5, at.z).project(camera))
+    const n = !!c && enabledRef.current && gateOpens(getSpine()) && d <= GATE_REACH && seen
     // M402 s8: the prompt is the page's E-prompt row while in reach (it was an 8 s caption: it faded while the keeper stood there)
     if (n !== near.current) { near.current = n; onReachRef.current?.(n) }
   })
