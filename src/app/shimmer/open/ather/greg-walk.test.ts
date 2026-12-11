@@ -1,7 +1,7 @@
 // BETA M554: Greg's walk to Bonn (greg-walk.ts) + its signed lines (greg-walk-lines.ts vs lark 12-11j + 12-11l). Run:
 //   npx tsx src/app/shimmer/open/ather/greg-walk.test.ts
 import { existsSync, readFileSync } from 'node:fs'
-import { walkPlan, walkStep, startWalkState, routeArc, ESCORT_SPEED, STOP_R, type WalkPlan, type WalkState } from './greg-walk'
+import { walkPlan, walkStep, startWalkState, routeArc, homeWay, ESCORT_SPEED, STOP_R, type WalkPlan, type WalkState } from './greg-walk'
 import { WALK_LINES, type WalkTrigger } from './greg-walk-lines'
 import { gregWalkPlaces } from './greg-walk-places'
 import { gladeGarden, gladeWhere } from './glade-cluster'
@@ -98,6 +98,16 @@ const follow = (gap: number): Policy => (_t, g, me) => { const d = Math.hypot(g.
   ok(!ids.includes('walk-wait') && !ids.includes('walk-wait2'), `run-ahead: no wait-up (${ids})`)
   ok(r.s.phase === 'done' && r.s.letGo, 'run-ahead: Greg lets them go')
   ok(Math.hypot(r.me.x - P.bonn.x, r.me.z - P.bonn.z) < 6 || routeArc(plan.route, r.me) > routeArc(plan.route, r.w), 'run-ahead: the keeper is on at Bonn')
+}
+// ── M554 s3: home the way he came, only the part he walked (s2 reversed the whole route: a let-go near his bench sent him to Bonn and back)
+{
+  const plan = walkPlan(gregWalkPlaces()), R = plan.route, len = (ps: Pt[]) => ps.slice(1).reduce((a, q, k) => a + Math.hypot(q.x - ps[k].x, q.z - ps[k].z), 0)
+  const early = homeWay(R, { x: R[1].x + 0.3, z: R[1].z + 0.2 })
+  ok(early.length <= 2 && early[early.length - 1] === R[0] && len(early) < 40, `homeWay: let go near his bench -> a short way back to the start (${early.length} pts, ${len(early).toFixed(0)} m)`)
+  const end = homeWay(R, R[R.length - 1])
+  ok(end.length === R.length - 1 && end[0] === R[R.length - 2] && end[end.length - 1] === R[0], 'homeWay: from beside Bonn -> the whole route back')
+  const mid = R[Math.floor(R.length / 2)], hm = homeWay(R, mid)
+  ok(hm[hm.length - 1] === R[0] && hm.every(q => R.indexOf(q) <= R.indexOf(mid)), 'homeWay: from halfway -> only the points before him, toward his start')
 }
 console.log(fails ? `${fails}/${n} FAILED` : `ALL PASS (${n})`)
 if (fails) process.exit(1)

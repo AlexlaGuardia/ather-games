@@ -84,6 +84,20 @@ export function routeArc(route: readonly Pt[], p: Pt): number {
   return at
 }
 
+/** M554 s3: the way home from `p` when the walk ends: back along only the part of `route` he has walked (the segment he stands on,
+ *  then each point before it, to its start). s2 reversed the WHOLE route, which starts at Bonn's end: a let-go near his bench sent
+ *  him to Bonn and back (EliteDesk run 1211-210115: not home after 40 game s, the next walk began ~190 m out) */
+export function homeWay(route: readonly Pt[], p: Pt): Pt[] {
+  let best = Infinity, seg = 0
+  for (let k = 0; k + 1 < route.length; k++) {
+    const a = route[k], b = route[k + 1], vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz
+    const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / L2)) : 0
+    const d = Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z)
+    if (d < best) { best = d; seg = k }
+  }
+  return route.slice(0, seg + 1).reverse()
+}
+
 export type WalkPhase = 'walk' | 'arrive' | 'stop' | 'done'
 export interface WalkState { i: number; phase: WalkPhase; t: number; stopT: number; lagT: number | null; waits: 0 | 1 | 2; lastWaitT: number; wait2: boolean; said: WalkTrigger[]; letGo: boolean }
 export const startWalkState = (): WalkState => ({ i: 0, phase: 'walk', t: 0, stopT: 0, lagT: null, waits: 0, lastWaitT: -1e9, wait2: false, said: [], letGo: false })

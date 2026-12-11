@@ -23,7 +23,7 @@ import { GladeHome } from './glade-home-view'
 import { gladeHomeY } from './glade-home'
 import { tourLeg, tourStops } from './greg-tour'
 import { IDLE_SEATED } from '../shared/npc-idle'   // M229 s2
-import { walkStep, startWalkState, ESCORT_SPEED, type WalkPlan, type WalkState } from './greg-walk'   // BETA M554
+import { walkStep, startWalkState, homeWay, ESCORT_SPEED, type WalkPlan, type WalkState } from './greg-walk'   // BETA M554
 import { WALK_LINES, type WalkTrigger } from './greg-walk-lines'
 
 export const BENCH_H = 0.48
@@ -61,7 +61,7 @@ export function GladeGreg({ loaded, land, tour = null, hold = false, keeper, onA
   useEffect(() => {
     if (escort) { esc.current = { plan: escort.plan, s: startWalkState(), legDone: -1 }; path.current = null }
     else if (esc.current) {   // the walk ended (or was called off): home the way he came, not across the valley
-      const back = [...esc.current.plan.route].reverse(); esc.current = null; path.current = { key: 'home', pts: [...back, gregSpot()] }; walk.current.leg = 0
+      const back = homeWay(esc.current.plan.route, walk.current); esc.current = null;   // M554 s3: only the part he walked path.current = { key: 'home', pts: [...back, gregSpot()] }; walk.current.leg = 0
     }
   }, [escort?.plan])   // eslint-disable-line react-hooks/exhaustive-deps
   const escRef = useRef(escort); escRef.current = escort
