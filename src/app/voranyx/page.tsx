@@ -403,11 +403,14 @@ export default function VoranyxPage() {
         if (!w || !p || modeRef.current === 'daily') return 0
         probedRef.current = true
         const os = w.wyrms.filter((x) => !x.isPlayer && x.alive).slice(0, n)
+        // concentric rings on the side AWAY from your own coil (__vxGiant curls you to +90 deg), 200 apart: no head
+        // starts on a body, so the read is of big worms alive on screen
+        const cx = p.x - Math.cos(p.angle + Math.PI / 2) * 1150, cy = p.y - Math.sin(p.angle + Math.PI / 2) * 1150
         os.forEach((o, k) => {
           o.mass = o.grown = mass; o.swallows = []
-          const R = 700 + k * 320, a0 = (k * 2.1) % (Math.PI * 2), L = segCount(mass)
+          const R = 300 + k * 200, a0 = p.angle + Math.PI / 2 + 0.5 + k * 0.4, L = segCount(mass)
           const tr: number[] = []
-          for (let i = 0; i < L; i++) { const rr = R * (1 - 0.3 * (i / L)), a = a0 - (i * 6) / R; tr.push(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr) }
+          for (let i = 0; i < L; i++) { const a = a0 - (i * 6) / R; tr.push(cx + Math.cos(a) * R, cy + Math.sin(a) * R) }
           o.trail = tr; o.x = tr[0]; o.y = tr[1]; o.angle = o.target = a0 + Math.PI / 2
         })
         return os.length
