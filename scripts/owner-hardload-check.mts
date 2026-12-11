@@ -18,6 +18,7 @@ import { makeVoids } from '../src/app/shimmer/open/ather/wilds-voids'
 import { type Zone } from '../src/app/shimmer/open/ather/forestry'
 import { NODE_DEFS } from '../src/app/shimmer/world/resources'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { heldPick } from './lib/game-node.mts'   // M446 s38: prune a goldwood the GAME holds (s6/s12: offline ids are often not there)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games')
 const D = WILDS_DIR, idx = JSON.parse(readFileSync(D + 'tiles.json', 'utf8'))
@@ -84,13 +85,16 @@ try {
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 })
   await toWilds()
   res.slot0 = await slot(SK)
-  let lv = barLevel(); await pruneAt(g1); res.bar1 = await lv; await frame('hardload-1')
+  const h1 = await heldPick(p, { ...g1, kind: 'goldwood' }, 'tree'), h2 = h1 && await heldPick(p, { ...g2, kind: 'goldwood' }, 'tree', n => n.id !== h1.id)
+  if (!h1 || !h2) throw new Error(`the game holds no lone goldwood near the picks (${g1?.id} ${g2?.id})`)
+  res.held = [h1.id, h2.id]
+  let lv = barLevel(); await pruneAt(h1); res.bar1 = await lv; await frame('hardload-1')
   await sleep(1500)
   res.slot1 = await slot(SK); res.anon1 = await slot('open.skills.v1')
   // ── 3: hard reload (seed skipped), a second prune ──────────────────────────────────────────────────────────────
   await p.reload({ waitUntil: 'load', timeout: 180000 })
   await toWilds()
-  lv = barLevel(); await pruneAt(g2); res.bar2 = await lv; await frame('hardload-2')
+  lv = barLevel(); await pruneAt(h2); res.bar2 = await lv; await frame('hardload-2')
   await sleep(1500)
   res.slot2 = await slot(SK); res.anon2 = await slot('open.skills.v1')
   const s0 = res.slot0 as { level: number; xp: number }, s1 = res.slot1 as { level: number; xp: number }, s2 = res.slot2 as { level: number; xp: number }
