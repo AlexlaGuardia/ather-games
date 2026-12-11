@@ -1,6 +1,6 @@
 // M557 spare skin + M558 skin bump, in the sim (canon world/voranyx.md › The spare skin, RULED 12-11 46d7b77 + 73f31dd).
 // Run: npx tsx src/app/voranyx/lib/skin.test.ts
-import { makeWorld, player, tick, bodyRadius, SKIN_REGROW, SKIN_GHOST, type World, type Wyrm, type Element } from './voranyx'
+import { makeWorld, player, tick, bodyRadius, SKIN_REGROW, SKIN_GHOST, SKIN_GHOST_MAX, type World, type Wyrm, type Element } from './voranyx'
 
 let pass = 0, fail = 0
 const ok = (name: string, c: boolean) => { if (c) pass++; else { fail++; console.log('FAIL', name) } }
@@ -52,10 +52,33 @@ const distToBody = (o: Wyrm, x: number, y: number) => { let d = Infinity; for (l
   freeze(o); run(w, SKIN_GHOST + 0.1)
   const sep = distToBody(o, p.x, p.y)
   ok(`the two bodies are thrown apart (${sep.toFixed(0)} u from its body > reach ${(bodyRadius(36) * 1.8).toFixed(0)})`, sep > bodyRadius(36) * 1.8 + 10)
-  // torn: the next hit is a fall
+  // torn: the next hit is a fall (s2: once the two have parted: while still touching, the pass-through holds, see below)
+  ok('parted: the pass-through has closed', (p.ghostUntil ?? 0) <= w.t + DT || distToBody(o, p.x, p.y) > bodyRadius(36) * 1.8)
+  while (((p.ghostUntil ?? 0) > w.t || (o.ghostUntil ?? 0) > w.t) && w.t < 30) tick(w, DT)
   p.x = 0; p.y = 0; p.angle = p.target = 0; p.kx = p.ky = 0; across(w, o)
   const r2 = run(w, 0.25)
   ok('with the skin torn, the next hit is a fall (once)', r2.died && !p.alive)
+}
+
+// ---- s2: thrown apart, not broken: the pass-through holds while a head is still on the other body ----
+{
+  // your head held on its body (the hit point sliding along as you leave), across the moment SKIN_GHOST closes
+  const onBody = (w: World, o: Wyrm) => { const p = player(w)!; p.x = o.trail[30]; p.y = o.trail[31]; p.kx = p.ky = 0 }
+  const w = world(true); const p = player(w)!; p.skin = true
+  const o = rival(w); across(w, o)
+  run(w, 0.25); freeze(o); run(w, (p.ghostUntil ?? 0) - w.t - 3 * DT) // to just before the window would close
+  for (let k = 0; k < 20; k++) { onBody(w, o); freeze(o); tick(w, DT) }
+  ok('past SKIN_GHOST, your head still on its body, the skin torn: no fall (the pass-through holds)', p.alive && !p.skin && (p.ghostUntil ?? 0) > w.t)
+  // the control: once the two read clear, the window closes on time and stays closed
+  p.x = 900; p.y = 900; for (let k = 0; k < 4; k++) tick(w, DT)
+  ok('clear of each other: the pass-through ends', (p.ghostUntil ?? 0) <= w.t && (p.ghostCap ?? 0) === 0)
+  // and it is capped: held on the body past SKIN_GHOST_MAX, a head on a body falls as ever
+  const w2 = world(true); const p2 = player(w2)!; p2.skin = true
+  const o2 = rival(w2); across(w2, o2)
+  run(w2, 0.25); freeze(o2); run(w2, (p2.ghostUntil ?? 0) - w2.t - 3 * DT)
+  let fell = 0
+  for (let k = 0; k < Math.round((SKIN_GHOST_MAX + 0.2) / DT) && p2.alive; k++) { onBody(w2, o2); freeze(o2); if (tick(w2, DT).died) fell = w2.t }
+  ok(`held past SKIN_GHOST_MAX (${SKIN_GHOST_MAX} s) a head on its body falls as ever (fell ${fell.toFixed(2)} s)`, !p2.alive && fell > SKIN_GHOST + 0.5)
 }
 
 // ---- regrow ----

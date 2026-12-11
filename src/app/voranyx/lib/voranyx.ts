@@ -127,6 +127,7 @@ export interface Wyrm {
   skin?: boolean // a spare skin is up: the next headlong hit tears it instead of the serpent
   kx?: number; ky?: number // the bump's throw (u/s), decaying
   ghost?: number; ghostUntil?: number // after a bump: no collision with this wyrm id (-1 the edge, -2 a giant) until then
+  ghostCap?: number // M557 s2: the pass-through holds past ghostUntil while either head still touches the other body, until this
 }
 
 // M557/M558 (canon world/voranyx.md › The spare skin, RULED 12-11 46d7b77 + 73f31dd)
@@ -135,6 +136,7 @@ export const SKIN_KICK = 260 // u/s the torn serpent is thrown out along the con
 export const SKIN_PUSH = 110 // u/s the other body is pushed the other way (light)
 export const SKIN_KICK_DECAY = 6 // 1/s
 export const SKIN_GHOST = 0.5 // s the two bodies pass through each other after a bump
+export const SKIN_GHOST_MAX = 2 // s2: ...and on past that while a head still touches the other body (canon: thrown apart, not broken)
 export const SKIN_HEADON = 20 // a hit this many trail floats from the other's head (10 points, ~60 u) reads head-on
 export interface Flare { x: number; y: number; element: Element | null; t0: number; _ts?: number }
 export const FLARE_TIME = 0.6
@@ -524,11 +526,18 @@ export function tearSkin(w: World, s: Wyrm, nx: number, ny: number, ev: TickEven
   if (d < 0) s.angle = Math.atan2(dy - 2 * d * ny, dx - 2 * d * nx)
   s.target = s.angle; s.angVel = 0
   s.kx = nx * SKIN_KICK; s.ky = ny * SKIN_KICK
-  s.ghost = other; s.ghostUntil = w.t + SKIN_GHOST
+  s.ghost = other; s.ghostUntil = w.t + SKIN_GHOST; s.ghostCap = w.t + SKIN_GHOST_MAX
   ;(w.flares ??= []).push({ x: s.x, y: s.y, element: s.element, t0: w.t })
   if (s.isPlayer) { w.skinRegrowAt = w.t + SKIN_REGROW; ev.skin = 'torn' }
 }
 const ghosted = (w: World, s: Wyrm, id: number) => s.ghost === id && (s.ghostUntil ?? 0) > w.t
+// s2: a bump's pass-through outlasts SKIN_GHOST while either head is still on the other's body (the hit point slides down your
+// own neck as you leave), so neither falls on a body it was just thrown off; capped at SKIN_GHOST_MAX
+function holdGhost(w: World, s: Wyrm, o: Wyrm, hr: (x: Wyrm) => number) {
+  if (s.ghost !== o.id || (s.ghostUntil ?? 0) > w.t || w.t >= (s.ghostCap ?? 0)) return
+  if (hitsBody(o, s.x, s.y, hr(s)) || hitsBody(s, o.x, o.y, hr(o))) s.ghostUntil = w.t + 0.05
+  else s.ghostCap = 0 // parted: closed for good (a later touch is a new hit)
+}
 const unit = (x: number, y: number): [number, number] => { const d = Math.hypot(x, y) || 1; return [x / d, y / d] }
 // the nearest point of any sleeping giant to (x, y) (the contact for a bump on a giant)
 function giantContact(w: World, x: number, y: number): [number, number] | null {
@@ -667,6 +676,7 @@ export function tick(w: World, dt: number): TickEvents {
     }
     for (const o of w.wyrms) {
       if (o === s || !o.alive) continue
+      holdGhost(w, s, o, headR); holdGhost(w, o, s, headR) // s2: still touching: keep passing
       if (ghosted(w, s, o.id) || ghosted(w, o, s.id)) continue // M558: thrown apart, passing for SKIN_GHOST s
       const hi = s.skin ? hitIndex(o, s.x, s.y, headR(s)) : -1
       if (hi >= 0) {
@@ -676,7 +686,7 @@ export function tick(w: World, dt: number): TickEvents {
         const headOn = hi <= SKIN_HEADON && Math.cos(o.angle - s.angle) < -0.5 // near its head, the two heading at each other
         tearSkin(w, s, nx, ny, ev, o.id)
         if (o.skin && headOn) tearSkin(w, o, -nx, -ny, ev, s.id)
-        else { o.kx = (o.kx ?? 0) - nx * SKIN_PUSH; o.ky = (o.ky ?? 0) - ny * SKIN_PUSH; o.ghost = s.id; o.ghostUntil = w.t + SKIN_GHOST }
+        else { o.kx = (o.kx ?? 0) - nx * SKIN_PUSH; o.ky = (o.ky ?? 0) - ny * SKIN_PUSH; o.ghost = s.id; o.ghostUntil = w.t + SKIN_GHOST; o.ghostCap = w.t + SKIN_GHOST_MAX }
         break
       }
       if (hitsBody(o, s.x, s.y, headR(s))) {

@@ -72,12 +72,13 @@ try {
   // s2: named ON the wheel (signed `spare skin`), with its own-colour ring, clear of its neighbours' cups
   ok((await text(p, `[data-vx-label="${SK}"] [data-vx-label-text]`)) === 'spare skin', `w: the wheel itself names the node \`spare skin\` (${await text(p, `[data-vx-label="${SK}"] [data-vx-label-text]`)})`)
   ok(await has(p, `[data-vx-node="${SK}"] [data-vx-skin-ring]`), 'w: the node wears its own-colour ring')
-  const clear = await p.evaluate((sk) => {
-    const c = (id: string) => { const b = document.querySelector(`[data-vx-node="${id}"] circle:nth-of-type(2)`)!.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, r: b.width / 2 } }
-    const me = c(sk); let min = Infinity
-    for (const g of document.querySelectorAll('[data-vx-node]')) { const id = g.getAttribute('data-vx-node')!; if (id === sk || !g.querySelector('circle:nth-of-type(2)')) continue; const o = c(id); min = Math.min(min, Math.hypot(o.x - me.x, o.y - me.y) - o.r - me.r) }
+  // a string body: tsx would wrap a named inner arrow in __name(), which the page does not have
+  const clear = await p.evaluate(`(() => {
+    const sk = ${JSON.stringify(SK)}, box = (g) => { const b = g.querySelector('circle:nth-of-type(2)').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, r: b.width / 2 } }
+    const me = box(document.querySelector('[data-vx-node="' + sk + '"]')); let min = Infinity
+    for (const g of document.querySelectorAll('[data-vx-node]')) { if (g.getAttribute('data-vx-node') === sk || !g.querySelector('circle:nth-of-type(2)')) continue; const o = box(g); min = Math.min(min, Math.hypot(o.x - me.x, o.y - me.y) - o.r - me.r) }
     return min
-  }, SK)
+  })()`) as number
   ok(clear >= 12, `w: at least 12 px of floor between the skin cup and any other cup (${clear.toFixed(1)} px)`)
   await shot(p, 'd-wheel-node')
   await p.click('[data-vx-wheel-back]'); await sleep(300)
@@ -104,31 +105,34 @@ try {
   // ---- b: the bump ----
   ok((await call(p, '__vxRival')) === true, 'b: a rival body laid across your head (probe)')
   const b = await waitFor(clk, async () => { const k = await skin(p); return !!k && k.regrowIn !== null }, { gameS: 2 })
-  await hold(p, true) // the hit frame: the burst over the two bodies at contact
+  await hold(p, true) // the hit frame, held at once: the burst over the two bodies at contact, and no rival brain runs while we look
   await call(p, '__vxFlare'); await sleep(140)
   await shot(p, 'b-hit-flare')
   ok(!(await has(p, '[data-vx-skin-toast]')), 'b: the `skin grown` toast is gone the moment the skin tears')
-  await hold(p, false)
   s = await skin(p)
   ok(b.ok && !!s && s.alive && !s.up, `b: the hit tore the skin, no fall (${JSON.stringify(s)})`)
   ok(!!s && s.flareAt !== null && Math.abs(s.flareAt - s.tornAt) < 0.11, `b: a flare was laid the frame the skin tore (flare ${s?.flareAt?.toFixed(2)}, tear ${s?.tornAt.toFixed(2)})`)
   ok(!(await has(p, '[data-vx-cause]')), 'b: no memorial card')
-  await waitFor(clk, async () => has(p, '[data-vx-skin="torn"]'), { gameS: 1 })
-  ok((await text(p, '[data-vx-skin]')) === 'skin torn', `b: HUD reads \`skin torn\` (${await text(p, '[data-vx-skin]')})`)
-  // thrown apart: read on the sim's own clock 0.35 s after the tear (the throw has mostly run, inside the 0.5 s no-collide
-  // window). After that the rival's own brain is free again: on prod 12-11 it later ran into something and fell, which is play
+  // thrown apart: the sim stepped in short held slices (s2: shots + HUD waits had pushed the old free-running read to 0.72 s,
+  // past the 0.5 s no-collide window, where the rival's brain is free again and it fell: play). Read at 0.35 s after the tear
   const t0 = s?.tornAt ?? 0
-  await waitFor(clk, async () => ((await skin(p))?.t ?? 0) - t0 >= 0.35, { gameS: 6 })
-  s = await skin(p)
+  const step = async () => { await hold(p, false); await sleep(30); await hold(p, true); return (await skin(p))! }
+  for (let i = 0; i < 400 && ((s?.t ?? 0) - t0) < 0.35; i++) s = await step()
   console.log(`  .. read ${((s?.t ?? 0) - t0).toFixed(2)} sim s after the tear`)
   ok(!!s && s.alive && s.otherAlive === true, 'b: both serpents live')
   ok(!!s && s.reach !== null && s.sep > s.reach + 8, `b: the two bodies are apart (head ${s?.sep.toFixed(0)} u from its body, contact reach ${s?.reach?.toFixed(0)})`)
-  // the after-shot: once your whole body reads clear of its whole body (the look; asserts above are the 0.35 s read)
-  const ap = await waitFor(clk, async () => { const k = await skin(p); return !!k && k.otherAlive === true && k.reach !== null && k.gap > k.reach + 10 }, { gameS: 2.5 })
-  await hold(p, true); s = await skin(p)
+  await hold(p, false)
+  await waitFor(clk, async () => has(p, '[data-vx-skin="torn"]'), { gameS: 1 })
+  ok((await text(p, '[data-vx-skin]')) === 'skin torn', `b: HUD reads \`skin torn\` (${await text(p, '[data-vx-skin]')})`)
+  await shot(p, 'c2-skin-torn-chip')
+  s = await skin(p)
+  // the after-shot: the first held step where your whole body reads clear of its whole body (s2: the pass-through now holds
+  // while a head still touches the other body, up to SKIN_GHOST_MAX 2 s, so neither falls on the body it was thrown off)
+  for (let i = 0; i < 800 && ((s?.t ?? 0) - t0) < 2 && !(s && s.reach !== null && s.gap > s.reach + 10); i++) s = await step()
   console.log(`  .. after-shot ${((s?.t ?? 0) - t0).toFixed(2)} sim s after the tear: body gap ${s?.gap.toFixed(0)} u, reach ${s?.reach?.toFixed(0)}`)
-  ok(ap.ok, `b: the two whole bodies come apart (gap ${s?.gap.toFixed(0)} u > reach ${s?.reach?.toFixed(0)} + 10)`)
+  ok(!!s && s.otherAlive === true && s.reach !== null && s.gap > s.reach + 10, `b: the two whole bodies come apart, both alive (gap ${s?.gap.toFixed(0)} u > reach ${s?.reach?.toFixed(0)} + 10)`)
   await shot(p, 'c-after-apart'); await hold(p, false)
+  await call(p, '__vxHome') // steer back for the centre for the regrow leg
 
   // ---- r: regrow ----
   await waitFor(clk, async () => has(p, '[data-vx-skin="regrow"]'), { gameS: 3 })
