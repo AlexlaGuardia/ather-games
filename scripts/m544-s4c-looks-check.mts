@@ -27,7 +27,9 @@ const lvl = async (p: Page, id: string) => Number(await attr(p, `[data-vx-node="
 type Drawn = { isPlayer: boolean; stage?: number; pair?: string | null; pairLevel?: number; skin: string }
 const me = async (p: Page) => {
   const L = await call(p, '__vxLook') as { drawn: Drawn[]; mass: number }
-  return { d: L.drawn.find((x) => x.isPlayer) ?? null, mass: L.mass }
+  // the START mass: what the run has on it less what it ate since the dive (s5's Silt can feed it in the first frames)
+  const run = ((await call(p, '__vxLife')) as { run: { intake: number } | null }).run
+  return { d: L.drawn.find((x) => x.isPlayer) ?? null, mass: Math.round(L.mass - (run?.intake ?? 0)) }
 }
 const buy = async (p: Page, id: string) => {
   const h = await p.$(`[data-vx-node="${id}"] circle:nth-of-type(2)`)
@@ -82,7 +84,8 @@ try {
   await p.click('[data-vx-wheel-open="0"]'); await sleep(400)
   ok(await buyAll(p, ['shed:water:1', 'shed:water:1', 'shed:water:1']), 'h: buy shed 1 L1 -> L3 through the wheel')
   await p.click('[data-vx-wheel-back]'); await sleep(250)
-  ok((await text(p, '[data-vx-slot="0"]')).includes('hatchling'), 'h: the hall chip reads `hatchling`')
+  // the home screen (M544 home 46c04a82) names the awake serpent's stage on its status line (was the hall slot chip)
+  ok((await text(p, '[data-vx-status-stage]')) === 'hatchling', 'h: the home status line reads `hatchling`')
   await shot(p, 'a-hall-hatchling')
   ok(await dive(clk, 0), 'h: dive')
   {
@@ -155,6 +158,7 @@ try {
         localStorage.setItem('voranyx.lives.v1', JSON.stringify(a))
       }, SLOT, levels, shown)
       const c = await open('lives=1&probe=1')
+      await p.click(`[data-vx-slot="${SLOT}"]`); await sleep(250) // wake it on the home screen: Dive takes the awake one
       ok(await dive(c, SLOT), `s4e ${name}: dive`)
       const { d } = await me(p)
       ok(d?.stage === want.stage && (d?.pair ?? null) === want.pair && d?.pairLevel === want.pairLevel, `s4e ${name}: drawn ${JSON.stringify(want)} (${JSON.stringify(d)})`)
