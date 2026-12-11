@@ -52,7 +52,18 @@ try {
   const beat = async () => String((await p.evaluate(() => (window as any).__tutBeat?.()).catch(() => null))?.beat)
   const lineSeen = new Set<string>()   // every walk line seen on the message line as 'Greg: <line>', sampled each poll AND in each shot
   const markLines = async () => { const t = await (p.evaluate(() => document.body.innerText) as Promise<string>).catch(() => ''); for (const ls of Object.values(WALK_LINES)) for (const l of ls) if (t.includes(`${WALK_SPEAKER}: ${l}`)) lineSeen.add(l) }
-  const shot = async (n: string) => { await sleep(1500); await markLines(); await sleep(1500); await markLines(); try { await p.screenshot({ path: `${out}/${n}` }) } catch { /* slow frame */ } }   // s2: past the set-down veil (arrive's cap 2.5 s)
+  // s4 (hub review of s2's looks): e-handoff was shot under the set-down veil (page.tsx data-veil="fade", #f6f1e4 cream; the edesk lifts
+  // it late), and c1's 3 s pre-sleep outlived walk-1's line. Shoot as soon as the veil is fully down (computed opacity 0), not after a
+  // blind 3 s; log what was on the message line at the frame so a look can be read against its line.
+  const veilUp = () => p.evaluate(() => { const v = document.querySelector('[data-veil="fade"],[data-veil="resume"]'); return !!v && +getComputedStyle(v).opacity > 0.01 }).catch(() => true) as Promise<boolean>
+  const shot = async (n: string) => {
+    const t0 = Date.now(); while (await veilUp() && Date.now() - t0 < 15000) await sleep(250)   // UI settle, not an assert wait
+    await sleep(300); await markLines()
+    const said = await (p.evaluate(() => document.body.innerText) as Promise<string>).catch(() => '')
+    const on = Object.values(WALK_LINES).flat().filter(l => said.includes(`${WALK_SPEAKER}: ${l}`))
+    try { await p.screenshot({ path: `${out}/${n}` }) } catch { /* slow frame */ }
+    console.log(`  (shot ${n}: veil ${await veilUp() ? 'UP' : 'down'}, lines on screen ${JSON.stringify(on)})`)
+  }
   /** the walker's yaw that FACES (tx,tz): forward = (-sin yaw, -cos yaw) (glade-cluster gladeNewbornSpot). s1 used atan2(t - me): it faced AWAY, so the shots missed Greg */
   const faceTo = (x: number, z: number, tx: number, tz: number) => Math.atan2(x - tx, z - tz)
   /** s2 run 1211-194442: page.tsx arrive() DROPS a set-down asked for while the last one's fade still runs (if (fading) return), so
