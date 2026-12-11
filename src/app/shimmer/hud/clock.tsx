@@ -13,6 +13,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { dayProgress, getPhase, getDisplayTime, isTimePinned } from '../engine/day-cycle'
+import { PhaseIcon } from './phase-icon'
 
 /**
  * `placed` (default) pins the dial to the top-right corner itself; `placed={false}` renders it
@@ -25,9 +26,7 @@ export function Clock({ note, placed = true }: { note?: React.ReactNode; placed?
     return () => clearInterval(t)
   }, [])
   const phase = getPhase(now)
-  // ✦ not ☾ at night: the Ather has NO MOON (Alex ruling 2026-08-08, CANON_GAPS has the open
-  // "what silvers the night" question). A crescent on the HUD would assert a body the sky refuses.
-  const glyph = phase === 'night' ? '✦' : phase === 'day' ? '☀' : phase === 'dawn' ? '🌅' : '🌇'
+  // ✦ not ☾ at night: the Ather has NO MOON (Alex ruling 2026-08-08). SVG, not text (M538: a glyph the font lacks drew as a box).
   const DIAL = 60             // dial diameter, px
   const R = DIAL / 2 - 9      // marker orbit radius — kept inside the rim
   const theta = now * 2 * Math.PI
@@ -36,7 +35,7 @@ export function Clock({ note, placed = true }: { note?: React.ReactNode; placed?
   return (
     <div className={`${placed ? 'absolute top-3 right-3' : 'relative'} flex flex-col items-center pointer-events-none`}>
       <div className="relative rounded-full border border-white/20 bg-black/45" style={{ width: DIAL, height: DIAL }}>
-        <span className="absolute text-[13px] leading-none" style={{ top: markerTop, left: markerLeft }}>{glyph}</span>
+        <span className="absolute leading-none" style={{ top: markerTop, left: markerLeft }}><PhaseIcon phase={phase} size={14} /></span>
         <div className="absolute inset-0 flex items-center justify-center text-[10px] font-mono tabular-nums text-white/85">
           {getDisplayTime(now)}
         </div>

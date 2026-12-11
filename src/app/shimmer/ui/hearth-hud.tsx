@@ -35,6 +35,7 @@ import { activeBuffList, type ActiveBuffs } from '../engine/potion-effects'
 import { WIRED_BUFFS } from '../voxel3d/consume'
 import { dayProgress, getPhase, getDisplayTime, isTimePinned } from '../engine/day-cycle'
 import { manaFraction } from '../hud/mana-gauge'
+import { PhaseIcon } from '../hud/phase-icon'
 
 // ── sizes ────────────────────────────────────────────────────────────────────────────────────
 /** The HUD size for the live window (see hud-flag.ts § THE HUD SIZES). A host hook; pieces take the
@@ -414,7 +415,6 @@ export function HearthClock({ face, note, placed = true, box = MINIMAP_BOX, rese
   }, [])
   if (now === null) return null
   const phase = getPhase(now)
-  const glyph = phase === 'night' ? '✦' : phase === 'day' ? '☀' : phase === 'dawn' ? '🌅' : '🌇'
   const pos: React.CSSProperties = placed
     ? { position: 'fixed', top: box.top + box.size + 8, right: box.right + reserveRight, width: box.size - reserveRight, zIndex: box.z + 1 }
     : {}
@@ -424,7 +424,7 @@ export function HearthClock({ face, note, placed = true, box = MINIMAP_BOX, rese
     <div className={`flex flex-col ${box.size - reserveRight < 120 ? 'items-end' : 'items-center'} pointer-events-none`} style={pos}>
       <HudPlate face={face} r={999} style={face === 'full' ? { padding: 3 } : undefined}>
         <div data-hud="clock" className="px-3 py-0.5 text-[12px] font-semibold whitespace-nowrap tabular-nums" style={{ ...hearthDisplay }}>
-          <span className="mr-1.5">{glyph}</span>{getDisplayTime(now)} · {phase}
+          <PhaseIcon phase={phase} size={12} className="mr-1.5" />{getDisplayTime(now)} · {phase}
           {isTimePinned() && <span className="ml-1.5" style={{ color: t.accent }}>pinned</span>}
         </div>
       </HudPlate>
