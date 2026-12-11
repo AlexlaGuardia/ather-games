@@ -159,7 +159,7 @@ import { gregSpot, gladeSpots, GLADE } from './moonwell-glade'   // M30 part 2: 
 import { GladeLots } from './glade-lots-view'
 import { padGround } from './glade-pads'   // M153 s1c-2
 import { GladeCluster, gladeFolkDrawn } from './glade-cluster-view'   // M67 s1a: the closed Glade's keepers, Moglins, Greg's marker
-import { GLADE_FRAME, GLADE_OWNED, GLADE_TILE, GLADE_ZONE_NAME, GLADE_GATE, gladeGateHopSpot, gladeNewbornSpot, gladeWhere, gregInGlade, gladeKeepers, gladeClusterSpot } from './glade-cluster'   // M40: the green, the five's lots + stations, Greg's jetty
+import { GLADE_FRAME, GLADE_OWNED, GLADE_TILE, GLADE_ZONE_NAME, GLADE_GATE, gladeGateHopSpot, gladeNewbornSpot, gladeWhere, gregInGlade, gladeKeepers, gladeClusterSpot, GREG_E_REACH } from './glade-cluster'   // M40: the green, the five's lots + stations, Greg's jetty
 import { whenGladePeopleKnown } from './glade-people'
 import { gladeLayerGround, gladeLift, gladeFrame, gladeWaterAt } from './glade-layer'
 import { useGladeLayer, GladeWater } from './glade-layer-view'   // M83 s2b: the Glade's published builder layer
@@ -1712,7 +1712,7 @@ function AtherSliceGame() {
     if (zone.kind === 'glade') {   // M67 s1a: the gate; s1b-2: Greg + the five talk here (they left the Wilds)
       const cands: Pickable<Near>[] = [cap(GLADE_GATE.x, GLADE_GATE.z, 1.4, 3.2, { kind: 'gate' })]
       const gl = gregLive.current
-      if (!tourRef.current) cands.push(cap(gl.x, gl.z, 0.45, 1.8, { kind: 'greg' }))
+      if (!tourRef.current) cands.push({ ...cap(gl.x, gl.z, 0.45, 1.8, { kind: 'greg' }), reach: GREG_E_REACH })   // M551 N1: E reaches him from where his talk leaves you
       for (const k of gladeFriendsAt()) cands.push(cap(k.x, k.z, 0.45, 1.8, { kind: 'friend', f: k.id }))   // M68 s3a
       for (const p of gladePadsRef.current) cands.push(cap(p.x, p.z, 0.9, 1.3, { kind: 'gpad', pad: p.pad }))   // M404 s1
       if (tourRef.current && !tourRef.current.talk && Math.hypot(gl.x - lc.px, gl.z - lc.pz) > 30) setTour(null)   // M32: walked off = the tour is skipped
@@ -2536,7 +2536,7 @@ function AtherSliceGame() {
   // tablet (its pedestal, once placed), the spirit planter (once placed); reaching each moves it on; the third closes act 6 (act 7)
   useSpineGuide(zone.kind === 'plot' ? 'ather' : zone.kind)
   // BETA M536 (walk 4 N1): the spine's quest line, up unless a talk / panel / cutscene / the builder / a fade is (the line waits out a talk)
-  const questUp = !!spine && !!spineQuest(spine) && !panel && !fade && !building && !cutOn && !optionsOpen
+  const questUp = !!spine && (!!spineQuest(spine) || (!spine.done && spine.act === 4 && spine.split === 'tour')) && !panel   // M551 N2: + the tour's First Steps line (tourQuest) && !fade && !building && !cutOn && !optionsOpen
   // BETA M399 FIX: in the Wilds, the spine's way back to Greg ('greg': act 6 after the tower, act 4 before the split) = Brightstead's gate
   useEffect(() => {
     if (!spine || zone.kind !== 'wilds' || !net) return
@@ -2780,6 +2780,17 @@ function AtherSliceGame() {
     return { greg: gregInGlade(), gate: GLADE_GATE, stone: GREG_WAYMARK, stops: { bonn: at('bonn'), hazel: at('hazel'), otto: at('otto'), sax: at('sax'), tess: at('tess'), yarrow: at('yarrow'), mallow: at('mallow'), fennel: at('fennel') },
       bigone: t.m70node ? allNodes.find(n => n.id === t.m70node) ?? null : null, ottoStone: gladeOwnNodes.crystals.find(c => c.id === OTTO_STONE_ID) ?? null }   // M504
   }
+  // BETA M551 (walk 6 N2): on act 4's tour the spine has no quest line of its own (the tour leads), so after Greg's Bonn handoff the
+  // pill sat empty; it now shows First Steps' current step (the SIGNED quest.b1.step.* line, e.g. 'Talk to Bonn.'), pointed at its stop
+  const tourZone = useRef(zone.kind); tourZone.current = zone.kind
+  const tourQuest = useCallback(() => {
+    const s = getSpine(), z = tourZone.current
+    if (!s || s.done || s.act !== 4 || s.split !== 'tour' || z === 'plot') return null
+    const e = firstStepsEntries(loadTut(), fsWorld.current()).find(x => x.id === FIRST_STEPS_ID)
+    if (!e?.note) return null
+    const at = [e.where, ...(e.also ?? [])].find(w => !!w && w.zone === z) ?? null
+    return { text: e.note, at: at ? { x: at.x, z: at.z } : null }
+  }, [])
   useEffect(() => {
     const post = () => postEntries('first-steps', firstStepsUnderSpine(getSpine()) ? firstStepsEntries(loadTut(), fsWorld.current()) : [])   // off = [] (M72: the tool quests stay until tried; M402 s8: none beside the spine)
     post(); const id = setInterval(post, 1000); return () => clearInterval(id)
@@ -3178,7 +3189,7 @@ function AtherSliceGame() {
           ...(wmWhy && !panel && !fade ? [{ text: wmWhy, tone: 'warn' as const, data: { 'waymark-why': '' } }] : []),
           ...(edgeCall && !panel ? [{ text: edgeCall.text, tone: 'warn' as const, data: { 'edge-call': edgeCall.broke ? 'broke' : 'warn' } }] : []),   // M417
         ]} />
-      <SpineQuestLine spine={spine} zone={zone.kind === 'plot' ? 'ather' : zone.kind} pose={poseRef} hidden={!questUp} />   {/* BETA M536: the spine's quest line on this page too */}
+      <SpineQuestLine spine={spine} zone={zone.kind === 'plot' ? 'ather' : zone.kind} pose={poseRef} hidden={!questUp} alt={tourQuest} />   {/* BETA M536: the spine's quest line on this page too */}
       {zone.kind === 'wilds' && chud && <MorelBubble feed={chudRef} />}
       {zone.kind === 'wilds' && chud && (() => {
         const now = performance.now() / 1000, hurt = Math.max(0, 1 - (now - chud.hurtAt) / 0.6), hit = now - chud.hitAt < 0.12

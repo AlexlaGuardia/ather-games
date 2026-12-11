@@ -1,5 +1,6 @@
 // ather/glade-cluster.ts (BETA M67 s1a): the closed Glade's four gardens, who stands where, the newborn's spawn, the gate
-import { GLADE_GARDENS, GLADE_FRAME, GLADE_OWNED, GLADE_GATE, GLADE_GREG_BLOCK, gladeKeepers, gladeNewbornSpot, gladeGateHopSpot, gateHopSpotOf, gregInGlade, gladeGarden, gladeWhere, GLADE_NEWBORN_GAP, gladeZoneGround } from './glade-cluster'
+import { GLADE_GARDENS, GLADE_FRAME, GLADE_OWNED, GLADE_GATE, GLADE_GREG_BLOCK, gladeKeepers, gladeNewbornSpot, gladeGateHopSpot, gateHopSpotOf, gregInGlade, gladeGarden, gladeWhere, GLADE_NEWBORN_GAP, GREG_E_REACH, gladeZoneGround } from './glade-cluster'
+import { aimPick, lookDir, PICK_REACH } from '../shared/aim-pick'
 import { mistWalls, plotHeightAt, GATE, STARTING_SQUARES, squareAt, sqId } from './plot'
 import { GLADE, gladeFolk, GLADE_LOTS, lotAt, gladeJetty } from './moonwell-glade'
 import { folkSpots } from './folk-spots'
@@ -101,5 +102,11 @@ ok(GROUND.y - (-0.05) > GROUND.y, "the water plane lies over the grass (the isla
   const a = gateHopSpotOf(G, T, () => false, { x: 3, z: 2 }), b = gateHopSpotOf(G, T, x => x > 0, { x: 3, z: 2 })
   ok(a.x < 0, `gateHopSpotOf: the swing whose sight line passes furthest from the home wins (${a.x.toFixed(2)})`)
   ok(b.x < 0 && gateHopSpotOf(G, T, x => x < 0, { x: 3, z: 2 }).x > 0, 'gateHopSpotOf: a swing into the pond is refused') }
+// BETA M551 (walk 6 N1): E reaches Greg from the gate-hop landing and the newborn spot (both GLADE_NEWBORN_GAP m off), aimed at him
+{ const g = gregInGlade(), cap = { x: g.x, z: g.z, y0: 0, y1: 1.8, r: 0.45, item: 'greg' }
+  for (const [name, s] of [['gate-hop landing', gladeGateHopSpot()], ['newborn spot', gladeNewbornSpot()]] as const) {
+    const eye = { x: s.x, y: 1.6, z: s.z }, dir = lookDir(s.yaw, 0)
+    ok(aimPick([{ ...cap, reach: GREG_E_REACH }], eye, dir, s) === 'greg', `M551: E at Greg from the ${name} (${Math.hypot(g.x - s.x, g.z - s.z).toFixed(2)} m), aimed`)
+    ok(aimPick([cap], eye, dir, s) === null, `M551: at PICK_REACH ${PICK_REACH} m the ${name} was out of reach (the walk-6 strand)`) } }
 void gladeDist; void clusterGround
 console.log(`glade-cluster: ${n - fails} ok, ${fails} fail`); process.exit(fails ? 1 : 0)

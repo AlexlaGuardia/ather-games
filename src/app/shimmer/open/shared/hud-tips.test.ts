@@ -15,6 +15,10 @@ ok(nextTip(ALL, retire(NB, 'clock')) === 'where', 'a seen tip is skipped: the ne
 ok(nextTip(['gun'], NB) === 'gun', 'a chip that shows later (the gun chip) gets its tip then')
 ok(nextTip(['deeds'], { done: HUD_TIP_ORDER, newborn: true }) === null, 'all seen: no tip ever again')
 ok(nextTip([], NB) === null, 'no chip on screen: no tip')
+// BETA M551 (walk 6 N4): a moment tip owed now jumps the chip queue (Grey matter + Grimoire held 'ground' back until Greg's talk took the screen)
+ok(nextTip(['greyMatter', 'grimoire', 'ground'], NB) === 'ground', 'M551: the ground moment goes before the chip tips queued ahead of it')
+ok(nextTip(['greyMatter', 'grimoire', 'ground'], retire(NB, 'ground')) === 'greyMatter', 'M551: once the moment tip is seen, the chips resume in order')
+ok(nextTip(['clock', 'gate', 'ground'], NB) === 'gate', 'M551: two moments owed: the tips order between them')
 ok(retire(retire(NB, 'marks'), 'marks').done.length === 1, 'retire is idempotent')
 ok(parseTips(null) === NO_TIPS && parseTips({ done: ['a', 3] }).done.join() === 'a' && parseTips('x') === NO_TIPS, 'parse is defensive')
 
@@ -138,7 +142,7 @@ const mr = step({ id: 'gate', shownMs: tipMs('gate') - 1, gapMs: 0 }, { present:
 ok(mr.retire === 'gate', 'the moment tip retires after its own time')
 // once only, newborns only: a moment that comes again after retiring shows nothing; an existing keeper never sees one
 d = drive(START_RUN, NB, 90_000, { present: ['clock', 'where', 'marks', 'deeds', 'gun', 'gate'] })
-ok(d.shown.join() === 'clock,where,marks,deeds,gun,gate' && d.tips.done.includes('gate'), `the gate tip after the chip tips, once (got ${d.shown.join()})`)
+ok(d.shown.join() === 'gate,clock,where,marks,deeds,gun' && d.tips.done.includes('gate'), `M551: the gate moment tip FIRST (was after the chip tips), once (got ${d.shown.join()})`)
 ok(drive(d.run, d.tips, 30_000, { present: ['gate'] }).shown.length === 0, 'at the gate again: nothing')
 ok(drive(START_RUN, { done: [], newborn: false }, 30_000, { present: ['gate', 'ground', 'hollows'] }).shown.length === 0, 'an existing keeper: no moment tip')
 ok(settleTips(null, false)!.done.includes('gate'), 'a keeper settled as not-newborn has every moment tip saved as seen')

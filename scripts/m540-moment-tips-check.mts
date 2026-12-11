@@ -117,6 +117,9 @@ try {
   ok(og.ok && ot.ok, `each tip once (${shown.join(',')}; ground ${og.runs} run ${og.vis} ms visible, gate ${ot.runs} run ${ot.vis} ms, cap 1.5x tipMs)`)
   ok(await ev('document.querySelectorAll(\'[data-hud="tip"]\').length <= 1'), 'one tip plate at most')
   // lark 12-10d D7 (signed): the two chip tips, word for word
+  // BETA M551 (walk 6 N4): a moment tip owed now goes BEFORE the chip tips, so a chip tip the ground/gate tips jumped can come after
+  // them: wait for both (game time) before the verbatim read (the read itself is unchanged)
+  await waitFor(clk, async () => { const rs = await recs(); return rs.some(r => r.id === 'greyMatter') && rs.some(r => r.id === 'grimoire') }, { gameS: 30, capRealS: 500, pollMs: 400 })
   for (const id of ['greyMatter', 'grimoire'] as const) { const r = (await recs()).find(x => x.id === id); ok(r?.text === HUD_TIPS[id] && !r?.moment, `D7 ${id} chip tip, verbatim (${JSON.stringify(r?.text)})`) }
   await waitFor(clk, async () => !(await recs()).slice(-1)[0]?.id, { gameS: 20, capRealS: 400, pollMs: 400 })
   const saved = await ev(`(() => { const k = Object.keys(localStorage).find(k => k.endsWith('open.hudTips.v1')); return k ? JSON.parse(localStorage.getItem(k)) : null })()`)

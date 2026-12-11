@@ -88,10 +88,13 @@ export function settleTips(stored: string | null, newborn: boolean): TipsState |
   if (stored !== null) return null
   return newborn ? { done: [], newborn: true } : { done: [...HUD_TIP_ORDER], newborn: false }
 }
-/** The next tip owed: the first in queue order whose chip is on screen now and that this keeper has not seen. */
+/** The next tip owed: the first in queue order whose chip is on screen now and that this keeper has not seen.
+ *  BETA M551 (walk 6 N4): a MOMENT tip owed now goes first. It matters only while its moment lasts (Greg's 'ground' 8 m from him),
+ *  and a chip tip can wait: in walk 6 Grey matter + Grimoire queued ahead of 'ground' and Greg's talk took the screen first. */
 export function nextTip(present: readonly string[], s: TipsState): HudTipId | null {
   if (!s.newborn) return null   // M517 s2: newborns only
-  return HUD_TIP_ORDER.find(id => present.includes(id) && !s.done.includes(id)) ?? null
+  const owed = (id: HudTipId) => present.includes(id) && !s.done.includes(id)
+  return HUD_TIP_ORDER.find(id => isMomentTip(id) && owed(id)) ?? HUD_TIP_ORDER.find(owed) ?? null
 }
 
 /** The runner: which tip is up, how long it has been visible, how long the quiet gap still runs. */

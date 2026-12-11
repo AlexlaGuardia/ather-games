@@ -12,6 +12,7 @@ import { passBirthKit } from './lib/birth-kit.mts'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { GO_ON } from '../src/app/shimmer/open/ather/spine-greg'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
+import { gladeGateHopSpot } from '../src/app/shimmer/open/ather/glade-cluster'
 import { T11_SCENE, T11, WHERE_ANSWER, T12, SPLIT_MAIN, SPLIT_ASK, T13, T14, STAY, STAY_YES, STAY_NO, HUB_OPEN, AGAIN_OPENER, STAY_NO_PARTED } from '../src/app/shimmer/open/shared/spine-gate-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m549-s2-2026-12-11'); mkdirSync(out, { recursive: true })
@@ -55,6 +56,13 @@ try {
   await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 }).catch(() => {})
   await dismissStartCard(p).catch(() => false)
   ok(await poll(async () => (await A('zone')) === 'glade', 90000) && (await T()) === 'greg', `in the Glade, marker on Greg (${await A('zone')}, ${await T()})`)
+  // M551: stand where the gate hop lands a keeper (5 m off Greg, facing him) for the whole leg, as walk 6 did
+  const hop = gladeGateHopSpot(), G0 = await p.evaluate(() => (window as any).__glade?.greg) as { x: number; z: number } | undefined
+  await A('gladeAt', hop.x, hop.z, hop.yaw); await sleep(1500)
+  // like a player: press E once his prompt is up (the set-down's veil ignores keys until it lifts, and shows no prompt meanwhile)
+  const promptTxt = () => p.evaluate(() => document.querySelector('[data-hud="prompt"],[data-prompt]')?.textContent ?? '') as Promise<string>
+  const pressE = async () => { await poll(async () => /Gregory/.test(await promptTxt()), 20000); const n0 = await A('near'); await p.keyboard.press('e'); return n0 }
+  console.log(`  (set down ${G0 ? Math.hypot(G0.x - hop.x, G0.z - hop.z).toFixed(2) : '?'} m off Greg)`)
   // Greg's act-4 talk: T11 opens by itself on a gate arrival; on a plain load E at Greg opens it
   if (!(await poll(async () => (await scene()) === T11_SCENE, 12000))) { await A('open', 'greg'); await poll(async () => (await scene()) === T11_SCENE, 20000) }
   ok((await scene()) === T11_SCENE, 'Greg\'s act-4 talk: T11\'s scene')
@@ -71,9 +79,11 @@ try {
   ok(await poll(async () => (await quest()).includes(TALK_TO_GREG), 6000), `the quest line points at Greg: "${await quest()}"`)
   ok(await poll(async () => (await beat()) === 'spine:greg', 6000), `the '!' + trail on Greg (beat ${await beat()})`)
   await sleep(1200); await shot('b-after-goodbye-talk-to-greg.png')
-  // talk again: the ask is re-offered
-  await A('open', 'greg')
-  ok((await hear(AGAIN_OPENER)) === AGAIN_OPENER && (await scene()) === '', `lark 12-11c (c): the re-talk opener ("${await bubble()}")`)
+  // talk again: the ask is re-offered. BETA M551 (walk 6 N1): like a PLAYER, not a hook: still standing where the talk left us (the
+  // gate-hop spot, 5 m off Greg: walk 6's 'here' spot, where E answered nothing), press E. Was __ather.open('greg'), which passed over the strand.
+  const n1 = await pressE()
+  console.log(`  (still where his talk left us, near ${JSON.stringify(n1?.kind ?? null)})`)
+  ok((await hear(AGAIN_OPENER)) === AGAIN_OPENER && (await scene()) === '', `M551 N1: a real E 5 m off Greg opens him; lark 12-11c (c): the re-talk opener ("${await bubble()}")`)
   ok(JSON.stringify(await opts()) === JSON.stringify([SPLIT_MAIN, SPLIT_ASK]), `a re-talk re-offers THE SPLIT: ${JSON.stringify(await opts())}`)
   await shot('c-retalk-split.png')
   // lark 12-11c (b): What is this place? > Another time. = the branch's stay-no, still not done; then a re-talk again
@@ -83,7 +93,7 @@ try {
   ok((await hear(STAY_NO_PARTED)) === STAY_NO_PARTED, `lark 12-11c (b): stay-no on the branch ("${await bubble()}")`)
   await shot('c2-another-time.png'); await pick(ANSWERS.bye)
   ok((await S())?.split === null && (await S())?.parted === true && await poll(async () => (await T()) === 'greg', 4000), 'Another time.: still not done, marker on Greg')
-  await A('open', 'greg'); ok((await hear(AGAIN_OPENER)) === AGAIN_OPENER, 'a re-talk after Another time.: the opener again')
+  await sleep(1200); await pressE(); ok((await hear(AGAIN_OPENER)) === AGAIN_OPENER, 'a re-talk after Another time. (a real E, same spot): the opener again')
   ok(await pick(SPLIT_ASK), 'What is this place?')
   ok((await hear(T14[0])) === T14[0], 'T14 line 1'); await pick(ANSWERS.more); await hear(T14[1]); await pick(ANSWERS.more); await hear(T14[2]); await pick(ANSWERS.more)
   ok((await hear(STAY)) === STAY, 'glade:stay')
@@ -94,7 +104,23 @@ try {
   await shot('d-hub.png')
   await pick(GLADE_LINES['greg.b1.choice.b'].text)
   ok((await hear(GLADE_LINES['greg.b1.spirits.1'].text)) === GLADE_LINES['greg.b1.spirits.1'].text, 'Spirits? -> the live Beat 1')
+  // BETA M551 (walk 6 N2): the hub to its Bonn handoff (Moglins? + The Wilds?), Back soon, Greg. -> the quest line names the next stop
+  // (First Steps' signed step, 'Talk to Bonn.'); walk 6 had 20 s of no line here
+  const W4 = GLADE_LINES['greg.b1.wilds.4'].text, CH = ['greg.b1.choice.c', 'greg.b1.choice.a'].map(k => GLADE_LINES[k].text)
+  let heardW4 = false
+  for (let i = 0; i < 40; i++) {
+    if ((await bubble()) === W4) heardW4 = true
+    const o = await opts()
+    if (heardW4 && o.includes(ANSWERS.bye)) break
+    const c = o.includes(ANSWERS.more) ? ANSWERS.more : CH.find(x => o.includes(x))
+    if (!c) { await sleep(800); continue }
+    await pick(c)
+  }
+  ok(heardW4, `the hub's Bonn handoff: "${W4}"`)
   await pick(ANSWERS.bye)
+  const BONN = GLADE_LINES['quest.b1.step.bonn'].text
+  ok(await poll(async () => (await quest()).includes(BONN), 8000), `M551 N2: after Back soon, Greg. the quest line = "${BONN}" (got "${await quest()}")`)
+  await shot('e-after-handoff-talk-to-bonn.png')
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 await br.close()

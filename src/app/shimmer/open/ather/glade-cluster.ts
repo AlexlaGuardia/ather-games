@@ -116,6 +116,10 @@ export const gregInGlade = (): Placed => ({ id: 'greg', name: 'Gregory', ...greg
 
 /** How far in front of Greg a newborn opens their eyes (moonwell-glade NEWBORN_GAP's value). */
 export const GLADE_NEWBORN_GAP = 5
+/** BETA M551 (walk 6 N1): how far E reaches Greg (his capsule's near side from the keeper, aim-pick `reach`). The newborn spot and the
+ *  gate-hop landing both stand GLADE_NEWBORN_GAP m off him, past the 3 m PICK_REACH, so after a goodbye ('Talk to Greg. · here') a
+ *  keeper standing where his talk ended, aimed at him, pressed E and nothing answered. Reach covers the landing with a metre spare. */
+export const GREG_E_REACH = GLADE_NEWBORN_GAP + 1
 /** Where a newborn opens their eyes: in Greg's garden, GLADE_NEWBORN_GAP m in front of his bench (green side), turned to FACE
  *  him (moonwell-glade newbornSpot, now in the Glade's coords). yaw is the WALKER's: forward = (-sin yaw, -cos yaw). */
 export const gladeNewbornSpot = (): { x: number; z: number; yaw: number } => newbornSpot()

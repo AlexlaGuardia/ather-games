@@ -35,15 +35,18 @@ export function questTurn(pose: { x: number; z: number; yaw: number }, at: { x: 
 }
 
 /** the spine's quest line in `zone` for the Ather page; `hidden` = a talk / panel / cutscene / the builder is up (the line waits) */
-export function SpineQuestLine({ spine, zone, pose, hidden }: { spine: Spine | null; zone: Zone; pose: RefObject<{ x: number; z: number; yaw: number }>; hidden: boolean }) {
+/** BETA M551 (walk 6 N2): `alt` = a line + spot for when the spine has none of its own (act 4's tour: the First Steps step, e.g. the
+ *  signed 'Talk to Bonn.' after Greg's handoff; it was 20 s of nothing). Read every tick, so a step that moves shows at once. */
+export function SpineQuestLine({ spine, zone, pose, hidden, alt }: { spine: Spine | null; zone: Zone; pose: RefObject<{ x: number; z: number; yaw: number }>; hidden: boolean
+  alt?: () => { text: string; at: { x: number; z: number } | null } | null }) {
   const [, tick] = useState(0)
-  const text = spine ? spineQuest(spine) : null
+  const own = spine ? spineQuest(spine) : null, other = !own && alt ? alt() : null, text = own ?? other?.text ?? null
   useEffect(() => {
-    if (!text || hidden) return
+    if ((!own && !alt) || hidden) return
     const id = setInterval(() => tick(n => n + 1), 250)
     return () => clearInterval(id)
-  }, [text, hidden])
+  }, [own, alt, hidden])
   if (!text || hidden) return null
-  const t = spineNow(), at = t ? spotIn(t, zone) : null, p = pose.current
+  const t = own ? spineNow() : null, at = own ? (t ? spotIn(t, zone) : null) : other?.at ?? null, p = pose.current
   return <QuestLine objective={!at || !p ? { text, km: null, turn: 0 } : { text, km: Math.hypot(at.x - p.x, at.z - p.z) / 1000, turn: questTurn(p, at) }} />
 }
