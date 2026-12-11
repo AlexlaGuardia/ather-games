@@ -24,7 +24,7 @@ ok('none alive: slot 0 hatch spot in the centre', H.placeSlots(3, null).join() =
 
 const card = (name: string, peak: number, sheds: number, fell: number): L.MemorialCard =>
   ({ name, niche: 'mana', sheds, stage: null, pair: null, peak, timeAlive: 1, runs: 1, cause: 'coil', hatched: 0, fell })
-const ranked = H.rankMemorial([card('Ithe', 512, 2, 5), card('Coss', 301, 1, 4), card('Maro', 640, 4, 3), card('Ulka', 188, 0, 2), card('Fenn', 512, 3, 1)])
+const ranked = H.rankMemorial([card('Ithe', 512, 2, 0), card('Coss', 301, 1, 4), card('Maro', 640, 4, 3), card('Ulka', 188, 0, 2), card('Fenn', 512, 3, 1)])
 ok('ranked by peak, then sheds (the sheet order)', ranked.map((c) => c.name).join() === 'Maro,Fenn,Ithe,Coss,Ulka')
 const tie = H.rankMemorial([card('B', 100, 1, 9), card('A', 100, 1, 3)])
 ok('a true tie: the earlier fall first', tie.map((c) => c.name).join() === 'A,B')
