@@ -70,10 +70,10 @@ try {
     // like m402-s3's talkTo: on foot (a seeded drove keeper may load at the wheel), stood at the Station's door, E once it is in reach
     let t9 = false
     for (let i = 0; i < 3 && !t9; i++) {
-      if ((await p.evaluate(() => (window as any).__drive.state()?.mode)) === 'drive') { await p.evaluate(() => (window as any).__drive.seat()); await waitFor(clk, async () => (await p.evaluate(() => (window as any).__drive.state()?.mode)) === 'foot', { gameS: 4, capRealS: 60 }) }
+      if ((await p.evaluate(() => (window as any).__drive.foot()?.mode)) === 'drive') { await p.evaluate(() => (window as any).__drive.seat()); await waitFor(clk, async () => (await p.evaluate(() => (window as any).__drive.foot()?.mode)) === 'foot', { gameS: 4, capRealS: 60 }) }
       await p.evaluate((a: number, b: number, c: number) => (window as any).__drive.footTp(a, b, c), station.at.x + sfx * 0.8, station.at.z + sfz * 0.8, Math.atan2(sfx, sfz))
       const r = await waitFor(clk, async () => await p.evaluate(() => (window as any).__market?.reach()) === 'front:station', { gameS: 6, capRealS: 90 })
-      console.log(`  (try ${i + 1}: reach ${await p.evaluate(() => (window as any).__market?.reach())} ${r.ok}, mode ${await p.evaluate(() => (window as any).__drive.state()?.mode)})`)
+      console.log(`  (try ${i + 1}: reach ${await p.evaluate(() => (window as any).__market?.reach())} ${r.ok}, mode ${await p.evaluate(() => (window as any).__drive.foot()?.mode)})`)
       await p.keyboard.press('KeyE')
       t9 = (await waitFor(clk, async () => /Did he say where\?/.test(await text()), { gameS: 5, capRealS: 60 })).ok
     }
