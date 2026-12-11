@@ -29,7 +29,8 @@ const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.n
 const errs: string[] = []
 type Box = { l: number; r: number; t: number; b: number }
 const over = (a: Box, b: Box | null) => !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b   // M535 s6: two screen boxes share any area
-const waitFor = async (c: Clock, pred: () => Promise<boolean>, o: { gameS: number }) => (await waitFor0(c, pred, o)).ok
+// a game-time wait read as its .ok (boolean); named apart from waitFor so the game-time-usage guard reads it right
+const waitOk = async (c: Clock, pred: () => Promise<boolean>, o: { gameS: number }) => (await waitFor0(c, pred, o)).ok
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
@@ -74,7 +75,7 @@ try {
 
   // 1 the tracker + marker
   ok((await S())?.act === 4 && !(await S())?.hollis && (await T()) === 'hollis', `act 4, marker on Hollis's shop (${await T()})`)
-  ok(await waitFor(clk, async () => (await text()).includes(ACT4_QUEST_HOLLIS), { gameS: 20 }), `1 tracker: "${ACT4_QUEST_HOLLIS}"`)
+  ok(await waitOk(clk, async () => (await text()).includes(ACT4_QUEST_HOLLIS), { gameS: 20 }), `1 tracker: "${ACT4_QUEST_HOLLIS}"`)
   await shot('a-act4-quest-hollis.jpg')
   const pose = () => p.evaluate(() => (window as any).__doorFolk?.pose?.('front:manatech') ?? null) as Promise<{ lean: number; head: number | null } | null>
   const drawn = () => p.evaluate(() => ((window as any).__doorFolk?.drawn?.() ?? []).includes('front:manatech')) as Promise<boolean>
@@ -87,7 +88,7 @@ try {
     await clickIn()
     const fx = Math.cos(shop.yaw), fz = Math.sin(shop.yaw)
     await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), shop.at.x + fx * 0.8, shop.at.z + fz * 0.8, Math.atan2(fx, fz))   // as m510 stands at his door: facing in
-    return waitFor(clk, async () => (await p.evaluate(() => (window as any).__market?.reach?.())) === 'front:manatech', { gameS: 8 })
+    return waitOk(clk, async () => (await p.evaluate(() => (window as any).__market?.reach?.())) === 'front:manatech', { gameS: 8 })
   }
   // a: the street view: the keeper 5 m out in front of his stand spot, facing him (M535 s2)
   // M535 s4: he stands BEHIND his counter now (not beside the door), so "out" = from him toward the door step, where the keeper stands
@@ -96,8 +97,8 @@ try {
     const H = await p.evaluate(() => ((window as any).__doorFolk?.all?.() ?? []).find((t: { key: string }) => t.key === 'front:manatech') ?? null) as { x: number; z: number } | null, u = H && outOf(H)
     console.log(`body: stand ${H ? `${H.x.toFixed(1)},${H.z.toFixed(1)}` : 'none'} out ${u ? `${u.x.toFixed(2)},${u.z.toFixed(2)}` : '-'}`)
     if (H && u) { await clickIn(); await p.evaluate((x: number, z: number, y: number) => (window as any).__drive.footTp(x, z, y), H.x + u.x * 5, H.z + u.z * 5, Math.atan2(u.x, u.z)) }   // footTp's yaw as --face uses it: facing the shop
-    ok(await waitFor(clk, drawn, { gameS: 6 }), 'M535 his figure is drawn at the manatech door (not an empty spot)')
-    ok(await waitFor(clk, async () => ((await pose())?.lean ?? 0) > 0.2, { gameS: 6 }), `M535 bent over the casing from the street (${JSON.stringify(await pose())})`)
+    ok(await waitOk(clk, drawn, { gameS: 6 }), 'M535 his figure is drawn at the manatech door (not an empty spot)')
+    ok(await waitOk(clk, async () => ((await pose())?.lean ?? 0) > 0.2, { gameS: 6 }), `M535 bent over the casing from the street (${JSON.stringify(await pose())})`)
     await lockLook().catch(() => {}); await sleep(700); try { await p.screenshot({ path: `${out}/a2-hollis-street.jpg`, type: 'jpeg', quality: 82 }) } catch { /* slow frame */ }
     // M535 s3 (review: nothing said manatech): his shopfront is drawn with him: the shop's name board over his desk + the counter parts
     const sh = await p.evaluate(() => (window as any).__hollisShop ?? null) as { text: string; parts: string[] } | null
@@ -112,14 +113,14 @@ try {
   }
   ok(await atDoor(), "in reach of Hollis's door")
   await p.keyboard.press('KeyE')
-  ok(await waitFor(clk, async () => !!(await bubble()), { gameS: 8 }), 'E opens a talk')
+  ok(await waitOk(clk, async () => !!(await bubble()), { gameS: 8 }), 'E opens a talk')
   if (BODY) {   // M535 s4: the talk camera, from where the keeper pressed E, turns to HIM (walk 4: it turned to the road)
     const H = await p.evaluate(() => (window as any).__hollisShop?.stand ?? null) as number[] | null
     const ang = async () => { const c = await p.evaluate(() => ({ at: (window as any).__drive.camAt(), dir: (window as any).__drive.camDir?.() ?? null })) as { at: { x: number; y: number; z: number }; dir: { x: number; y: number; z: number } | null }
       if (!H || !c.dir) return 180
       const vx = H[0] - c.at.x, vy = H[1] + 1.5 - c.at.y, vz = H[2] - c.at.z, l = Math.hypot(vx, vy, vz) || 1
       return Math.acos(Math.max(-1, Math.min(1, (vx * c.dir.x + vy * c.dir.y + vz * c.dir.z) / l))) * 180 / Math.PI }
-    await waitFor(clk, async () => (await ang()) < 20, { gameS: 4 })
+    await waitOk(clk, async () => (await ang()) < 20, { gameS: 4 })
     const a = await ang()
     ok(a < 20, `M535 s4 the talk camera points at him (${a.toFixed(1)} deg off his face)`)
     await shot('b0-hollis-talk-from-door.jpg')
@@ -153,7 +154,7 @@ try {
       await sleep(2500) } else console.log('face: no hollis spot') }
   if (BODY) {
     ok(await drawn(), 'M535 his figure is drawn during the talk')
-    ok(await waitFor(clk, async () => { const q = await pose(); return !!q && q.lean < 0.12 && q.head !== null && q.head < 0.1 }, { gameS: 6 }), `M535 he looks up from the casing in the talk (${JSON.stringify(await pose())})`)
+    ok(await waitOk(clk, async () => { const q = await pose(); return !!q && q.lean < 0.12 && q.head !== null && q.head < 0.1 }, { gameS: 6 }), `M535 he looks up from the casing in the talk (${JSON.stringify(await pose())})`)
   }
   const b0 = await bubble(), o0 = await opts()
   ok(b0?.scene === ACT4_HOLLIS_SCENE && !(b0?.all ?? '').includes(HOLLIS_BARK.ambient), `2 his act-4 talk opens on the scene, not the ambient bark (${JSON.stringify(b0)})`)
@@ -165,23 +166,23 @@ try {
   await pick(ACT4_HOLLIS_ASK)
   for (let i = 0; i < ACT4_HOLLIS_TALK.length; i++) {
     const want = ACT4_HOLLIS_TALK[i]
-    const heard = await waitFor(clk, async () => ((await bubble())?.all ?? '').includes(want), { gameS: 6 })
+    const heard = await waitOk(clk, async () => ((await bubble())?.all ?? '').includes(want), { gameS: 6 })
     ok(heard, `3 line ${i + 1}: "${want}" (${JSON.stringify((await bubble())?.all)})`)
     if (i < ACT4_HOLLIS_TALK.length - 1) { ok((await S())?.hollis === false, `3 line ${i + 1}: still the Hollis step`); await shot(`c-hollis-line${i + 1}.jpg`); await pick('…') }
   }
   await shot('d-hollis-line4.jpg')
-  ok((await S())?.hollis === true && await waitFor(clk, async () => (await T()) === 'rune-gate', { gameS: 6 }), `3 line 4 shown: marker on the gate (${await T()})`)
+  ok((await S())?.hollis === true && await waitOk(clk, async () => (await T()) === 'rune-gate', { gameS: 6 }), `3 line 4 shown: marker on the gate (${await T()})`)
   ok((await opts()).join() === 'Leave', `3 the last line offers Leave (${await opts()})`)
   ok((await panels()).length === 0, `3 no shop panel (${await panels()})`)
-  await pick('Leave'); await waitFor(clk, async () => !(await bubble()), { gameS: 4 })
+  await pick('Leave'); await waitOk(clk, async () => !(await bubble()), { gameS: 4 })
   // the quest line waits out a talk (M432 s6: TradeHud objective = null while talking), so it is read after Leave
-  ok(await waitFor(clk, async () => (await text()).includes(ACT4_QUEST_GATE), { gameS: 10 }), `3 tracker after the talk: "${ACT4_QUEST_GATE}"`)
+  ok(await waitOk(clk, async () => (await text()).includes(ACT4_QUEST_GATE), { gameS: 10 }), `3 tracker after the talk: "${ACT4_QUEST_GATE}"`)
   await shot('e-quest-gate.jpg')
 
   // 4 again: the repeat bark
   ok(await atDoor(), "in reach of Hollis's door again")
   await p.keyboard.press('KeyE')
-  ok(await waitFor(clk, async () => ((await bubble())?.all ?? '').includes(ACT4_HOLLIS_BARK), { gameS: 8 }), `4 the repeat bark (${JSON.stringify((await bubble())?.all)})`)
+  ok(await waitOk(clk, async () => ((await bubble())?.all ?? '').includes(ACT4_HOLLIS_BARK), { gameS: 8 }), `4 the repeat bark (${JSON.stringify((await bubble())?.all)})`)
   ok(!((await bubble())?.scene), '4 the bark has no scene')
   ok((await panels()).length === 0, `4 no shop panel (${await panels()})`)
   await shot('f-hollis-bark.jpg')
