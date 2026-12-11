@@ -99,7 +99,7 @@ await shot('sp-3-bloomed')
 // 4. pick up refuses
 res.pickup = await punchOff(p, PLANTER.x, PLANTER.z, PLANTER.id); await sleep(600)   // M541: three punches (the card's Pick up is gone)
 res.piecesAfterPickup = ((await read('open.works.v1'))?.pieces ?? []).length
-await closeAll(); stage('punched')
+stage('punched')   // no closeAll here: punchOff's own Esc already closed the planter card, and an Esc with nothing open opens Options (M446 s6 esc-options.ts), which then ate the pedestal's E
 // 3. pedestal
 await eAt(PEDESTAL.x, PEDESTAL.z, 0.9)
 res.grimoire = await p.evaluate(() => ({ open: !!document.querySelector('[data-panel="grimoire"]'), count: document.querySelector('[data-grimoire-count]')?.getAttribute('data-grimoire-count'), p1: document.querySelector('[data-page="1"]')?.getAttribute('data-species'), s1: document.querySelector('[data-page="1"]')?.getAttribute('data-stage'), p2: document.querySelector('[data-page="2"]')?.getAttribute('data-stage'), slots: document.querySelectorAll('[data-page]').length }))
