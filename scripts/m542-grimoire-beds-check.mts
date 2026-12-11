@@ -59,12 +59,12 @@ try {
       spirits: [...document.querySelectorAll('[data-bed-spirit]')].map(e => e.getAttribute('data-bed-spirit')),
       orbs: [...document.querySelectorAll('[data-bed-orb]')].map(e => `${e.getAttribute('data-bed-n')}:${e.getAttribute('data-bed-orb')}${e.getAttribute('data-lit') === '1' ? '*' : ''}`),
       orbX: [...document.querySelectorAll<HTMLElement>('[data-bed-orb] [data-orb]')].map(e => e.offsetLeft),   // s2: the orb's x inside its tab (the lit tab's translate moves its box, not its place)
-      tabs: (() => { const pr = document.querySelector('[data-panel="grimoire"]')?.getBoundingClientRect(); return [...document.querySelectorAll('[data-grimoire-tab]')].map(e => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left - (pr?.right ?? 1e9)), w: Math.round(r.width), h: Math.round(r.height) } }) })(),
+      tabs: (() => { const pr = document.querySelector('[data-panel="grimoire"]')?.getBoundingClientRect(); return [...document.querySelectorAll('[data-grimoire-tab]')].map(e => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left - (pr?.right ?? 1e9)), r: Math.round(r.right - (pr?.right ?? 1e9)), w: Math.round(r.width), h: Math.round(r.height) } }) })(),
       orbY: [...document.querySelectorAll('[data-bed-orb]')].map(e => Math.round(e.getBoundingClientRect().y)),
       tabletY: Math.round(document.querySelector('[data-act="grimoire-tablet"]')?.getBoundingClientRect().y ?? -1),
       world: (window as any).__bedLit ?? null,
     }
-  }) as Promise<{ view: string | null; bed: string | null; n: string | null; spirits: string[]; orbs: string[]; orbX: number[]; orbY: number[]; tabletY: number; world: string | null; tabs: { l: number; w: number; h: number }[] }>
+  }) as Promise<{ view: string | null; bed: string | null; n: string | null; spirits: string[]; orbs: string[]; orbX: number[]; orbY: number[]; tabletY: number; world: string | null; tabs: { l: number; r: number; w: number; h: number }[] }>
 
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&grimoire=2`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(5000); await dismissStartCard(p)
@@ -77,7 +77,7 @@ try {
   ok(s.orbX.length === 3 && s.orbX[0] !== s.orbX[1] && s.orbX[0] === s.orbX[2] && s.orbY[0] < s.orbY[1] && s.orbY[1] < s.orbY[2], `1. the orbs zigzag down the rail (x ${s.orbX.join()} y ${s.orbY.join()})`)
   ok(s.tabletY >= 0 && s.tabletY < s.orbY[0], `1. the grimoire tablet sits on top of the orbs (${s.tabletY} < ${s.orbY[0]})`)
   // s2 (Alex 12-11): the tabs live OFF the panel, outside its right edge, and are big enough to hit (>= 44 px both ways)
-  ok(s.tabs.length === 4 && s.tabs.every(t => t.l >= -1), `1. s2: tablet + 3 bed tabs all outside the panel's right edge (left - panel.right: ${s.tabs.map(t => t.l).join()})`)
+  ok(s.tabs.length === 4 && s.tabs.every(t => t.l >= -1 && t.l <= 1), `1. s2: tablet + 3 bed tabs all outside the panel's right edge and attached to it (left - panel.right: ${s.tabs.map(t => t.l).join()})`)
   ok(s.tabs.length === 4 && s.tabs.every(t => t.w >= 44 && t.h >= 44), `1. s2: every tab's hit area >= 44 px (${s.tabs.map(t => `${t.w}x${t.h}`).join(' ')})`)
   ok(await poll(async () => (await state()).world === 'pa', 8000), `1. bed pa is lit in the world (${(await state()).world})`)
   await shot('a-bed1')
@@ -86,7 +86,7 @@ try {
   s = await state()
   ok(s.bed === 'pb' && s.n === '2' && s.spirits.join() === 'pb', `2. the centre shows bed 2 = pb, the Bat only (${s.bed}: ${s.spirits.join()})`)
   ok(s.orbs.join() === '1:pa,2:pb*,3:pc', `2. orb 2 lit, orb 1 not (${s.orbs.join()})`)
-  ok(await poll(async () => { const t = (await state()).tabs; return t[2]?.l > t[1]?.l }, 8000), `2. s2: the lit tab stands out further than the unlit (${(await state()).tabs.map(t => t.l).join()})`)   // the tab slides out on a CSS transition: a slow frame can still hold it
+  ok(await poll(async () => { const t = (await state()).tabs; return t.length === 4 && t.every((x, k) => k === 2 || x.r < t[2].r) }, 8000), `2. s2: the lit tab reaches furthest out (right - panel.right: ${(await state()).tabs.map(t => t.r).join()})`)
   ok(await poll(async () => (await state()).world === 'pb', 8000), `2. the world light moved to bed pb (${(await state()).world})`)
   await shot('b-bed2')
   // 3. a spirit opens the party panel on her

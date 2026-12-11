@@ -261,8 +261,8 @@ const BED_COLS = 7
  *  the rest are a darker leaf tucked under it. `out` = the zigzag: alternate tabs reach further (the orb rides out with them). */
 function GrimoireTab({ on, out, label, act, bed, n, onClick, children }: { on: boolean; out: number; label: string; act?: string; bed?: string; n?: number; onClick: () => void; children: React.ReactNode }) {
   return <button type="button" data-act={act} data-on={act ? (on ? '1' : '0') : undefined} data-bed-orb={bed} data-bed-n={n} data-lit={bed ? (on ? '1' : '0') : undefined} data-grimoire-tab aria-label={label} title={label} onClick={onClick}
-    style={{ position: 'relative', zIndex: on ? 2 : 0, flex: 'none', width: 64 + out, height: 56, padding: `0 0 0 ${12 + out}px`, border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center',
-      borderRadius: '0 16px 16px 0', transform: on ? 'translateX(10px)' : undefined, transition: 'box-shadow .12s',   // the tab snaps out (no slide: a slow frame held it mid-way)
+    style={{ position: 'relative', zIndex: on ? 2 : 0, flex: 'none', width: 64 + out + (on ? 16 : 0), height: 56, padding: `0 0 0 ${12 + out}px`, border: 0, cursor: 'pointer', display: 'flex', alignItems: 'center',
+      borderRadius: '0 16px 16px 0', transition: 'box-shadow .12s',   // the lit tab stays ON the frame and reaches 16 px further (no slide: a slow frame held one mid-way)
       background: on ? PAPER : 'linear-gradient(90deg, #b89a6c, #d9c39b 40%, #cdb48a)',
       boxShadow: on ? '0 0 16px 3px rgba(255,196,80,.55), inset 0 0 0 2px #e3ad45, 3px 4px 8px rgba(20,10,4,.45)' : 'inset 0 0 0 1px rgba(58,39,22,.45), 2px 3px 6px rgba(20,10,4,.4)' }}>
     {children}
@@ -291,7 +291,7 @@ function GrimoireByBed({ onClose, footer, planters }: { onClose: () => void; foo
   return (
     <HearthFrame title="Grimoire" maxWidth={510} onClose={onClose} fixed dataPanel="grimoire" aside={
       // M542 s2 (Alex 12-11): the nav = big binder tabs OFF the frame's right edge, the tablet on top, the picked bed's tab lit
-      // and drawn over the frame (the rest tuck under it). Tabs >= 44 px to hit, flush on the frame's edge; alternate tabs reach further (the zigzag).
+      // and reaching furthest out, still attached to the frame. Tabs >= 44 px to hit, flush on the frame's edge; alternate tabs reach further (the zigzag).
       <div data-grimoire-rail style={{ position: 'absolute', left: '100%', top: 34, display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 'calc(78vh - 20px)', overflowY: 'auto', overflowX: 'visible', paddingRight: 16 }}>
         <GrimoireTab on={view.k === 'journal'} out={0} label="Grimoire" act="grimoire-tablet" onClick={() => setView(v => v.k === 'journal' ? { k: 'bed' } : { k: 'journal' })}>
           <TabletIcon />
