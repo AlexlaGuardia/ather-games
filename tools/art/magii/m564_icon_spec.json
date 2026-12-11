@@ -1,0 +1,41 @@
+[
+ {
+  "out": "athowl",
+  "glb": "public/open/spirits/athowl-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "az": 30,
+  "el": 0.25,
+  "res": 512,
+  "samples": 16,
+  "glow": 0.08,
+  "view": "Standard",
+  "exposure": -0.8
+ },
+ {
+  "out": "noctyx",
+  "glb": "public/open/spirits/noctyx-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "az": 30,
+  "el": 0.25,
+  "res": 512,
+  "samples": 16,
+  "glow": 0.08,
+  "view": "Standard",
+  "exposure": -0.8
+ },
+ {
+  "out": "hovari",
+  "glb": "public/open/spirits/hovari-rigged.glb",
+  "clip": "idle",
+  "t": 0.3,
+  "az": 30,
+  "el": 0.25,
+  "res": 512,
+  "samples": 16,
+  "glow": 0.08,
+  "view": "Standard",
+  "exposure": -0.8
+ }
+]

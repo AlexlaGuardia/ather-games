@@ -78,6 +78,7 @@ for sp in specs:
         L.location = ctr + pos; L.rotation_euler = (ctr - L.location).normalized().to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(L)
     w = bpy.data.worlds.new("w"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.35, 0.32, 0.3, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.35; sc.world = w
     sc.render.engine = "BLENDER_EEVEE_NEXT"; sc.eevee.taa_render_samples = sp.get("samples", 4); sc.eevee.use_shadows = True; sc.render.resolution_x = sc.render.resolution_y = sp.get("res", 256)
+    if sp.get("view"): sc.view_settings.view_transform = sp["view"]; sc.view_settings.exposure = sp.get("exposure", 0.0)   # M564: "Standard" keeps the vertex colours (AgX default washes them)
     sc.render.film_transparent = True; sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"
     sc.render.filepath = os.path.join(OUT, sp["out"] + ".png")
     bpy.ops.render.render(write_still=True)
