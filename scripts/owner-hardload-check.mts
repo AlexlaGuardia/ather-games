@@ -56,6 +56,9 @@ await p.evaluateOnNewDocument((sk: string, user: string, lvl: number) => {
   const set = (lv: number) => JSON.stringify([{ id: 'farming', level: 1, xp: 0 }, { id: 'forestry', level: lv, xp: 0 }, { id: 'prospecting', level: 1, xp: 0 },
     { id: 'rinning', level: 1, xp: 0 }, { id: 'alchemy', level: 1, xp: 0 }, { id: 'mana', level: 1, xp: 0 }])
   localStorage.setItem(`u:${user}:ather:shimmer:birthRune`, 'star')
+  // M446 s38: past the Glade tutorial so the worn pruner is lit (M68 s3a; forestry-check's seed): a newborn has no Forestry focus and
+  // __ather.prune() only toasts 'You have no Forestry focus.' (run 1211-130011: the XP bar never came, 180 s timeout)
+  localStorage.setItem(`u:${user}:open.tutorial.v1`, JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))
   localStorage.setItem(sk, set(lvl))
   localStorage.setItem('open.skills.v1', set(1))                                    // the trap: the anonymous slot at L1
 }, SK, USER, LEVEL)
@@ -77,6 +80,9 @@ const pruneAt = async (t: { x: number; z: number; id: string }) => {
   for (let i = 0; i < 40 && (await p.evaluate(() => (window as any).__ather.aim())) !== t.id; i++) { await aimAt(p, t.x, t.z, 0.7); await frame(); await sleep(500) }
   if ((await p.evaluate(() => (window as any).__ather.aim())) !== t.id) throw new Error(`never aimed ${t.id}`)
   await p.evaluate(() => (window as any).__ather.prune())
+  // M446 s38: gathering is a CHANNEL (channel.ts) and headless draws a frame only when asked: force frames until the last chip (forestry-check)
+  await sleep(450); res.chan = await p.evaluate(() => (window as any).__ather.chan?.() ?? null)
+  for (let i = 0; i < 80 && await p.evaluate(() => !!(window as any).__ather.chan?.()); i++) await frame()
 }
 
 let pass = false
