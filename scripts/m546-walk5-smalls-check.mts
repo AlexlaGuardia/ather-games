@@ -79,7 +79,10 @@ try {
     // yaw = atan2(keeper - gate) faces the gate (m402-s4's convention); + PI faces away
     const standAt = async (d: number, toward: boolean) => { const x = gate.x + Math.sin(face) * d, z = gate.z + Math.cos(face) * d
       const yaw = Math.atan2(x - gate.x, z - gate.z) + (toward ? 0 : Math.PI)
-      await p.evaluate((x: number, z: number, yaw: number) => (window as any).__drive.footTp(x, z, yaw, 0), x, z, yaw) }
+      // the idle camera (shared/idle-mode.ts) turns an untouched view and hands back its own look when input comes: bump it out of
+      // idle first, then stand + face, twice (a restore landing between would undo the first)
+      await p.keyboard.press('ShiftLeft'); await sleep(300)
+      for (let i = 0; i < 2; i++) { await p.evaluate((x: number, z: number, yaw: number) => (window as any).__drive.footTp(x, z, yaw, 0), x, z, yaw); await sleep(600) } }
     await standAt(5, false)
     const awayW = await waitGameSeconds(clk, 3, { minRealS: 4, capRealS: 120 })
     await shot('d-gate-5m-away.jpg')
