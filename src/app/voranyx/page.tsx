@@ -61,6 +61,7 @@ import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, sk
 import { drawSerpent } from './lib/serpent-draw'
 import { lifeLook, type LifeLook } from './lib/stage-looks'
 import { drawSilt } from './lib/silt-draw'
+import { drawCavernsFloor, drawAncient, lastCaverns, cavernsContrast, HEAD_ANG as ANCIENT_HEAD_ANG } from './lib/caverns-draw' // M544 caverns: the life game's arena look
 import { stage as siltStage, type Arch } from './lib/silt'
 import { drawLookSheet } from './lib/stage-sheet'
 import { SKIN_TIERS, loadTop, loadSkin, saveSkin, isUnlocked, recordPeak, loadStreak, recordRunDay } from './lib/progress'
@@ -341,7 +342,7 @@ export default function VoranyxPage() {
       zr.user = easeZoom(zr.user, zr.target, dt)
       const afkLeft = afkRef.current ? Math.max(0, AFK_TIME - (w.t - afkRef.current.t0)) : null
       const lrs = lifeRunRef.current
-      render(canvas, w, ts, camRef.current, startedRef.current && !overRef.current, skinRef.current, zr.user, afkLeft, lrs ? sinkProgress(lrs, w.t) : 0, lrs ? lifeLookRef.current : null)
+      render(canvas, w, ts, camRef.current, startedRef.current && !overRef.current, skinRef.current, zr.user, afkLeft, lrs ? sinkProgress(lrs, w.t) : 0, lrs ? lifeLookRef.current : null, livesRef.current)
     }
     raf = requestAnimationFrame(draw)
     // read-only probe for the prod turn check (M427 s2): the player's heading + eased turn rate
@@ -391,6 +392,20 @@ export default function VoranyxPage() {
         return true
       }
       // M494 s2b: your head just inside the void ring's edge band (the `ring` cue), alive
+      // M544 caverns: what the last frame drew of the arena look (null = the arcade floor), + the floor's contrast table
+      hook.__vxCaverns = () => (livesRef.current && lifeRunRef.current ? lastCaverns : null)
+      hook.__vxCavernsContrast = (z: number) => cavernsContrast(z)
+      hook.__vxNearAncient = (back = 0) => { // your head inside the rim beside the Ancient's head (its eye peeks); back = units further in
+        const w = worldRef.current, p = w && player(w)
+        if (!w || !p || modeRef.current === 'daily') return false
+        probedRef.current = true
+        const a = ANCIENT_HEAD_ANG + 0.05, r = w.radius - 200 - back
+        p.x = r * Math.cos(a); p.y = r * Math.sin(a); p.angle = a - Math.PI / 2 - 0.5; p.stasisT = 60
+        p.trail = Array.from({ length: p.trail.length }, (_, i) => i % 2 === 0 ? p.x - Math.cos(p.angle) * 6 * (i >> 1) : p.y - Math.sin(p.angle) * 6 * (i >> 1))
+        camRef.current = { x: p.x, y: p.y }
+        return true
+      }
+      hook.__vxRadius = (r: number) => { const w = worldRef.current; if (!w || modeRef.current === 'daily') return false; probedRef.current = true; w.radius = r; return true }
       hook.__vxEdge = () => {
         const w = worldRef.current, p = w && player(w)
         if (!w || !p || modeRef.current === 'daily') return false
@@ -845,7 +860,7 @@ export default function VoranyxPage() {
 }
 
 // ── rendering ───────────────────────────────────────────────────────────────────
-function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: number; y: number }, live: boolean, playerSkin: Skin, userZoom: number, afkLeft: number | null, sink = 0, playerLook: LifeLook | null = null) {
+function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: number; y: number }, live: boolean, playerSkin: Skin, userZoom: number, afkLeft: number | null, sink = 0, playerLook: LifeLook | null = null, caverns = false) {
   const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
   const cw = canvas.clientWidth || 440
   const ch = canvas.clientHeight || 587
@@ -875,32 +890,38 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
   const toX = (wx: number) => (wx - cam.x) * zoom + cw / 2
   const toY = (wy: number) => (wy - cam.y) * zoom + ch / 2
 
-  // ambient specks (world-space; only those near view)
-  for (const s of SPECKS) {
-    const sx = toX(s.x), sy = toY(s.y)
-    if (sx < -10 || sx > cw + 10 || sy < -10 || sy > ch + 10) continue
-    ctx.globalAlpha = 0.08 + 0.1 * (0.5 + 0.5 * Math.sin(t * 1.1 + s.p))
-    ctx.fillStyle = '#7b6fa6'
-    dot(ctx, sx, sy, s.s)
-  }
-  ctx.globalAlpha = 1
+  if (caverns) {
+    // M544 caverns (?lives=1): the Voranyx Caverns floor (take C, pre-rendered tiles) + the sleeping Ancient as the rim
+    drawCavernsFloor(ctx, toX(0), toY(0), zoom, cw, ch, w.radius)
+    drawAncient(ctx, w.radius, toX, toY, zoom, t, cw, ch, cam, p ? { x: p.x, y: p.y } : null)
+  } else {
+    // ambient specks (world-space; only those near view)
+    for (const s of SPECKS) {
+      const sx = toX(s.x), sy = toY(s.y)
+      if (sx < -10 || sx > cw + 10 || sy < -10 || sy > ch + 10) continue
+      ctx.globalAlpha = 0.08 + 0.1 * (0.5 + 0.5 * Math.sin(t * 1.1 + s.p))
+      ctx.fillStyle = '#7b6fa6'
+      dot(ctx, sx, sy, s.s)
+    }
+    ctx.globalAlpha = 1
 
-  // the void ring — the Silt's edge, closing in
-  const cx = toX(0), cy = toY(0), rr = w.radius * zoom
-  ctx.strokeStyle = VOID_EDGE
-  ctx.globalAlpha = 0.55
-  ctx.lineWidth = 2.5
-  ctx.shadowBlur = 18
-  ctx.shadowColor = VOID_EDGE
-  ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke()
-  // darken beyond the ring
-  ctx.globalAlpha = 1
-  ctx.shadowBlur = 0
-  ctx.save()
-  ctx.beginPath(); ctx.rect(0, 0, cw, ch); ctx.arc(cx, cy, rr, 0, Math.PI * 2, true)
-  ctx.fillStyle = 'rgba(10,4,18,0.66)'
-  ctx.fill('evenodd')
-  ctx.restore()
+    // the void ring — the Silt's edge, closing in
+    const cx = toX(0), cy = toY(0), rr = w.radius * zoom
+    ctx.strokeStyle = VOID_EDGE
+    ctx.globalAlpha = 0.55
+    ctx.lineWidth = 2.5
+    ctx.shadowBlur = 18
+    ctx.shadowColor = VOID_EDGE
+    ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke()
+    // darken beyond the ring
+    ctx.globalAlpha = 1
+    ctx.shadowBlur = 0
+    ctx.save()
+    ctx.beginPath(); ctx.rect(0, 0, cw, ch); ctx.arc(cx, cy, rr, 0, Math.PI * 2, true)
+    ctx.fillStyle = 'rgba(10,4,18,0.66)'
+    ctx.fill('evenodd')
+    ctx.restore()
+  }
   if (w.silt) drawSilt(ctx, w.silt, toX, toY, zoom, t, cw, ch) // M544 s5: grey patches + sleeping giants (life game only)
 
   const bw0 = 40 // cull margin for the fallen
@@ -991,7 +1012,7 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
       const ang = Math.atan2(pl.y, pl.x) // outward, toward the void
       const hx = toX(pl.x), hy = toY(pl.y)
       const R = Math.min(cw, ch) * 0.46
-      ctx.strokeStyle = VOID_EDGE; ctx.shadowBlur = 14 + 10 * k; ctx.shadowColor = VOID_EDGE
+      ctx.strokeStyle = caverns ? '#b9a6d6' : VOID_EDGE; ctx.shadowBlur = 14 + 10 * k; ctx.shadowColor = caverns ? '#6b4f8f' : VOID_EDGE // caverns: the Ancient's breath
       ctx.globalAlpha = (0.18 + 0.55 * k) * (0.8 + 0.2 * Math.sin(t * (4 + 6 * k)))
       ctx.lineWidth = 2 + 2 * k; ctx.setLineDash([6, 8])
       ctx.beginPath(); ctx.arc(hx, hy, R, ang - 0.5 - 0.4 * k, ang + 0.5 + 0.4 * k); ctx.stroke()
