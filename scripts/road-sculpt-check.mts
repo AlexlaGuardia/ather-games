@@ -17,6 +17,8 @@ import { clearing, roadField, type Network } from '../src/app/shimmer/open/ather
 import { makeRegion, drivable, type RegionMeta } from '../src/app/shimmer/open/region'
 import { MAX_WALK_GRADIENT } from '../src/app/shimmer/open/terrain-world'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { installGameClock, gameStopwatch } from './lib/game-time.mts'   // M446 s38: the cutting walk counts GAME time (edesk 1-3 fps)
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), modelOnly = process.argv.includes('--model-only')
 let fails = 0
@@ -84,10 +86,11 @@ if (!modelOnly) {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 800, height: 500 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  const clk = await installGameClock(p)
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 }); await sleep(4000)
-  await p.mouse.click(400, 250); await sleep(800)
+  await dismissStartCard(p).catch(() => {}); await p.mouse.click(400, 250); await sleep(800)
   await p.waitForFunction(() => typeof (window as any).__ather?.ground === 'function', { timeout: 60000, polling: 250 })
   // the deepest cutting on first-wilds: where the sculpt sits furthest BELOW the M16 land on a path
   let best = { x: 0, z: 0, ux: 0, uz: 1, cut: 0 }
@@ -99,7 +102,7 @@ if (!modelOnly) {
   const onPath = await p.evaluate((x, z) => (window as any).__ather.ground(x, z), best.x, best.z) as number
   ok(Math.abs(onPath - S.heightAt(best.x, best.z)) < 0.05, `page ground on the path = the sculpted model (${onPath.toFixed(2)} vs ${S.heightAt(best.x, best.z).toFixed(2)}): M18 is deployed`)
   ok(Math.abs(onPath - M16.heightAt(best.x, best.z)) > 0.3 || best.cut > 1, `...and it is not the M16 land there (cutting ${best.cut.toFixed(1)} m deep beside it)`)
-  // walk it: set the keeper on the path facing along it, hold W until 12 m covered (or 60 s), never a climb
+  // walk it: set the keeper on the path facing along it, hold W until 12 m covered (or 60 s of GAME time), never a climb
   const yaw = Math.atan2(-best.ux, -best.uz)
   await p.evaluate((x, z, y) => (window as any).__ather.tp(x, z, y), best.x, best.z, yaw); await sleep(1500)
   await p.evaluate(() => (window as any).__ather.look((window as any).__ather.state().yaw, -0.1))
@@ -107,7 +110,8 @@ if (!modelOnly) {
   const s0 = await st()
   let climbed = false, far = 0, worstOff = 0
   await p.keyboard.down('KeyW')
-  for (const t0 = Date.now(); Date.now() - t0 < 60000 && far < 12; await sleep(400)) {
+  const sw = gameStopwatch(clk); await sw.start()
+  for (let e = await sw.read(); e.gameS < 60 && e.realS < 1200 && far < 12; await sleep(400), e = await sw.read()) {
     const s = await st(); far = Math.hypot(s.x - s0.x, s.z - s0.z); climbed = climbed || s.climb
     worstOff = Math.max(worstOff, Math.abs(s.y - S.heightAt(s.x, s.z)))
   }
