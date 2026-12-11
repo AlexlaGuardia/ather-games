@@ -30,7 +30,7 @@ try {
       const last = w.__m515[w.__m515.length - 1]; if (!last || last.card !== card || last.pill !== pill) w.__m515.push({ at: performance.now(), path: location.pathname, card, pill }) }
     const go = () => new MutationObserver(rec).observe(document.documentElement, { childList: true, subtree: true, characterData: true }); if (document.documentElement) go(); else document.addEventListener('DOMContentLoaded', go) })()`)
   const clk = await installGameClock(p)
-  const state = () => p.evaluate(`(() => ({ card: !!document.querySelector('[data-click-play]'), cardText: document.querySelector('[data-click-play]')?.textContent ?? null, hearth: !!document.querySelector('[data-click-play] .hearth-root'),
+  const state = () => p.evaluate(`(() => ({ card: !!document.querySelector('[data-click-play]'), cardText: ((e) => { if (!e) return null; const c = e.cloneNode(true); c.querySelectorAll('kbd[data-cap]').forEach(k => { k.textContent = '"' + k.textContent + '"' }); return c.textContent })(document.querySelector('[data-click-play]')),   /* M552 N6: keys draw as caps (no quotes); re-quote them to compare the signed words */ hearth: !!document.querySelector('[data-click-play] .hearth-root'),
       pill: [...document.querySelectorAll('div')].some(d => d.childNodes.length === 1 && /^Click to resume$/i.test(d.textContent || '')), locked: !!document.pointerLockElement }))()`) as Promise<{ card: boolean; cardText: string | null; hearth: boolean; pill: boolean; locked: boolean }>
   const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(300) } return false }
 

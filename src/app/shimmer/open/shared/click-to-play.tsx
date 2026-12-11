@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from 'react'
 import { H, HearthFrame, hearthDisplay } from '../../ui/hearth'
 import { COPY, clickPlayed, subscribeClickPlayed } from './click-to-play-state'
+import { CapText } from './key-caps'   // M552 N6: the signed quotes drawn as key caps
 export { COPY, CLICK_TO_PLAY, CLICK_PLAYED_KEY, clickPlayed, markClickPlayed, resetClickPlayedForTest, centrePrompt } from './click-to-play-state'
 
 export const useClickPlayed = () => useSyncExternalStore(subscribeClickPlayed, clickPlayed, () => true)   // server: no card (it hydrates in)
@@ -17,7 +18,7 @@ export function ClickToPlayCard() {
   return (
     <div data-click-play style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
       <HearthFrame backdrop={false} closable={false} title={COPY.title} maxWidth={460} onClose={() => {}} dataPanel="click-to-play">
-        <div data-click-play-sub className="px-6 pt-8 pb-5 text-center text-[15px] whitespace-nowrap" style={{ ...hearthDisplay, color: H.inkSoft }}>{COPY.sub}</div>
+        <div data-click-play-sub className="px-6 pt-8 pb-5 text-center text-[15px] whitespace-nowrap" style={{ ...hearthDisplay, color: H.inkSoft }}><CapText text={COPY.sub} /></div>
       </HearthFrame>
     </div>
   )

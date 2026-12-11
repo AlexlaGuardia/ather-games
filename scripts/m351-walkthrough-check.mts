@@ -69,7 +69,8 @@ const J = (p: Page, f: string) => p.evaluate(f) as Promise<any>
 const walk = (p: Page) => J(p, `(window.__walk?.() ?? {}).step ?? null`)
 const panel = (p: Page) => J(p, `(() => { const e = document.querySelector('[data-panel]'); return e ? e.getAttribute('data-panel') : null })()`)
 const line = (p: Page) => J(p, `document.querySelector('[data-walk-line]')?.textContent ?? null`)
-const card = (p: Page) => J(p, `document.querySelector('[data-walk-card]')?.textContent ?? null`)
+// M552 N6: the card draws its key as a cap (no quote marks); re-quote the cap to compare the signed words
+const card = (p: Page) => J(p, `((e) => { if (!e) return null; const c = e.cloneNode(true); c.querySelectorAll('kbd[data-cap]').forEach(k => { k.textContent = '"' + k.textContent + '"' }); return c.textContent })(document.querySelector('[data-walk-card]'))`)
 const pos = (p: Page) => J(p, `(() => { const s = window.__ather.state(); return { x: s.px, z: s.pz } })()`)
 const tut = (p: Page) => J(p, `JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith('open.tutorial.v1'))) ?? 'null')`)
 const tb = (p: Page) => J(p, `window.__tutBeat?.() ?? null`)

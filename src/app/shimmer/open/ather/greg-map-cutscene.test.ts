@@ -19,6 +19,11 @@ ok(panels.join() === 'clear,ripple,dark', `stages: uncovered -> ripple -> dark (
 ok(lines.every(l => (l.ms ?? 0) > 0), 'every stage on a timer, not on taps (beat sheet beat 5)')
 const ms = Object.fromEntries(GREG_MAP_NARRATION.map(n => [n.stage, n.ms]))
 ok(ms.ripple > RIPPLE_MS + 1000 && ms.dark > FADE_MS + 1000, 'the ripple and the fade finish (with a beat to read) before the next stage')
+// M552 N3: the fade to dark runs BEFORE "Yours is dark" (a wait between the dark panel and its line, at least the whole fade)
+const iDark = cs.steps.findIndex(s => s.kind === 'panel' && s.props?.stage === 'dark'), iL3 = cs.steps.findIndex(s => s.kind === 'line' && s.key === 'greg.map.narr.3')
+const between = cs.steps.slice(iDark + 1, iL3)
+ok(iDark >= 0 && iL3 > iDark && between.length === 1 && between[0].kind === 'wait' && between[0].ms >= FADE_MS + 300, `N3: the dark panel, a wait >= the fade, then its line (${JSON.stringify(between)})`)
+ok(!cs.steps.slice(0, iDark).some(s => s.kind === 'wait'), 'N3: only the dark stage leads with a wait')
 
 // played through the runner on its timers: held throughout, onEnd('end') once; skip -> onEnd('skip') once
 const views: (CutsceneView | null)[] = []; let held = false; const ends: string[] = []
@@ -27,6 +32,10 @@ const runner = createCutsceneRunner({ hold: on => { held = on }, show: v => { vi
 runner.start(gregMapCutscene(h => ends.push(h)))
 for (let k = 0; k < 3; k++) {
   ok(held && views[views.length - 1]?.panel?.props.stage === GREG_MAP_NARRATION[k].stage, `held on stage ${k + 1}`)
+  if (GREG_MAP_NARRATION[k].lead) {   // N3: during the fade the previous line stays up, the new one is not shown yet
+    ok(views[views.length - 1]?.line?.key === GREG_MAP_NARRATION[k - 1].key, `stage ${k + 1}: the fade runs under the previous line`)
+    const w = pending as (() => void) | null; pending = null; w?.()
+  }
   runner.next(); ok(views[views.length - 1]?.line?.key === GREG_MAP_NARRATION[k].key, `a tap does not move stage ${k + 1}`)
   const f = pending as (() => void) | null; pending = null; f?.()
 }
