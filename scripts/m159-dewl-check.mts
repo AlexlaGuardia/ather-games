@@ -15,6 +15,7 @@ import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds 
 import { wildsStateKey } from '../src/app/shimmer/open/ather/wilds-base'
 // M446 s17: a full dewl stack is the game's cap (M381 4f843eada, Alex 12-03: dewls stack to 999; the old 99 stack TOOK the pile)
 import { DEWL_STACK } from '../src/app/shimmer/open/shared/inventory'
+import { learnLevel, type LearnKind } from '../src/app/shimmer/open/ather/prospect-learn'
 // M446 s2: on the v2 Wilds the node state is per map (M396 s2b): 'open.mined.v1' -> 'open.mined.v1.ather2'; the game's own rule
 const MINED = wildsStateKey('open.mined.v1', ''), GATHER = wildsStateKey('open.gather.v1', '')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -25,6 +26,10 @@ const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m159
 const WANT: Record<string, number> = { seep_s: 1, violet: 2, storm: 2, earth: 2, water: 2, egg: 2 }
 const SEEP = (k: string) => k.startsWith('seep_')
 const KINDS = flag('--only', Object.keys(WANT).join(',')).split(',')
+// M446 s37: since M501 s4 (eeda08785, 12-08) a fresh keeper finds dewls only from Prospecting 3 and a node kind breaks for nothing below its
+// ruled level (storm 15, egg 45): the keeper learns Prospecting to the highest level the run needs (the game's own PROSPECT_LEARN), read back.
+// --know <n> overrides it (n < 3 = the mutation: no dewls are found, the dewl legs go RED).
+const KNOW = Number(flag('--know', String(Math.max(learnLevel('dewl'), ...KINDS.map(k => learnLevel(k as LearnKind))))))
 // M446 s18: --fill N = the dewl stack the full-bag leg fills to (default the game's DEWL_STACK). A MUTATION hook only: --fill 99 must turn that leg red
 const FILL = Number(flag('--fill', '0')) || 0
 const FIRST = 'A dewl. Burrfolk stalls take them.'   // SIGNED 11-25b D
@@ -153,7 +158,11 @@ const scout = async () => {
   }
 }
 try {
-  await load(); await scout(); let have = 0, first = 0, n = 0
+  await load()
+  const gotLv = await p.evaluate((l: number) => (window as any).__ather.skillTo?.('prospecting', l) ?? null, KNOW)
+  console.log(`     prospecting learned to ${gotLv} (want ${KNOW})`)
+  if (gotLv !== KNOW) { ok(false, `prospecting learned to ${KNOW} (read ${gotLv})`) }
+  await scout(); let have = 0, first = 0, n = 0
   for (const k of KINDS) {
     if (n === 1) { await bagFill(true) }
     const d0 = await held('dewl'), s0 = await held('blankstone')
