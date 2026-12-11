@@ -31,7 +31,7 @@ const op = await owner.newPage()
 await op.evaluateOnNewDocument('window.__name = (f) => f')
 await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
 await op.goto(`${url}/shimmer/open/nyx-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-const MAPS = ['wilds', 'glade', 'nyx'] as const
+const MAPS = ['ather2', 'glade', 'nyx'] as const   // M446 s40: the live Wilds is v2 (builder map 'ather2', M396 s2); 'wilds' = the old v1 map, whose overlay is v1 data
 const snapAll = () => op.evaluate(async (ms: string[]) => {
   const o: Record<string, string> = {}
   for (const m of ms) {
@@ -42,14 +42,14 @@ const snapAll = () => op.evaluate(async (ms: string[]) => {
   }
   return o }, [...MAPS]) as Promise<Record<string, string>>
 const before = await snapAll()
-ok(MAPS.every(m => before[m] !== 'null'), 'owner: the builder answers for wilds, glade, nyx')
+ok(MAPS.every(m => before[m] !== 'null'), 'owner: the builder answers for ather2 (the Wilds), glade, nyx')
 
 // the spot-check POIs, from the SOURCE data (not from the page)
 const net = await op.evaluate(async () => (await fetch('/open/ather2/network-s1.json')).json()) as { settlements: { name: string; x: number; z: number }[]; fair: { x: number; z: number } | null }
 const cont = await op.evaluate(async () => (await fetch('/open/continent.json')).json()) as { places: { id: string; name: string | null; x: number; z: number }[] }
 const s0 = net.settlements[0], ver = cont.places.find(p => p.id === 'veradyn')!
 const SPOTS: Record<typeof MAPS[number], { name: string; x: number; z: number; tile: (names: string[]) => string }[]> = {
-  wilds: [
+  ather2: [
     { name: s0.name, x: s0.x, z: s0.z, tile: () => tileNameW(s0.x, s0.z) },
     ...(net.fair ? [{ name: 'The Thistledown Fair', x: net.fair.x, z: net.fair.z, tile: () => tileNameW(net.fair!.x, net.fair!.z) }] : []),
   ],
@@ -119,7 +119,7 @@ try {
         return { labels: o.querySelectorAll('text').length, minorLabels: minor.filter(g => g.querySelector('text')).length, minor: minor.length,
           minorR: Math.max(0, ...minor.map(r)), majorR: Math.min(...major.map(r)), labelNames: [...o.querySelectorAll('text')].map(t => t.textContent) }
       }) as { labels: number; minorLabels: number; minor: number; minorR: number; majorR: number; labelNames: string[] } | null
-      if (si === 0) ok(!!dc && dc.labels > 0 && dc.labels <= (m === 'nyx' ? 40 : 16) && dc.minorLabels === 0 && (dc.minor === 0 || dc.minorR < dc.majorR / 2) && (m !== 'wilds' || dc.labelNames.includes(sp.name)),
+      if (si === 0) ok(!!dc && dc.labels > 0 && dc.labels <= (m === 'nyx' ? 40 : 16) && dc.minorLabels === 0 && (dc.minor === 0 || dc.minorR < dc.majorR / 2) && (m !== 'ather2' || dc.labelNames.includes(sp.name)),
         `${m}: overview declutter: ${dc?.labels} labels (<= ${m === 'nyx' ? 40 : 16}), ${dc?.minor} minor specks unlabelled (${dc?.minorLabels}), speck r ${dc?.minorR.toFixed(1)} < half a marker ${dc?.majorR.toFixed(1)}; "${sp.name}" labelled`)
       await p.screenshot({ path: `${out}/${m}-${si}-on.png`, fullPage: true })
       // 4. Fly
