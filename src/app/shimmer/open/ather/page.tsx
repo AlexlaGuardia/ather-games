@@ -159,7 +159,7 @@ import { gregSpot, gladeSpots, GLADE } from './moonwell-glade'   // M30 part 2: 
 import { GladeLots } from './glade-lots-view'
 import { padGround } from './glade-pads'   // M153 s1c-2
 import { GladeCluster, gladeFolkDrawn } from './glade-cluster-view'   // M67 s1a: the closed Glade's keepers, Moglins, Greg's marker
-import { GLADE_FRAME, GLADE_OWNED, GLADE_TILE, GLADE_ZONE_NAME, GLADE_GATE, gladeNewbornSpot, gladeWhere, gregInGlade, gladeKeepers, gladeClusterSpot } from './glade-cluster'   // M40: the green, the five's lots + stations, Greg's jetty
+import { GLADE_FRAME, GLADE_OWNED, GLADE_TILE, GLADE_ZONE_NAME, GLADE_GATE, gladeGateHopSpot, gladeNewbornSpot, gladeWhere, gregInGlade, gladeKeepers, gladeClusterSpot } from './glade-cluster'   // M40: the green, the five's lots + stations, Greg's jetty
 import { whenGladePeopleKnown } from './glade-people'
 import { gladeLayerGround, gladeLift, gladeFrame, gladeWaterAt } from './glade-layer'
 import { useGladeLayer, GladeWater } from './glade-layer-view'   // M83 s2b: the Glade's published builder layer
@@ -475,7 +475,7 @@ function AtherSliceGame() {
   // (client-only: OwnerReady mounts this after the save owner is known, so window + the spine store are readable here)
   const [gateHop] = useState(() => typeof window !== 'undefined' && gateHopLoad(window.location.search, getSpine()?.act))
   const [zone, setZone] = useState<Zone>(() => (gateHop ? { kind: 'glade' } : { kind: 'plot' }))
-  const [spawn, setSpawn] = useState<Spawn>(() => (gateHop ? gladeNewbornSpot() : HOME_LANDING))   // M208: load in on the Green at the gate
+  const [spawn, setSpawn] = useState<Spawn>(() => (gateHop ? gladeGateHopSpot() : HOME_LANDING))   // M208: load in on the Green at the gate; M545: a gate hop lands with the arch past Greg
   const [epoch, setEpoch] = useState(0)
   // THE WILDS, STREAMED (wilds-world.ts, Alex 11-15): `ww` is the whole continent's Wilds as one ground, its tiles
   // loading round you; `W` is the tile you stand in (the fold map, its borders). One space: first-wilds local = world.
@@ -1232,8 +1232,8 @@ function AtherSliceGame() {
     const url = new URL(window.location.href); url.searchParams.delete('spinegate'); window.history.replaceState(null, '', url)
     const s = getSpine(); if (!s || s.act < 4) return
     if (s.act === 4) putSpine(throughGate(s))
-    arriveGlade(); setGateArrived(true)
-  }, [arriveGlade])
+    whenGladePeopleKnown(() => arrive({ kind: 'glade' }, gladeGateHopSpot())); setGateArrived(true)   // M545: T12's arch in frame past Greg (glade-cluster gladeGateHopSpot)
+  }, [arrive])
   useEffect(() => {
     if (landed.current || !ww) return
     const id = new URLSearchParams(window.location.search).get('waymark')

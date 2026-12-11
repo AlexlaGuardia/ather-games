@@ -19,7 +19,7 @@ import { gladeGround, pondDepthIn, GLADE as POND } from './relief'
 import { STARTING_SQUARES, GATE, plotHeightAt, sqId, PLOT_CELL, GRID, ringOf } from './plot'
 import { onTriangles } from '../../world/glade-builder'
 import { toWorld } from './meadow'
-import { GLADE_ID, gladeSpots, gregSpot, newbornSpot } from './moonwell-glade'
+import { GLADE_ID, GLADE_LAYOUT, gladeAt, gladeSpots, gregSpot, newbornSpot } from './moonwell-glade'
 import { gladePerson } from './glade-people'   // M153 s1c-1: the published spot, else the code's
 import { whoId, WHO, type Who } from '../../world/builder-props'
 
@@ -143,6 +143,35 @@ export function gladeWhere(x: number, z: number): string {
 }
 /** The gate out (the Green's centre, the same spot every cluster's gate stands). */
 export const GLADE_GATE = GATE
+
+/** BETA M545 (walk 5 N1): how far beside Greg the arch stands in the keeper's view at the spine's gate-hop landing (well inside
+ *  the 1280x800 frame's ~51 deg half-width, clear of Greg's own figure). */
+export const GATE_HOP_SIDE = (15 * Math.PI) / 180
+/** BETA M545: where a keeper stepping through the Rune Hold gate (the spine's act 4) lands: GLADE_NEWBORN_GAP m from Greg, turned
+ *  to FACE him, on the side AWAY from the Glade's gate and swung GATE_HOP_SIDE off that line, so the arch Greg's T12 calls
+ *  "right there" ("Past him, an arch of stone and leaf.") is in frame past his shoulder for the whole talk. The newborn's spot
+ *  put it 92 deg to the left (off screen). Of the two swings, a dry one (not in the pond) whose sight line passes furthest
+ *  from Greg's home wins. Pure on its inputs; yaw is the WALKER's: forward = (-sin yaw, -cos yaw). */
+export function gateHopSpotOf(greg: { x: number; z: number }, gate: { x: number; z: number }, wet: (x: number, z: number) => boolean,
+  home: { x: number; z: number } | null, gap = GLADE_NEWBORN_GAP, side = GATE_HOP_SIDE): { x: number; z: number; yaw: number } {
+  const d = Math.hypot(greg.x - gate.x, greg.z - gate.z) || 1, ux = (greg.x - gate.x) / d, uz = (greg.z - gate.z) / d
+  const cands = [side, -side].map(a => {
+    const c = Math.cos(a), s = Math.sin(a), rx = ux * c - uz * s, rz = ux * s + uz * c
+    const x = greg.x + rx * gap, z = greg.z + rz * gap
+    // the house's distance from the keeper -> gate sight line (segment), Infinity without a house
+    let clear = Infinity
+    if (home) {
+      const vx = gate.x - x, vz = gate.z - z, L = vx * vx + vz * vz, t = Math.max(0, Math.min(1, ((home.x - x) * vx + (home.z - z) * vz) / L))
+      clear = Math.hypot(home.x - (x + vx * t), home.z - (z + vz * t))
+    }
+    return { x, z, yaw: Math.atan2(-(greg.x - x), -(greg.z - z)), dry: !wet(x, z), clear }
+  })
+  const best = cands.filter(c => c.dry).sort((a, b) => b.clear - a.clear)[0] ?? cands[0]
+  return { x: best.x, z: best.z, yaw: best.yaw }
+}
+/** BETA M545: the live landing (Greg's published spot, the Glade's gate, the Moonwell, his home) */
+export const gladeGateHopSpot = (): { x: number; z: number; yaw: number } =>
+  gateHopSpotOf(gregSpot(), GLADE_GATE, (x, z) => pondDepthIn(x, z) > 0, gladeAt(GLADE_LAYOUT.home))
 
 /** The Moonwell's bowl at a VERTEX of Greg's island (the 4 m grid the island, the builder's tile and the sculpting share): metres
  *  the ground is sunk, <= 0, 0 outside the pond. The island's mesh is lowered by this (glade-layer.ts gladeLift). */

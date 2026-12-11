@@ -1,10 +1,10 @@
 // ather/glade-cluster.ts (BETA M67 s1a): the closed Glade's four gardens, who stands where, the newborn's spawn, the gate
-import { GLADE_GARDENS, GLADE_FRAME, GLADE_OWNED, GLADE_GATE, GLADE_GREG_BLOCK, gladeKeepers, gladeNewbornSpot, gregInGlade, gladeGarden, gladeWhere, GLADE_NEWBORN_GAP, gladeZoneGround } from './glade-cluster'
+import { GLADE_GARDENS, GLADE_FRAME, GLADE_OWNED, GLADE_GATE, GLADE_GREG_BLOCK, gladeKeepers, gladeNewbornSpot, gladeGateHopSpot, gateHopSpotOf, gregInGlade, gladeGarden, gladeWhere, GLADE_NEWBORN_GAP, gladeZoneGround } from './glade-cluster'
 import { mistWalls, plotHeightAt, GATE, STARTING_SQUARES, squareAt, sqId } from './plot'
 import { GLADE, gladeFolk, GLADE_LOTS, lotAt, gladeJetty } from './moonwell-glade'
 import { folkSpots } from './folk-spots'
 import { MOONWELL, GLADE_GREEN, GLADE_ANCHOR } from './moonwell'
-import { GLADE as GROUND, gladeDist, relieve } from './relief'
+import { GLADE as GROUND, gladeDist, relieve, pondDepthIn } from './relief'
 import { gladeHome } from './glade-home'
 import { withGlade, type Network } from './network'
 import { clusterGround, mateWalls } from './cluster'
@@ -87,5 +87,19 @@ ok(GROUND.y - (-0.05) > GROUND.y, "the water plane lies over the grass (the isla
 { const net: Network = { v: 1, season: 1, settlements: [{ id: 'moonwell', name: 'Moonwell Glade', x: -300, z: 269.25 }, { id: 's1-0', name: 'X', x: 900, z: 900 }], paths: [] }
   ok(withGlade(net).settlements.length === 1 && withGlade(net).settlements[0].id === 's1-0', 'a season network carries no Glade node (a stray one is dropped)')
   ok(relieve(-347.5, 270.5, 30, 0) > 28 && relieve(-300, 269.25, 30, 0) !== GROUND.y, "the Wilds' old pond spot is plain land now (no bowl, no Glade floor)") }
+// BETA M545 (walk 5 N1): the gate hop lands with the Glade's arch past Greg, in frame (T12 'right there'), on dry open ground
+{ const sp = gladeGateHopSpot(), g = gregInGlade(), deg = (r: number) => Math.abs(Math.atan2(Math.sin(r), Math.cos(r))) * 180 / Math.PI
+  const bear = (p: { x: number; z: number }) => Math.atan2(-(p.x - sp.x), -(p.z - sp.z))
+  const gateOff = deg(bear(GLADE_GATE) - sp.yaw), gregOff = deg(bear(g) - sp.yaw), half = Math.atan(Math.tan(37.5 * Math.PI / 180) * 1280 / 800) * 180 / Math.PI
+  ok(gregOff < 0.5, `gate hop: the keeper faces Greg (${gregOff.toFixed(2)} deg off)`)
+  ok(gateOff > 8 && gateOff < half - 15, `gate hop: the arch is in the 1280 frame beside Greg (${gateOff.toFixed(1)} deg off, half-width ${half.toFixed(1)})`)
+  ok(Math.abs(Math.hypot(sp.x - g.x, sp.z - g.z) - GLADE_NEWBORN_GAP) < 1e-6, 'gate hop: GLADE_NEWBORN_GAP m from Greg')
+  ok(standable(sp) && pondDepthIn(sp.x, sp.z) <= 0, 'gate hop: lands on dry, open ground')
+  const nb = gladeNewbornSpot(); ok(deg(bear(GLADE_GATE) - nb.yaw) > 60, 'the newborn spot (unchanged) has the arch off screen: the gate hop does not reuse it')
+  // the pure picker: a wet swing is refused, the house-clear one wins
+  const G = { x: 0, z: 0 }, T = { x: 0, z: -100 }
+  const a = gateHopSpotOf(G, T, () => false, { x: 3, z: 2 }), b = gateHopSpotOf(G, T, x => x > 0, { x: 3, z: 2 })
+  ok(a.x < 0, `gateHopSpotOf: the swing whose sight line passes furthest from the home wins (${a.x.toFixed(2)})`)
+  ok(b.x < 0 && gateHopSpotOf(G, T, x => x < 0, { x: 3, z: 2 }).x > 0, 'gateHopSpotOf: a swing into the pond is refused') }
 void gladeDist; void clusterGround
 console.log(`glade-cluster: ${n - fails} ok, ${fails} fail`); process.exit(fails ? 1 : 0)
