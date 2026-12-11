@@ -13,6 +13,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
+import { installGameClock, waitFor, gameStopwatch } from './lib/game-time.mts'   // M487: the spiral-turn wait counts game time
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { GO_ON } from '../src/app/shimmer/open/ather/spine-greg'   // lark 12-10d D3: the T11 scene box's go-on
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
@@ -46,6 +47,7 @@ const talk = (p: Page) => {
 }
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  const clk = await installGameClock(p)
   p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
   const { bubble, scene, opts, pick, hear } = talk(p)
   const S = () => p.evaluate(() => (window as any).__spine?.state())
@@ -74,9 +76,13 @@ try {
   if (await p.evaluate(() => typeof (window as any).__spineGate.model === 'function')) {
     const m0 = await p.evaluate(() => (window as any).__spineGate.model())
     ok(m0.mounted && m0.visible && m0.meshes >= 20, `the gate MODEL stands on the square (${JSON.stringify(m0)})`)
-    await sleep(700)
-    const m1 = await p.evaluate(() => (window as any).__spineGate.model())
-    ok(m1.t > m0.t, `the spiral turns (t ${m0.t.toFixed(2)} -> ${m1.t.toFixed(2)})`)
+    // 12-11 (sprites-m402s4): was a 700 ms WALL sleep; uT only grows in useFrame, so a slow/hitching EliteDesk frame (1-3 fps,
+    // a shader compile right after the load) could leave 0 frames in that window (run 1211-015021). Wait on the uniform itself,
+    // giving up after 1 s of GAME time (and >= 0.7 s real): a spiral that is not ticking while frames run still FAILs.
+    const sw = gameStopwatch(clk); await sw.start()
+    await waitFor(clk, async () => (await p.evaluate(() => (window as any).__spineGate.model().t)) > m0.t, { gameS: 1, minRealS: 0.7, pollMs: 200 })
+    const m1 = await p.evaluate(() => (window as any).__spineGate.model()), el = await sw.read()
+    ok(m1.t > m0.t, `the spiral turns (t ${m0.t.toFixed(2)} -> ${m1.t.toFixed(2)}; ${el.gameS.toFixed(2)} game s / ${el.realS.toFixed(1)} real s)`)
     const face = await p.evaluate(() => (window as any).__spineGate.face())
     const sx = gate.x + Math.sin(face) * 16, sz = gate.z + Math.cos(face) * 16
     await p.evaluate((x: number, z: number, yaw: number) => (window as any).__drive.footTp(x, z, yaw, 0.08), sx, sz, Math.atan2(sx - gate.x, sz - gate.z))
