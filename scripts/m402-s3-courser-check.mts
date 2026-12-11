@@ -22,6 +22,10 @@
 // The run is scripted: the walker is stood in each gate in turn (__drive.footTp) and the plates are shot through the course's
 // hit-scan probe (__course.shoot). Continent at 1280x800; run on the EliteDesk (tools/edesk-check.sh) or the box.
 //   npx tsx scripts/m402-s1-course-check.mts [--url https://ather.games] [--out docs/looks/m402-s1-2026-12-03]
+// s4 (play, 12-11, M554 neighbours): leg A is STALE since 052ddc437 (T1 = the opening's briefing, no desk shortcut: m402-s1 fixed
+// in a650f5639) and M522 (act 2 keys at Veyra's pass, not the mailbox: m402-s1 93d7d4a57, m422-keys-check). Edesk 1211-224757:
+// 'T1 at the desk' FAIL, then the act-2 mailbox asserts, then a throw. Not M553/M554. Until A is rewritten for today's spine,
+// `--legs b` runs (B) alone (the no-flag Glade birth, the part the Glade opening rows can move).
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
@@ -36,6 +40,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
 const PAR = 32
+const LEGS = flag('--legs', 'ab')   // s4: 'b' = only (B), the no-flag Glade birth
 const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 
@@ -49,6 +54,7 @@ async function born(p: Page) {
   }
 }
 try {
+  if (LEGS.includes('a')) {   // s4 (play 12-11): --legs b runs only (B); leg A is STALE (see the header)
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 300)))
   await p.goto(`${url}/shimmer/open/ather?spine=1&hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -246,6 +252,8 @@ try {
   { const o = (await S())?.courser, c = await car()
     ok(!!o && c.mode === 'foot' && Math.hypot(c.x - o.x, c.z - o.z) < 2, `s3c: act 4 reload = on foot by her courser where she parked it (${JSON.stringify(c)} vs ${JSON.stringify(o)})`) }
   ok(errs.length === 0, `0 page errors (spine)${errs.length ? ': ' + errs.join(' | ') : ''}`)
+
+  }
 
   // ── (B) no flag: today's tutorial ──
   const q: Page = await (await br.createBrowserContext()).newPage(); await q.setViewport({ width: 1280, height: 800 })
