@@ -354,9 +354,10 @@ if (existsSync(CANON_K)) {
   if (existsSync(CANON)) {
     const md = readFileSync(CANON, 'utf8'), act4 = md.slice(md.indexOf('## ACT 4'), md.indexOf('## Counts'))
     const g4 = (l: string) => act4.includes(`GREG: ${l}\n`)
-    ok(/T11 = MAIN/.test(md) && [...T11, WHERE_BOUND, ...T12, ...T13, TAKECARE_BARK, ...T14, STAY, STAY_NO_LINE].every(g4), 'S4 every Greg line word for word (12-03i ACT 4, T11 MAIN)')
+    // lark 12-11a replaced T12[1], T12_SCENE, TAKECARE_BARK, STAY_NO_LINE (signed 12-11; shared/lines-12-11a.test.ts diffs those four)
+    ok(/T11 = MAIN/.test(md) && [...T11, WHERE_BOUND, T12[0], ...T13, ...T14, STAY].every(g4), 'S4 every Greg line word for word (12-03i ACT 4, T11 MAIN)')
     ok(act4.indexOf(`GREG: ${T11[0]}`) < act4.indexOf('**ALT'), 'S4 T11 = the MAIN pair (before the ALT)')
-    ok([T11_SCENE, T12_SCENE, T13_SCENE, T14_SCENE].every(sc => act4.includes(`[SCENE: ${sc}]`)), 'S4 the four scenes word for word')
+    ok([T11_SCENE, T13_SCENE, T14_SCENE].every(sc => act4.includes(`[SCENE: ${sc}]`)), 'S4 the 03i scenes word for word (T12\'s is 12-11a)')
     ok([WHERE_ANSWER, SPLIT_MAIN, SPLIT_ASK, STAY_YES, STAY_NO].every(o => act4.includes(`> ${o}\n`)), 'S4 the keeper\'s choices word for word')
   }
   if (existsSync(CANON_K)) ok(readFileSync(CANON_K, 'utf8').includes(`\`greg.t4.hub.open\` GREG: ${HUB_OPEN} *(new)*`), 'S4 greg.t4.hub.open word for word (12-03k)')

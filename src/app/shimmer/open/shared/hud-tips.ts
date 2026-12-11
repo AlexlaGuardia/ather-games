@@ -49,10 +49,12 @@ export const isMomentTip = (id: string): boolean => (MOMENT_TIPS as readonly str
 /** ms a tip stays up: TIP_MS, or ~13 characters a second for a long moment line. */
 export const tipMs = (id: HudTipId): number => Math.max(TIP_MS, Math.round(HUD_TIPS[id].length * 75))
 /** The moments the plot page (ather/page.tsx) is at right now, as tip ids. Pure: the page passes what it already knows. */
-export function momentsOf(o: { zone: 'plot' | 'glade' | 'wilds'; crucible: boolean; near: string | null; prompt: string | null; treePrompt: boolean; bagGrew: boolean; /** lark 12-10d F2: a waymark is the thing in hand */ heldWaymark?: boolean }): HudTipId[] {
+/** M546 N4 (Alex 12-11): Greg's 'ground' tip fires on DISTANCE, within this many metres of him; no aiming at him needed. */
+export const GROUND_TIP_R = 8
+export function momentsOf(o: { zone: 'plot' | 'glade' | 'wilds'; crucible: boolean; near: string | null; prompt: string | null; treePrompt: boolean; bagGrew: boolean; /** lark 12-10d F2: a waymark is the thing in hand */ heldWaymark?: boolean; /** M546 N4: metres from the keeper to Greg */ gregDist?: number }): HudTipId[] {
   const m: HudTipId[] = []
   if (o.near === 'gate' && !!o.prompt?.includes('fold map')) m.push('gate')   // not the tutorial's straight-out gate ('E · the gate')
-  if (o.near === 'greg') m.push('ground')
+  if (o.near === 'greg' || (o.gregDist !== undefined && o.gregDist <= GROUND_TIP_R)) m.push('ground')   // M546 N4: in range, not aimed
   if (o.zone === 'wilds' && !o.crucible) m.push('hollows', 'home')   // H walks home only from the Wilds (KeyH handler)
   if (o.treePrompt) m.push('prune')
   if (o.bagGrew) m.push('bag')

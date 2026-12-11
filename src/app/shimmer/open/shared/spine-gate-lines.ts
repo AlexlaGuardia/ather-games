@@ -11,8 +11,10 @@ export const T11 = ['Well. A keeper.', "This is a surprise, and I'm afraid it's 
 export const WHERE_BOUND = 'Where were you bound?'
 export const WHERE_ANSWER = 'Gale Haven.'
 /** T12 [glade:galehaven]; its scene follows the second line */
-export const T12 = ['Gale Haven. Good choice. Fine people to haggle with.', "If you know the way, my garden's gate is right there."] as const
-export const T12_SCENE = 'Past him, an arch of stone and leaf. It hums.'
+// ★ lark 12-11a (SIGNED by Alex 12-11, ALL MAIN, athernyx 322f1eb): T12[1], T12_SCENE, TAKECARE_BARK, STAY_NO_LINE replace the 03i
+// 'right there' / 'Past him' lines (the arch is ~175 m off, past the pond). Test: shared/lines-12-11a.test.ts diffs them vs the canon file.
+export const T12 = ['Gale Haven. Good choice. Fine people to haggle with.', "If you know the way, my garden's gate is past the pond. Follow the glow."] as const
+export const T12_SCENE = 'Far off, past the pond, an arch of stone and leaf glows. It hums.'
 /** [glade:split] THE SPLIT: the first option is the main line */
 export const SPLIT_MAIN = 'Take care.'
 export const SPLIT_ASK = 'What is this place?'
@@ -20,7 +22,7 @@ export const SPLIT_ASK = 'What is this place?'
 export const T13 = ['And you. Mind the road.', 'Blue says goodbye.'] as const
 export const T13_SCENE = 'The arch brightens. Past it, the way on.'
 /** [glade:takecare-bark] talking to Greg again before stepping through */
-export const TAKECARE_BARK = "The gate's right there. Don't let me keep you."
+export const TAKECARE_BARK = "The gate's past the pond. Don't let me keep you."
 /** T14 [glade:what-place]; its scene follows the third line */
 export const T14 = ['Ah. This is the Ather.', 'It was a place where spirits roamed freely and were seen everywhere.', 'Something is amiss now. The Moglin settlements have been overrun by terrible creatures.'] as const
 export const T14_SCENE = 'Greg looks at Blue, and Blue looks at the ground.'
@@ -29,7 +31,7 @@ export const STAY = 'If you insist on staying a bit longer, there are a few keep
 export const STAY_YES = 'Lead on.'
 export const STAY_NO = 'Another time.'
 /** [glade:stay-no] rejoins T13 (the main line) */
-export const STAY_NO_LINE = 'Of course. The gate is right there.'
+export const STAY_NO_LINE = 'Of course. The gate is past the pond.'
 /** 12-03k 4b.1 [glade:lead] fires once, then the hub's choices (the live Beat 1: greg.b1.choice.a / .b) */
 export const HUB_OPEN = 'Ask what you like, Keeper. I will answer what I can.'
 

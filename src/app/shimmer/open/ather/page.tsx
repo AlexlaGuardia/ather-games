@@ -1790,7 +1790,7 @@ function AtherSliceGame() {
         const bagN = getInv().slots.reduce((a, st) => a + (st?.n ?? 0), 0)
         if (bagBase.current === null) bagBase.current = bagN
         const tr = aimRef.current.tree
-        const mo = momentsOf({ zone: zone.kind, crucible: !!crucibleRef.current, near: n?.kind ?? null, prompt: p, treePrompt: !!tr && atNode(tr.id) && !!toolsRef.current.forestry, bagGrew: bagN > bagBase.current, heldWaymark: heldRef.current === 'waymark' })   // lark 12-10d F2
+        const mo = momentsOf({ zone: zone.kind, crucible: !!crucibleRef.current, near: n?.kind ?? null, prompt: p, treePrompt: !!tr && atNode(tr.id) && !!toolsRef.current.forestry, bagGrew: bagN > bagBase.current, heldWaymark: heldRef.current === 'waymark', gregDist: Math.hypot(lc.px - gregLive.current.x, lc.pz - gregLive.current.z) })   // lark 12-10d F2; M546 N4: Greg by distance
         setMoments(m => (m.join() === mo.join() ? m : mo))
       }
       let where = 'your plot'

@@ -87,11 +87,16 @@ try {
   // 4 · at Greg: the ground tip
   const faceAt = async (t: { x: number; z: number; yaw: number }, dist: number) => { const x = t.x + Math.sin(t.yaw) * dist, z = t.z + Math.cos(t.yaw) * dist
     await A('gladeAt', x, z, Math.atan2(-(t.x - x), -(t.z - z))) }
-  await faceAt(G.greg, 2)
+  // M546 N4 (Alex 12-11): the ground tip fires on DISTANCE (within 8 m of Greg), no aiming at him needed. This leg's meaning moved
+  // from 'aimed at Greg 2 m off' to 'stood 6 m off Greg with my BACK to him' (so near is not Greg: the old trigger could not fire)
+  const backTo = async (t: { x: number; z: number; yaw: number }, dist: number) => { const x = t.x + Math.sin(t.yaw) * dist, z = t.z + Math.cos(t.yaw) * dist
+    await A('gladeAt', x, z, Math.atan2(-(t.x - x), -(t.z - z)) + Math.PI) }
+  await backTo(G.greg, 6)
   const gIn = await waitFor(clk, async () => (await recs()).some(r => r.id === 'ground'), { gameS: 20, capRealS: 400, pollMs: 400 })
   const nearG = await A('near')
   const gRec = (await recs()).find(r => r.id === 'ground')
-  ok(gIn.ok && gRec?.text === HUD_TIPS.ground && !!gRec?.moment, `near Gregory (near ${nearG?.kind}): the ground tip, verbatim (${JSON.stringify(gRec?.text)})`)
+  ok(nearG?.kind !== 'greg', `M546 N4 6 m off Greg, back turned: not aimed at him (near ${JSON.stringify(nearG?.kind ?? null)})`)
+  ok(gIn.ok && gRec?.text === HUD_TIPS.ground && !!gRec?.moment, `M546 N4 6 m off Gregory, not aimed: the ground tip, verbatim (${JSON.stringify(gRec?.text)})`)
   await shot('b-ground-tip-1280.jpg')
   // walk on to the gate (the ground tip runs its time even when Greg is out of reach), then the gate tip
   await A('gladeAt', gate.x + 2.4, gate.z - 0.4, Math.atan2(-(-2.4), -(0.4)))

@@ -1,7 +1,7 @@
 // Run: npx tsx src/app/shimmer/open/shared/hud-tips.test.ts
 // BETA M517: the HUD first-view tips' rules (pure half of shared/hud-tips.ts) + the wiring that makes them true in the game.
 import { readFileSync } from 'fs'
-import { momentsOf, isMomentTip, MOMENT_TIPS, tipMs, guideHoldsTips, nextTip, retire, parseTips, settleTips, isTipsNewborn, step, tipVisible, NO_TIPS, START_RUN, TIP_MS, TIP_GAP_MS, HUD_TIPS, HUD_TIPS_KEY, HUD_TIP_ORDER, type TipRun, type TipsState } from './hud-tips'
+import { momentsOf, GROUND_TIP_R, isMomentTip, MOMENT_TIPS, tipMs, guideHoldsTips, nextTip, retire, parseTips, settleTips, isTipsNewborn, step, tipVisible, NO_TIPS, START_RUN, TIP_MS, TIP_GAP_MS, HUD_TIPS, HUD_TIPS_KEY, HUD_TIP_ORDER, type TipRun, type TipsState } from './hud-tips'
 import { KEEPER_KEY_SPECS } from '../../../../lib/keeper-key-specs'
 let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -119,6 +119,13 @@ ok(momentsOf(AT).length === 0, 'standing on the plot, nothing in reach: no momen
 ok(momentsOf({ ...AT, near: 'gate', prompt: 'E · the gate (fold map)' }).join() === 'gate', 'at a fold-map gate: the gate tip')
 ok(momentsOf({ ...AT, zone: 'glade', near: 'gate', prompt: 'E · the gate' }).length === 0, "the tutorial's straight-out gate (no fold map): no gate tip")
 ok(momentsOf({ ...AT, zone: 'glade', near: 'greg', prompt: 'E · Gregory (buy ground)' }).join() === 'ground', 'near Gregory: the ground tip')
+// M546 N4 (Alex 12-11): within GROUND_TIP_R (8 m) of Greg, no aiming at him needed; past it, nothing
+ok(GROUND_TIP_R === 8, 'M546 N4 the ground tip radius is 8 m')
+ok(momentsOf({ ...AT, zone: 'glade', gregDist: 6.6 }).join() === 'ground', 'M546 N4 6.6 m off Greg (the gate hop spot), not aimed: the ground tip')
+ok(momentsOf({ ...AT, zone: 'glade', gregDist: 8 }).join() === 'ground', 'M546 N4 at 8 m: the ground tip')
+ok(momentsOf({ ...AT, zone: 'glade', gregDist: 8.5 }).length === 0, 'M546 N4 past 8 m, not aimed: no tip')
+ok(momentsOf({ ...AT, zone: 'glade', near: 'greg', gregDist: 2 }).join() === 'ground', 'M546 N4 aimed and close: one ground tip, not two')
+ok(/gregDist: Math\.hypot\(lc\.px - gregLive\.current\.x, lc\.pz - gregLive\.current\.z\)/.test(readFileSync(new URL('../ather/page.tsx', import.meta.url), 'utf8')), 'M546 N4 the plot page passes the keeper-to-Greg distance')
 ok(momentsOf({ ...AT, zone: 'wilds' }).join() === 'hollows,home', 'in the Wilds: the Hollows + Repeater tip, then H home')
 ok(momentsOf({ ...AT, zone: 'wilds', crucible: true }).length === 0, 'in the Crucible: not the Wilds tips')
 ok(momentsOf({ ...AT, treePrompt: true }).join() === 'prune', 'a tree in reach: the prune tip')
