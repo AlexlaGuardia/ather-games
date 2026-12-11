@@ -37,8 +37,12 @@ export function GregWildsMap({ stage, world, tileOff, full }: { stage: GregMapSt
   const [up, setUp] = useState(false)
   useEffect(() => { if (!dark) { setUp(false); return } const id = window.setTimeout(() => setUp(true), 40); return () => window.clearTimeout(id) }, [dark])
   const under = useMemo(() => stageRegions(area, dark ? 'hollow' : stage, dark ? area.n : turned), [area, stage, dark, turned])
-  const over = useMemo(() => (dark ? stageRegions(area, 'dark', 0) : null), [area, dark])
-  const fog = useMemo(() => (dark ? (blank ??= newFog()) : null), [dark])
+  // M552 N3 (walk 6, EliteDesk): composing the Unseen layer (9 tiles of cloud) blocks a slow box for seconds, so a layer mounted AT the
+  // dark stage only began its fade when "Yours is dark" landed. It now mounts (hidden, opacity 0) from the ripple stage on, and the
+  // dark stage only raises it
+  const early = stage !== 'clear'
+  const over = useMemo(() => (early ? stageRegions(area, 'dark', 0) : null), [area, early])
+  const fog = useMemo(() => (early ? (blank ??= newFog()) : null), [early])
   const hollow = dark ? 0 : Math.min(turned, area.n)
   const view = (regionsByTile: Map<string, Region[]>, f: Fog | null) => (
     <AreaView world={world} regionsByTile={regionsByTile} cx={area.cx} cz={area.cz} fog={f} tileOff={tileOff} waymarks={NO_WAYMARKS} />

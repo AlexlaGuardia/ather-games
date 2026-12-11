@@ -24,6 +24,10 @@ const iDark = cs.steps.findIndex(s => s.kind === 'panel' && s.props?.stage === '
 const between = cs.steps.slice(iDark + 1, iL3)
 ok(iDark >= 0 && iL3 > iDark && between.length === 1 && between[0].kind === 'wait' && between[0].ms >= FADE_MS + 300, `N3: the dark panel, a wait >= the fade, then its line (${JSON.stringify(between)})`)
 ok(!cs.steps.slice(0, iDark).some(s => s.kind === 'wait'), 'N3: only the dark stage leads with a wait')
+// N3 (EliteDesk run 1211-154838: the layer mounted AT the dark stage began its fade only when the line landed): the Unseen layer is
+// composed early (from the ripple on), the dark stage only raises it
+const gwm = readFileSync(new URL('./greg-wilds-map.tsx', import.meta.url), 'utf8')
+ok(/const early = stage !== 'clear'/.test(gwm) && /const over = useMemo\(\(\) => \(early \?/.test(gwm), 'N3: the dark layer mounts from the ripple stage, not at the dark one')
 
 // played through the runner on its timers: held throughout, onEnd('end') once; skip -> onEnd('skip') once
 const views: (CutsceneView | null)[] = []; let held = false; const ends: string[] = []
