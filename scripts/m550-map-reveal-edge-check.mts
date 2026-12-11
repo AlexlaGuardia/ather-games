@@ -4,15 +4,18 @@
 // hard square block. The fix feathers that cut (same softness as the walked edge, map-kit BLUR_EDGE).
 // E1: the fold map's Wilds canvas has (almost) no HARD cloud edge: a deep-cloud pixel right beside a run of 3+ bright plate pixels
 //     (a 1 px jump from the void to the land; a feathered edge spreads it over ~9 px, a star is 1 px so it never makes a run).
-// E2 0 page errors. Shots: <out>/a-fold-map.jpg (+ the raw canvas b-wilds-canvas.png). Run on the EliteDesk (it renders the Wilds).
+// E3 (s1b, hub 12-11 "still a fuzzy SQUARE"): the uncovered patch is not box-like. On a 6 px block grid, the largest open component
+//     must not fill its bounding box like a square (fill < MAX_FILL; a square = 1, a disc 0.785) and >= 3 of its 4 bbox corners
+//     (14% windows) stay fogged (< 30% open).
+// E2 0 page errors. Shots: <out>/a-fold-map.jpg (+ the raw canvas b-wilds-canvas.png) + c-minimap.png (2x). Run on the EliteDesk (it renders the Wilds).
 //   npx tsx scripts/m550-map-reveal-edge-check.mts [--url https://ather.games] [--out docs/looks/m550-2026-12-11/after]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { installGameClock, waitGameSeconds } from './lib/game-time.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m550-2026-12-11/after')
-const MAX_HARD = Number(flag('--max-hard', '60'))
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m550-s1b-2026-12-11/after')
+const MAX_HARD = Number(flag('--max-hard', '60')), MAX_FILL = Number(flag('--max-fill', '0.85'))
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -34,7 +37,7 @@ async function keeper(): Promise<Page> {
     localStorage.setItem('open.tutorial.v1', s)
     localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
   }, JSON.stringify(TUT))
-  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14&waymark=greg&mapdebug=1`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000, polling: 1000 })
   await sleep(4000); await dismissStartCard(p).catch(() => false)
   for (let i = 0; i < 4 && await p.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)); i++) { await p.keyboard.press('Escape'); await sleep(600) }
@@ -45,6 +48,8 @@ try {
   const p = await keeper()
   const clk = await installGameClock(p)
   await waitGameSeconds(clk, 12, { capRealS: 240 })   // the spread tick (4 s) uncovers the zone you stand in; the walked disc opens
+  await sleep(3000)
+  await p.screenshot({ path: `${out}/c-minimap.png`, type: 'png', clip: { x: 1110, y: 4, width: 166, height: 166, scale: 2 } })   // the HUD minimap, top right
   const BOX = '[data-panel="fold-map"] [data-panzoom]'
   let opened = false
   await p.mouse.click(640, 480); await sleep(800)
@@ -68,13 +73,33 @@ try {
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (bright(x + dx, y + dy) && bright(x + 2 * dx, y + 2 * dy) && bright(x + 3 * dx, y + 3 * dy)) { hard++; break }
     }
     const svg = document.querySelectorAll('[data-panel="fold-map"] [data-area-state]').length
-    return { w, h, hard, deepN, openN, png: c.toDataURL('image/png'), svg }
+    // E3: box-likeness of the uncovered patch on a 6 px block grid (a block is open when < 40% of it is deep cloud; stars are 1 px)
+    const B = 6, gw = Math.floor(w / B), gh = Math.floor(h / B), open = new Uint8Array(gw * gh)
+    for (let by = 0; by < gh; by++) for (let bx = 0; bx < gw; bx++) { let dn = 0; for (let y = by * B; y < by * B + B; y++) for (let x = bx * B; x < bx * B + B; x++) if (deep(x, y)) dn++; open[by * gw + bx] = dn < B * B * 0.4 ? 1 : 0 }
+    const lab = new Int32Array(gw * gh); let best: number[] = [], id = 0
+    for (let s0 = 0; s0 < gw * gh; s0++) if (open[s0] && !lab[s0]) {
+      id++; const comp: number[] = [], st = [s0]; lab[s0] = id
+      while (st.length) { const q = st.pop()!; comp.push(q); const qx = q % gw, qy = (q / gw) | 0
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = qx + dx, ny = qy + dy, n = ny * gw + nx; if (nx >= 0 && ny >= 0 && nx < gw && ny < gh && open[n] && !lab[n]) { lab[n] = id; st.push(n) } } }
+      if (comp.length > best.length) best = comp
+    }
+    let x1 = gw, x2 = -1, y1 = gh, y2 = -1
+    for (const q of best) { const qx = q % gw, qy = (q / gw) | 0; x1 = Math.min(x1, qx); x2 = Math.max(x2, qx); y1 = Math.min(y1, qy); y2 = Math.max(y2, qy) }
+    const bw = x2 - x1 + 1, bh = y2 - y1 + 1, cw = Math.max(2, Math.round(bw * 0.14)), ch = Math.max(2, Math.round(bh * 0.14))
+    const corner = (ax: number, ay: number) => { let o = 0; for (let y = ay; y < ay + ch; y++) for (let x = ax; x < ax + cw; x++) if (lab[y * gw + x] === lab[best[0]]) o++; return o / (cw * ch) }
+    const corners = best.length ? [corner(x1, y1), corner(x2 - cw + 1, y1), corner(x1, y2 - ch + 1), corner(x2 - cw + 1, y2 - ch + 1)] : []
+    const patch = { blocks: best.length, bbox: [x1 * B, y1 * B, bw * B, bh * B], fill: best.length / Math.max(1, bw * bh), corners: corners.map(c => +c.toFixed(2)), fogged: corners.filter(c => c < 0.3).length }
+    return { w, h, hard, deepN, openN, png: c.toDataURL('image/png'), svg, patch }
   })
   if (!r) ok(false, 'E1. the fold map has its Wilds canvas')
   else {
     writeFileSync(`${out}/b-wilds-canvas.png`, Buffer.from(r.png.split(',')[1], 'base64'))
     console.log(`   canvas ${r.w}x${r.h} · cloud px ${r.deepN} · open px ${r.openN} · area polys ${r.svg}`)
     ok(r.deepN > 1000 && r.openN > 1000, `E1a. the map shows both cloud and open ground (cloud ${r.deepN}, open ${r.openN})`)
+    console.log('   patch:', JSON.stringify(r.patch))
+    ok(r.patch.blocks > 60, `E3a. there is an uncovered patch (${r.patch.blocks} blocks of 6 px)`)
+    ok(r.patch.fill < MAX_FILL, `E3b. the patch does not fill its bounding box like a square (fill ${r.patch.fill.toFixed(2)} < ${MAX_FILL})`)
+    ok(r.patch.fogged >= 3, `E3c. >= 3 of the patch's 4 bbox corners stay fogged (${r.patch.fogged}: ${r.patch.corners.join(', ')})`)
     ok(r.hard <= MAX_HARD, `E1. no hard cloud edge: ${r.hard} void px sit right beside open land (<= ${MAX_HARD}; a feathered edge spreads over ~9 px)`)
   }
   ok(errs.length === 0, `E2. 0 page errors${errs.length ? `: ${errs.slice(0, 3).join(' | ')}` : ''}`)
