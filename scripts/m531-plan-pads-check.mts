@@ -220,8 +220,10 @@ ok(!(await has('[data-plan-bom]')), 'the plan card is gone')
 await planPad('c')
 w = await works(); ok((w.plannedRooms ?? []).length === 1 && (await bag()).log === LOG0, `planned again, logs ${(await bag()).log}`)
 const tBuild = Date.now()
+// lark 12-10d C7: the Build toast is an 'item' line (1.8 s): record every text the page adds from the click on (a slow box reads it late)
+await p.evaluate(() => { const w = window as any; w.__said531 = ''; new MutationObserver(ms => { for (const m of ms) { for (const n of m.addedNodes) w.__said531 += ' ' + (n.textContent ?? ''); if (m.type === 'characterData') w.__said531 += ' ' + (m.target.textContent ?? '') } }).observe(document.body, { childList: true, subtree: true, characterData: true }) }).catch(() => {})
 ok(await click('[data-act="build-plan"] button'), 'Build clicked'); await sleep(1500)
-const saidD = await p.evaluate(() => document.body.innerText).catch(() => '')
+const saidD = await p.evaluate(() => (window as any).__said531 ?? '').catch(() => '') as string
 ok(saidD.includes('Built. The Rinn Pad rises in 90 s.') && !saidD.includes('scaffolding'), 'lark 12-10d C7: "Built. The Rinn Pad rises in 90 s."')
 w = await works(); await beat('d-built', 'Build')
 const room = (w.rooms ?? [])[0]
