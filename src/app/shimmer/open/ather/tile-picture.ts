@@ -165,14 +165,15 @@ export function nearRegions(at: (tx: number, ty: number) => { name: string } | u
 }
 /** how soft the zone cut's edge is, in fog-cell px (the walked edge is 1.15, map-kit BLUR_EDGE): a zone is a big reveal, so a wider bleed */
 export const ZONE_FEATHER = 2.2
-let cutA: HTMLCanvasElement | null = null, cutB: HTMLCanvasElement | null = null
 /** Erase the open zones' mist from `fx` (the cloud layer, N px square = one tile of sx × sz metres centred on world (wx, wz)):
  *  each ring bent along zone-cut.ts's world field, filled on a padded mask (so a ring running past the tile still feathers as
  *  one shape), blurred, then punched out. `rings` are tile-local metres, shifted by (dx, dz) metres for a neighbour's. */
 export function cutZones(fx: CanvasRenderingContext2D, N: number, sx: number, sz: number, wx: number, wz: number, rings: readonly { poly: readonly { x: number; z: number }[]; dx: number; dz: number }[], cellPx: number) {
   if (!rings.length || typeof document === 'undefined') return
   const blur = Math.max(2, cellPx * ZONE_FEATHER), pad = Math.ceil(blur * 3 + 8), M = N + 2 * pad
-  cutA ??= document.createElement('canvas'); cutB ??= document.createElement('canvas')
+  // ★ FRESH canvases every call, never module-level scratch: on prod (12-11) a shared pair re-sized per tile handed each tile the
+  // PREVIOUS tile's mask (Chrome snapshots a canvas drawImage source lazily), so every tile on the map grew a copy of one zone's hole
+  const cutA = document.createElement('canvas'), cutB = document.createElement('canvas')
   cutA.width = M; cutA.height = M; cutB.width = M; cutB.height = M
   const a = cutA.getContext('2d')!, b = cutB.getContext('2d')!
   const kx = N / sx, kz = N / sz
