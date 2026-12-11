@@ -51,7 +51,12 @@ try {
   const quest = () => p.evaluate(() => document.querySelector('[data-hud="objective"]')?.textContent ?? '') as Promise<string>
   const beat = async () => String((await p.evaluate(() => (window as any).__tutBeat?.()).catch(() => null))?.beat)
   const lineSeen = new Set<string>()   // every walk line seen on the message line as 'Greg: <line>', sampled each poll AND in each shot
-  const markLines = async () => { const t = await (p.evaluate(() => document.body.innerText) as Promise<string>).catch(() => ''); for (const ls of Object.values(WALK_LINES)) for (const l of ls) if (t.includes(`${WALK_SPEAKER}: ${l}`)) lineSeen.add(l) }
+  // s4: a 2nd line can come and go between two polls on the edesk (run 1211-225842: walk-2's 'Every spirit you meet fills a page.' is IN
+  // c2's frame but was never sampled). An in-page sampler (every 150 ms, page time) keeps every message line it has seen.
+  const markLines = async () => {
+    const t = await (p.evaluate(() => { const w = window as any; if (!w.__m554seen) { w.__m554seen = new Set<string>(); setInterval(() => { for (const l of document.body.innerText.split('\n')) w.__m554seen.add(l.trim()) }, 150) } for (const l of document.body.innerText.split('\n')) w.__m554seen.add(l.trim()); return [...w.__m554seen].join('\n') }) as Promise<string>).catch(() => '')
+    for (const ls of Object.values(WALK_LINES)) for (const l of ls) if (t.includes(`${WALK_SPEAKER}: ${l}`)) lineSeen.add(l)
+  }
   // s4 (hub review of s2's looks): e-handoff was shot under the set-down veil (page.tsx data-veil="fade", #f6f1e4 cream; the edesk lifts
   // it late), and c1's 3 s pre-sleep outlived walk-1's line. Shoot as soon as the veil is fully down (computed opacity 0), not after a
   // blind 3 s; log what was on the message line at the frame so a look can be read against its line.
@@ -155,7 +160,7 @@ try {
     ok((await waitFor(clk, async () => (await GW()).said.includes('walk-wait'), { gameS: 40, capRealS: 600 })).ok, `A: wander -> walk-wait (said ${JSON.stringify((await GW()).said)})`)
     ok((await chat()).includes(`${WALK_SPEAKER}: ${WALK_LINES['walk-wait'][0]}`), `A: the line on screen: "${WALK_SPEAKER}: ${WALK_LINES['walk-wait'][0]}"`)
     ok((await waitFor(clk, async () => (await GW()).said.includes('walk-wait2'), { gameS: 20, capRealS: 400 })).ok, 'A: still away -> walk-wait2')
-    await lookAtGreg(); await shot('b-wait-up.png')
+    await shot('b-wait-up.png')   // s4: no turn first: lookAtGreg's set-down veil hid the whole frame (run 1211-225842); a's turn still faces his way
     // B: follow him, set down 4 m behind him each poll (a walking keeper stand-in), to the end of the walk
     const dists: Record<string, number> = {}
     const shotAt: Record<string, string> = { 'walk-1': 'c1-stop1-open-ground.png', 'walk-2': 'c2-stop2-the-book.png', 'walk-3': 'c3-stop3-mist.png', 'walk-4': 'd-stop4-bonn-in-sight.png', 'walk-handoff': 'e-handoff.png' }
@@ -165,8 +170,8 @@ try {
       const k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number } | null, from = k ?? me0 ?? w.greg
       const dx = from.x - w.greg.x, dz = from.z - w.greg.z, d = Math.hypot(dx, dz) || 1
       if (d > 5) { const x = w.greg.x + (dx / d) * 4, z = w.greg.z + (dz / d) * 4; await A('gladeAt', x, z, faceTo(x, z, w.greg.x, w.greg.z)) }
+      for (const id of w.said) if (shotAt[id] && !(id in dists)) { dists[id] = d; await shot(shotAt[id]) }   // s4: the stop's shot FIRST, while its line is up
       if (!midShot && w.said.includes('walk-1') && !w.said.includes('walk-2')) { midShot = true; await shot('c1b-walking-with-greg.png') }
-      for (const id of w.said) if (shotAt[id] && !(id in dists)) { dists[id] = d; await shot(shotAt[id]) }
       return w
     }
     const fin = await waitFor(clk, async () => { const w = await follow(); return !w.on && w.said.includes('walk-handoff') }, { gameS: 260, capRealS: 2700, pollMs: 1500 })
