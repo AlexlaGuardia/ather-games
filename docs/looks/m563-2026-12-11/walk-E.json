@@ -1,0 +1,321 @@
+[
+ {
+  "path": "/shimmer/dev/gun-kit",
+  "W": 1280,
+  "loadMs": 15912,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 16,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "980x800"
+   ],
+   "h1": "The Gun Kit",
+   "bodyLen": 411
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 14,
+  "clicked": 10,
+  "btnNames": [
+   "Sheet",
+   "Turn",
+   "Hip",
+   "Aim",
+   "Backbone",
+   "Charred Rifle",
+   "Lance",
+   "Iron sights",
+   "Issue hood",
+   "Open lens (1x)"
+  ],
+  "dead": [
+   "Sheet",
+   "Hip",
+   "Aim",
+   "Backbone",
+   "Iron sights"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/enemies",
+  "W": 1280,
+  "loadMs": 19786,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 23,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1050x800"
+   ],
+   "h1": "Enemies 10",
+   "bodyLen": 309
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 19,
+  "clicked": 10,
+  "btnNames": [
+   "Walker",
+   "Flit",
+   "Pooler",
+   "Crawler",
+   "Stalker",
+   "Warden",
+   "Champion",
+   "Rootwalker",
+   "Vine",
+   "Roller"
+  ],
+  "dead": [
+   "Walker"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/play3d/birth",
+  "W": 1280,
+  "loadMs": 14649,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 10,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "",
+   "bodyLen": 359
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 9,
+  "clicked": 9,
+  "btnNames": [
+   "▲",
+   "▼",
+   "‹",
+   "MANA",
+   "STORM",
+   "EARTH",
+   "WATER",
+   "›",
+   "BE BORN STAR"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/vault/dev",
+  "W": 1280,
+  "loadMs": 7350,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 149,
+   "nCtrl": 24,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1066x523"
+   ],
+   "h1": "Vault · Map Editor",
+   "bodyLen": 592
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 12,
+  "clicked": 10,
+  "btnNames": [
+   "‹ Vault",
+   "⬇ Load Live",
+   "▭ Ground",
+   "◥ Stairs",
+   "▤ High road",
+   "● Mote",
+   "✖ Foe",
+   "▲ Spike",
+   "✥ Move",
+   "⌫ Erase"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/nolmir/dev",
+  "W": 1280,
+  "loadMs": 16696,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 479,
+   "nCtrl": 16,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "896x504",
+    "672x379"
+   ],
+   "h1": "NOLMIR / crucible editor",
+   "bodyLen": 344
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 12,
+  "clicked": 10,
+  "btnNames": [
+   "THE ARENA",
+   "THE GAUNTLET",
+   "Wall",
+   "Floor",
+   "Gate",
+   "Portal",
+   "Spike",
+   "Guard",
+   "Watcher",
+   "Erase"
+  ],
+  "dead": [
+   "THE ARENA",
+   "Wall",
+   "Floor",
+   "Gate",
+   "Spike",
+   "Guard",
+   "Watcher",
+   "Erase"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: the server responded with a status of 404 ()",
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [
+   "404 GET /nolmir/sprites/shutter.png"
+  ],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/nolmir/sfx-lab",
+  "W": 1280,
+  "loadMs": 15431,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 20,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "NOLMIR · SFX VIBE LAB",
+   "bodyLen": 692
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 13,
+  "clicked": 10,
+  "btnNames": [
+   "▶ PLAY THE MONTAGE",
+   "♪ UI click",
+   "♪ planet / research",
+   "♪ can't afford",
+   "♪ guard shot",
+   "♪ champion bolt",
+   "♪ flood hit",
+   "♪ flood death",
+   "♪ mender heal",
+   "♪ level up"
+  ],
+  "dead": [
+   "▶ PLAY THE MONTAGE",
+   "♪ mender heal"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ }
+]

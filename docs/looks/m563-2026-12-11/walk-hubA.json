@@ -1,0 +1,371 @@
+[
+ {
+  "path": "/shimmer/dev",
+  "W": 1280,
+  "loadMs": 9458,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 442,
+   "nCtrl": 39,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "Live tools",
+   "bodyLen": 2908
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 2,
+  "clicked": 2,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K"
+  ],
+  "dead": [
+   "Shimmer Dev"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=terrain",
+  "W": 1280,
+  "loadMs": 22051,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 45,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "252x147"
+   ],
+   "h1": "",
+   "bodyLen": 2501
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 34,
+  "clicked": 12,
+  "btnNames": [
+   "1 Raise",
+   "2 Lower",
+   "3 Flatten",
+   "4 Smooth",
+   "5 Water",
+   "6 Dry",
+   "7 Falls",
+   "8 Void",
+   "9 Borders",
+   "10 Nodes",
+   "11 Settle",
+   "12 Paint"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=spirits",
+  "W": 1280,
+  "loadMs": 8424,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 330,
+   "nCtrl": 40,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "626x518"
+   ],
+   "h1": "",
+   "bodyLen": 685
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 23,
+  "clicked": 12,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Gallery",
+   "Fair events",
+   "Animate",
+   "Moves",
+   "Evolution",
+   "NORMAL"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=fair",
+  "W": 1280,
+  "loadMs": 8051,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 38,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "",
+   "bodyLen": 964
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 22,
+  "clicked": 12,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Gallery",
+   "Fair events",
+   "Animate",
+   "Moves",
+   "Evolution",
+   "CLASH"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=anim",
+  "W": 1280,
+  "loadMs": 14020,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 24,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1003x494"
+   ],
+   "h1": "The Animation Editor",
+   "bodyLen": 4146
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 8,
+  "clicked": 8,
+  "btnNames": [
+   "Target view",
+   "Side",
+   "Behind",
+   "Pause",
+   "Loop",
+   "1x",
+   "0.5x",
+   "0.25x"
+  ],
+  "dead": [
+   "Target view",
+   "Side",
+   "Behind",
+   "1x"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=moves",
+  "W": 1280,
+  "loadMs": 8099,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 330,
+   "nCtrl": 99,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "Moves",
+   "bodyLen": 2357
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 83,
+  "clicked": 12,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Gallery",
+   "Fair events",
+   "Animate",
+   "Moves",
+   "Evolution",
+   "Mana Pulse 40p"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=evolution",
+  "W": 1280,
+  "loadMs": 8054,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 677,
+   "nCtrl": 81,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "x 5x15",
+    "x 5x15",
+    "+ mod 27x14",
+    "x 5x15",
+    "x 5x15",
+    "+ mod 27x14",
+    "x 5x15",
+    "x 5x15",
+    "+ mod 27x14",
+    "x 5x15",
+    "x 5x15",
+    "+ mod 27x14",
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "Evolution",
+   "bodyLen": 1195
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 27,
+  "clicked": 12,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Gallery",
+   "Fair events",
+   "Animate",
+   "Moves",
+   "Evolution",
+   "x"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ }
+]

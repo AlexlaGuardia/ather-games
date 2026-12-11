@@ -1,0 +1,249 @@
+[
+ {
+  "path": "/shimmer/dev?mode=terrain",
+  "W": 1920,
+  "loadMs": 15707,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 47,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "desktop 50x14"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1584x1072",
+    "252x147"
+   ],
+   "h1": "",
+   "bodyLen": 2622
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 33,
+  "clicked": 0,
+  "btnNames": [],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=items",
+  "W": 1920,
+  "loadMs": 6254,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 2705,
+   "nCtrl": 168,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "448x448",
+    "480x320",
+    "32x32",
+    "128x128",
+    "296x3288",
+    "96x96",
+    "64x64",
+    "128x128",
+    "192x192"
+   ],
+   "h1": "Item Dev",
+   "bodyLen": 2464
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 140,
+  "clicked": 0,
+  "btnNames": [],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=anim",
+  "W": 1920,
+  "loadMs": 6803,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 24,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1643x743"
+   ],
+   "h1": "The Animation Editor",
+   "bodyLen": 4146
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 8,
+  "clicked": 0,
+  "btnNames": [],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=spirits",
+  "W": 1920,
+  "loadMs": 6494,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 50,
+   "nCtrl": 40,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "782x518"
+   ],
+   "h1": "",
+   "bodyLen": 685
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 21,
+  "clicked": 0,
+  "btnNames": [],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/move-bench",
+  "W": 1920,
+  "loadMs": 6952,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 201,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1314x518"
+   ],
+   "h1": "The Move Workbench",
+   "bodyLen": 18098
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 69,
+  "clicked": 0,
+  "btnNames": [],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/play3d/birth",
+  "W": 1920,
+  "loadMs": 6587,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 10,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "",
+   "bodyLen": 359
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 9,
+  "clicked": 0,
+  "btnNames": [],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ }
+]

@@ -1,0 +1,416 @@
+[
+ {
+  "path": "/shimmer/dev/blueprints",
+  "W": 1280,
+  "loadMs": 17016,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 20,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1280x525"
+   ],
+   "h1": "The Settlement Worktable",
+   "bodyLen": 1068
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 17,
+  "clicked": 8,
+  "btnNames": [
+   "WALLS",
+   "ERASE",
+   "DOOR",
+   "WINDOW",
+   "PAINT",
+   "GOLDWOOD",
+   "SHIMMEROAK",
+   "DAWNWOOD"
+  ],
+  "dead": [
+   "WALLS",
+   "GOLDWOOD"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED",
+   "Failed to load resource: the server responded with a status of 404 ()"
+  ],
+  "failed": [
+   "404 GET /shimmer/open/house-blueprints?id=trade-cook",
+   "404 GET /shimmer/open/house-blueprints?id=trade-alchemist",
+   "404 GET /shimmer/open/house-blueprints?id=trade-farmer",
+   "404 GET /shimmer/open/house-blueprints?id=trade-carpenter",
+   "404 GET /shimmer/open/house-blueprints?id=trade-digger",
+   "404 GET /shimmer/open/house-blueprints?id=trade-smith"
+  ],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/folk",
+  "W": 1280,
+  "loadMs": 12481,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 5,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1280x678"
+   ],
+   "h1": "The Folk Bench",
+   "bodyLen": 312
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 4,
+  "clicked": 4,
+  "btnNames": [
+   "IDLE",
+   "TALK",
+   "WAVE",
+   "orbit"
+  ],
+  "dead": [
+   "IDLE"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/sky",
+  "W": 1280,
+  "loadMs": 11340,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 7,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1280x800"
+   ],
+   "h1": "",
+   "bodyLen": 292
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 4,
+  "clicked": 4,
+  "btnNames": [
+   "Dawn",
+   "Day",
+   "Dusk",
+   "Night"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/keeper-body",
+  "W": 1280,
+  "loadMs": 9057,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 138,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "900x665"
+   ],
+   "h1": "The Keeper Body Bench",
+   "bodyLen": 1536
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 46,
+  "clicked": 8,
+  "btnNames": [
+   "Proportions",
+   "Doll vs Rayman (11-17)",
+   "Small / Broad",
+   "Small / Curved",
+   "Medium / Broad",
+   "Medium / Curved",
+   "Large / Broad",
+   "Large / Curved"
+  ],
+  "dead": [
+   "Proportions"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/moglins",
+  "W": 1280,
+  "loadMs": 14283,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 44,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1280x409"
+   ],
+   "h1": "The Moglin Bench",
+   "bodyLen": 1147
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 25,
+  "clicked": 8,
+  "btnNames": [
+   "Hazel",
+   "Sax",
+   "Yarrow",
+   "Fennel",
+   "Mallow",
+   "Honey-tan (ref)",
+   "Dust-fawn",
+   "Clay-tan"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/moglin-looks",
+  "W": 1280,
+  "loadMs": 7936,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 1,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1280x800"
+   ],
+   "h1": "",
+   "bodyLen": 13
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 0,
+  "clicked": 0,
+  "btnNames": [],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/friends",
+  "W": 1280,
+  "loadMs": 7481,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 1,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1280x800"
+   ],
+   "h1": "",
+   "bodyLen": 13
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 0,
+  "clicked": 0,
+  "btnNames": [],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/greg-blue",
+  "W": 1280,
+  "loadMs": 7730,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 1,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1280x800"
+   ],
+   "h1": "",
+   "bodyLen": 13
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 0,
+  "clicked": 0,
+  "btnNames": [],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/hands",
+  "W": 1280,
+  "loadMs": 14964,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 45,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "980x800"
+   ],
+   "h1": "The Hands Tuner",
+   "bodyLen": 1290
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 9,
+  "clicked": 8,
+  "btnNames": [
+   "Rest",
+   "Run",
+   "Jump",
+   "Cast",
+   "Hold",
+   "Hidden",
+   "Actions",
+   "Pause"
+  ],
+  "dead": [
+   "Rest"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ }
+]

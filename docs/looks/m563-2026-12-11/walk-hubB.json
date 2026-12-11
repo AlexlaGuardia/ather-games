@@ -1,0 +1,456 @@
+[
+ {
+  "path": "/shimmer/dev?mode=tools",
+  "W": 1280,
+  "loadMs": 8558,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 107,
+   "nCtrl": 34,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "Tools",
+   "bodyLen": 732
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 28,
+  "clicked": 10,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Tools",
+   "Alchemy",
+   "Farming",
+   "Resources"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=alchemy",
+  "W": 1280,
+  "loadMs": 8085,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 251,
+   "nCtrl": 50,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "64x64",
+    "32x32",
+    "32x32",
+    "32x32"
+   ],
+   "h1": "Alchemy",
+   "bodyLen": 7493
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 35,
+  "clicked": 10,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Tools",
+   "Alchemy",
+   "Farming",
+   "Resources"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=farming",
+  "W": 1280,
+  "loadMs": 8126,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 175,
+   "nCtrl": 42,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "32x32",
+    "64x64"
+   ],
+   "h1": "Farming",
+   "bodyLen": 1046
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 32,
+  "clicked": 10,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Tools",
+   "Alchemy",
+   "Farming",
+   "Resources"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=resources",
+  "W": 1280,
+  "loadMs": 8089,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 107,
+   "nCtrl": 36,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "32x32",
+    "32x32"
+   ],
+   "h1": "Resources",
+   "bodyLen": 2520
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 24,
+  "clicked": 10,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Tools",
+   "Alchemy",
+   "Farming",
+   "Resources"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=items",
+  "W": 1280,
+  "loadMs": 8080,
+  "loadErr": "",
+  "first": {
+   "hScroll": 136,
+   "vScroll": 2985,
+   "nCtrl": 168,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "448x448",
+    "480x320",
+    "32x32",
+    "128x128",
+    "296x3288",
+    "96x96",
+    "64x64",
+    "128x128",
+    "192x192"
+   ],
+   "h1": "Item Dev",
+   "bodyLen": 2464
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 144,
+  "clicked": 10,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Tools",
+   "Alchemy",
+   "Farming",
+   "Resources"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=skills",
+  "W": 1280,
+  "loadMs": 8038,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 193,
+   "nCtrl": 31,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "Skills",
+   "bodyLen": 555
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 11,
+  "clicked": 10,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Skills",
+   "Mana",
+   "Day/Night",
+   "x"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=mana",
+  "W": 1280,
+  "loadMs": 8028,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 1003,
+   "nCtrl": 49,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "Mana System",
+   "bodyLen": 864
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 10,
+  "clicked": 10,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Skills",
+   "Mana",
+   "Day/Night",
+   "»"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev?mode=daycycle",
+  "W": 1280,
+  "loadMs": 8025,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 268,
+   "nCtrl": 29,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "» 6x15"
+   ],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "Day/Night Cycle",
+   "bodyLen": 675
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 10,
+  "clicked": 10,
+  "btnNames": [
+   "Shimmer Dev",
+   "Search editors Ctrl K",
+   "World1",
+   "Spirits5",
+   "Craft5",
+   "Sim3",
+   "Skills",
+   "Mana",
+   "Day/Night",
+   "»"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ }
+]

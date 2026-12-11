@@ -1,0 +1,313 @@
+[
+ {
+  "path": "/shimmer/dev/anim",
+  "W": 1280,
+  "loadMs": 14430,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 24,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "1003x494"
+   ],
+   "h1": "The Animation Editor",
+   "bodyLen": 4140
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 8,
+  "clicked": 8,
+  "btnNames": [
+   "Target view",
+   "Side",
+   "Behind",
+   "Pause",
+   "Loop",
+   "1x",
+   "0.5x",
+   "0.25x"
+  ],
+  "dead": [
+   "Side",
+   "Behind",
+   "1x"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/move-bench",
+  "W": 1280,
+  "loadMs": 16614,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 201,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "674x446"
+   ],
+   "h1": "The Move Workbench",
+   "bodyLen": 18098
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 71,
+  "clicked": 10,
+  "btnNames": [
+   "Location",
+   "Projectile",
+   "Self ·",
+   "all",
+   "keeper",
+   "mana",
+   "storm",
+   "earth",
+   "water",
+   "neutral"
+  ],
+  "dead": [],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/sounds",
+  "W": 1280,
+  "loadMs": 15711,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 62314,
+   "nCtrl": 7054,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 3846,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "Game sounds",
+   "bodyLen": 89355
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 13,
+  "clicked": 10,
+  "btnNames": [
+   "all",
+   "needed",
+   "proposed",
+   "yay",
+   "nay",
+   "Play in game",
+   "YAY",
+   "NAY",
+   "Play",
+   "Pick"
+  ],
+  "dead": [
+   "all",
+   "Play in game",
+   "Play"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?",
+   "/shimmer/save-sound-vote"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/looks",
+  "W": 1280,
+  "loadMs": 12685,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 4768,
+   "nCtrl": 67,
+   "off": [],
+   "clipped": [],
+   "tiny": [
+    "? 2x12",
+    "? 2x12",
+    "? 2x12"
+   ],
+   "unlabeled": 9,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "Look review",
+   "bodyLen": 4844
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 7,
+  "clicked": 7,
+  "btnNames": [
+   "All (10)",
+   "Unreviewed (1)",
+   "Image only",
+   "Keep",
+   "Fix",
+   "Later",
+   "Kill"
+  ],
+  "dead": [
+   "All (10)",
+   "Later",
+   "Kill"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?",
+   "/shimmer/save-look-review"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/assets",
+  "W": 1280,
+  "loadMs": 12862,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 3987,
+   "nCtrl": 713,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 475,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [],
+   "h1": "Asset ledger",
+   "bodyLen": 4932
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 7,
+  "clicked": 7,
+  "btnNames": [
+   "First 30 min",
+   "all",
+   "needed",
+   "placeholder",
+   "art-locked",
+   "review",
+   "done"
+  ],
+  "dead": [
+   "all"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ },
+ {
+  "path": "/shimmer/dev/guns",
+  "W": 1280,
+  "loadMs": 16160,
+  "loadErr": "",
+  "first": {
+   "hScroll": 0,
+   "vScroll": 0,
+   "nCtrl": 81,
+   "off": [],
+   "clipped": [],
+   "tiny": [],
+   "unlabeled": 0,
+   "cut": 0,
+   "cutEx": [],
+   "canv": [
+    "980x800",
+    "380x250"
+   ],
+   "h1": "The Gun Tuner",
+   "bodyLen": 2538
+  },
+  "end": {
+   "hScroll": 0,
+   "off": []
+  },
+  "buttons": 23,
+  "clicked": 10,
+  "btnNames": [
+   "Today",
+   "Iron",
+   "Holo (1x)",
+   "Hip",
+   "Aim",
+   "Run",
+   "Fire",
+   "Pause",
+   "HIPwhere the gun rests",
+   "AIMin the sights"
+  ],
+  "dead": [
+   "Today",
+   "Iron",
+   "Hip"
+  ],
+  "clickIssues": [],
+  "errs": [],
+  "cons": [
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  "failed": [],
+  "blocked": [
+   "/cdn-cgi/rum?"
+  ]
+ }
+]
