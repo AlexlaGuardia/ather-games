@@ -23,6 +23,10 @@ export const ANCIENT_BR = 120 // world units: the Ancient's body (bead) radius (
 export const HEAD_ANG = -0.32 // world angle its head rests at
 export const HEAD_OFF = 2.2 // head (neck point) this many body radii outside the kill line: it rests up on its coils
 export const PEEK_D = 900 // a serpent's head this close to its head: one eye cracks open
+// M544 smalls (review: its mana marking's two cyan dots over the eyes read as OPEN EYES on a sleeper): asleep they burn
+// at this alpha; the peeking side's dot brightens with its eye
+export const BROW_SLEEP = 0.15
+export const browAlpha = (eye: number): number => BROW_SLEEP + (1 - BROW_SLEEP) * Math.max(0, Math.min(1, eye))
 export const BODY_CORE = '#2b2236' // (contrast table key kept: the old dark core, for the sheet's comparison)
 export const FIRST: Element = 'mana' // its first colour (palette call, Jin's; canon only says "shows only at the crest")
 export const ANCIENT_STAGE = 5 // radiant
@@ -220,7 +224,7 @@ export function drawCavernsFloor(ctx: CanvasRenderingContext2D, ox: number, oy: 
 
 
 // ── the Ancient ──────────────────────────────────────────────────────────────
-export interface CavernsFrame { radius: number; inner: number; centre: number; span: number; pts: number; headOnScreen: boolean; eye: number; headX: number; headY: number }
+export interface CavernsFrame { radius: number; inner: number; centre: number; span: number; pts: number; headOnScreen: boolean; eye: number; brow: number; headX: number; headY: number }
 let eyeOpen = 0, lastT = -1
 export let lastCaverns: CavernsFrame | null = null
 let bodyMemo: { radius: number; b: AncientBody } | null = null
@@ -242,12 +246,13 @@ export function drawAncient(
   const hx = body.x[0], hy = body.y[0]
   const near = !!head && Math.hypot(head.x - hx, head.y - hy) < PEEK_D
   eyeOpen = easeEye(eyeOpen, near, dt)
+  const brow: [number, number] = [browAlpha(eyeOpen), browAlpha(0)] // the peeking (hollow) side's dot brightens with its eye
   const cols = new Map<number, string>()
   // bead bi (drawSerpent's index: 0 = the bead behind the head = body index 1)
   const tint: SerpentTint = {
     bead: (bi) => { let c = cols.get(bi); if (!c) { c = bandColorAt(body.s[Math.min(N - 1, bi + 1)]); cols.set(bi, c) } return c },
     mark: (bi) => bandMarkAt(body.s[Math.min(N - 1, bi + 1)]),
-    glow: GLOW, head: HEAD_STOPS, crest: ELEM_COLOR[FIRST], eyes: [eyeOpen, 0],
+    glow: GLOW, head: HEAD_STOPS, crest: ELEM_COLOR[FIRST], eyes: [eyeOpen, 0], brow,
   }
   const base = { angle: 0, element: FIRST, skin: SKIN, isPlayer: true, hot: false, t, cw, ch, look: ANCIENT_LOOK, tint, nAll: N }
   let drawn = 0
@@ -279,7 +284,7 @@ export function drawAncient(
     drawSerpent(ctx, { ...base, pts: [sx, sy, B * z], angle: ang, head: true, tail: false })
   }
   ctx.restore()
-  lastCaverns = { radius, inner: G.inner, centre: G.centre, span: runs.length, pts: drawn, headOnScreen: onScreen, eye: +eyeOpen.toFixed(3), headX: hx, headY: hy }
+  lastCaverns = { radius, inner: G.inner, centre: G.centre, span: runs.length, pts: drawn, headOnScreen: onScreen, eye: +eyeOpen.toFixed(3), brow: +brow[0].toFixed(3), headX: hx, headY: hy }
   return lastCaverns
 }
 

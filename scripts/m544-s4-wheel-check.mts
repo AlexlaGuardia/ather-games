@@ -83,6 +83,24 @@ const labelClear = (p: Page) => p.evaluate(() => {
   for (let i = 0; i < labs.length; i++) for (let j = i + 1; j < labs.length; j++) if (hit(box(labs[i]), box(labs[j]))) bad.push(`${labs[i].textContent}~${labs[j].textContent}`)
   return { n: labs.length, bad }
 })
+// M544 smalls: the picked node's corner brackets never touch its own level pips (screen boxes of each bracket leg, stroke
+// included, vs each pip diamond's box); review s4f saw a pip sit on the lower legs
+const selPipClear = (p: Page, id: string) => p.evaluate((id) => {
+  ;(globalThis as unknown as { __name?: unknown }).__name ??= (f: unknown) => f
+  const mk = document.querySelector(`[data-vx-sel-mark="${id}"]`) as SVGGElement | null
+  const pips = [...document.querySelectorAll(`[data-vx-node="${id}"] [data-vx-pip]`)].map((e) => e.getBoundingClientRect())
+  if (!mk) return { pips: pips.length, legs: 0, touch: -1 }
+  const M = mk.getScreenCTM()!, hw = 1.5 * Math.hypot(M.a, M.b)
+  const legs: { x0: number; y0: number; x1: number; y1: number }[] = []
+  for (const path of mk.querySelectorAll('path')) {
+    const n = (path.getAttribute('d')!.match(/-?[\d.]+/g) ?? []).map(Number)
+    const q = [0, 2, 4].map((i) => new DOMPoint(n[i], n[i + 1]).matrixTransform(M))
+    for (let i = 0; i < 2; i++) legs.push({ x0: Math.min(q[i].x, q[i + 1].x) - hw, x1: Math.max(q[i].x, q[i + 1].x) + hw, y0: Math.min(q[i].y, q[i + 1].y) - hw, y1: Math.max(q[i].y, q[i + 1].y) + hw })
+  }
+  let touch = 0
+  for (const b of pips) for (const l of legs) if (b.left < l.x1 && l.x0 < b.right && b.top < l.y1 && l.y0 < b.bottom) touch++
+  return { pips: pips.length, legs: legs.length, touch }
+}, id)
 // s4f: the picked marker vs the can-buy face: no ring (unfilled circle) added to the picked node, a bracket shape instead
 const selMark = (p: Page, id: string) => p.evaluate((id) => {
   ;(globalThis as unknown as { __name?: unknown }).__name ??= (f: unknown) => f // tsx keepNames shim inside the page
@@ -237,6 +255,8 @@ try {
     ok(m.shape === 'bracket' && m.markCircles === 0 && m.oldRing === 0, `s4f: the picked marker is corner brackets, no ring (circles in it ${m.markCircles}, old rings ${m.oldRing})`)
     ok(m.haloFill !== 'none' && m.markStroke.toLowerCase() !== '#fff1d8', `s4f: a filled halo (${m.haloFill}) + panel-amber brackets (${m.markStroke}), not the can-buy white`)
     ok(m.rings === 0, `s4f: picking adds no ring around the cup (rings around picked ${m.state} shed 2: ${m.rings})`)
+    const sp = await selPipClear(p, 'shed:water:2')
+    ok(sp.pips === 3 && sp.legs === 8 && sp.touch === 0, `smalls: the picked node's brackets clear its 3 level pips (${sp.pips} pips, ${sp.legs} legs, ${sp.touch} touching)`)
     const lc = await labelClear(p)
     ok(lc.n === 4 && lc.bad.length === 0, `s4f mid: the 4 names clear of cups, pips, prices (${lc.n} names; ${lc.bad.join(' ') || 'clear'})`)
   }

@@ -126,12 +126,43 @@ const isFirst = (u: string) => {
   const r2 = recCtx()
   let h = C.drawAncient(r2.ctx, R, toX2, toY2, z, 10, cw, ch, cam2, null)
   ok('head on screen at its head', h.headOnScreen && h.eye < 0.05)
+  ok(`asleep: its brow dots burn dim (${h.brow})`, h.brow === C.BROW_SLEEP && C.BROW_SLEEP <= 0.2)
   const firstFills = r2.used.filter((u) => u.startsWith('fill:') && isFirst(u)).length
   ok(`its first colour shows at the crest: every stacked shed (${firstFills} fills)`, firstFills >= 2 * C.CREST_SHEDS)
   for (let i = 1; i <= 40; i++) h = C.drawAncient(recCtx().ctx, R, toX2, toY2, z, 10 + i * 0.05, cw, ch, cam2, cam2)
   ok(`a serpent near its head: the eye cracks open (${h.eye})`, h.eye > 0.6)
+  ok(`peeking: the open side's brow dot brightens with its eye (${h.brow})`, h.brow > 0.6 && Math.abs(h.brow - C.browAlpha(h.eye)) < 2e-3)
   for (let i = 1; i <= 60; i++) h = C.drawAncient(recCtx().ctx, R, toX2, toY2, z, 12 + i * 0.05, cw, ch, cam2, null)
   ok(`gone again: it closes (${h.eye})`, h.eye < 0.1)
+}
+// M544 smalls: tint.brow dims ONLY the mana marking's two dots over the eyes (both passes: dark under-dot + colour dot);
+// every other fill of the head is the same colour at the same alpha
+{
+  const recA = () => {
+    const used: string[] = []
+    let fill = '', alpha = 1
+    const grad = { addColorStop: () => undefined }
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get(_t, k) {
+        if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => grad
+        if (k === 'fill') return () => used.push(`${fill}@${alpha.toFixed(4)}`)
+        if (k === 'globalAlpha') return alpha
+        return () => undefined
+      },
+      set(_t, k, v) { if (k === 'fillStyle') fill = String(v); if (k === 'globalAlpha') alpha = Number(v); return true },
+    })
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, used }
+  }
+  const tint = { bead: () => '#8090a0', glow: '#ffffff', head: ['#ddd', '#bbb'] as [string, string], crest: ELEM_COLOR.mana, eyes: [0, 0] as [number, number] }
+  const base = { pts: [400, 300, 40], angle: 0, element: 'mana' as const, skin: { body: 'element', head: 'element', accent: 'element', bandLen: 1 } as never, isPlayer: true, hot: false, t: 1, cw: 800, ch: 600, head: true, tail: false }
+  const a = recA(), b = recA()
+  drawSerpent(a.ctx, { ...base, tint })
+  drawSerpent(b.ctx, { ...base, tint: { ...tint, brow: [0.15, 0.15] } })
+  const diff = a.used.map((u, i) => [u, b.used[i]]).filter(([x, y]) => x !== y)
+  const ratioOk = diff.every(([x, y]) => x.split('@')[0] === y.split('@')[0] && Math.abs(Number(y.split('@')[1]) / Number(x.split('@')[1]) - 0.15) < 1e-3)
+  ok(`brow dims exactly the 4 brow-dot fills, nothing else (${diff.length} changed, same length ${a.used.length === b.used.length})`, a.used.length === b.used.length && diff.length === 4 && ratioOk)
+  const c = recA(); drawSerpent(c.ctx, { ...base, tint: { ...tint, brow: [1, 1] } })
+  ok('brow [1, 1] = no brow', JSON.stringify(c.used) === JSON.stringify(a.used))
 }
 // the shared draw's default path is untouched by the tint options: the same calls with and without an empty tint-free call
 {

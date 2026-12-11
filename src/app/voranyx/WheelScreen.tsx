@@ -13,7 +13,7 @@ import { ELEMENTS, type Element } from './lib/voranyx'
 import { ELEM_COLOR, BLANK } from './lib/serpent'
 import { line, shedsLine, junctionFxKey, type LineKey } from './lib/lines'
 import { PAIR_KEY, ADJ, NODES, SHEDS, levelOf, maxLevel, otherOf, pairElements, quote, shedsOf, stageKey, JUNCTION_SEEDS, type WheelNode, type WheelState, type BuyRefusal } from './lib/wheel'
-import { layout, nodeState, nextCost, refusalCodes, payWith, levelText, unboughtFrac, autoView, labelSpots, LEGEND_WORDS, FACE, HIT_R, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
+import { layout, nodeState, nextCost, refusalCodes, payWith, levelText, unboughtFrac, autoView, labelSpots, LEGEND_WORDS, FACE, HIT_R, NODE_R, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
 
 // Signed lark 12-11f (lib/lines.ts) for the chrome + refusals; 12-11g for the legend chips.
 export const WHEEL_UI = {
@@ -167,13 +167,18 @@ export function NodeCup({ st, col, col2, lvl = 0, ml = 1, junction = false }: { 
 // can-buy face, which is a ring + pulse); the filled halo under it is drawn before the nodes
 const PANEL = '#ffa94a'
 const SEL_R = (id: string) => (NODES.get(id)!.kind === 'niche' ? 20 : 12)
-function SelMark({ id, p, r }: { id: string; p: Pt; r: number }) {
+// M544 smalls (review s4f: a level pip sat on the lower brackets' legs): when the node shows its level pips the lower
+// pair drops to SEL_PIP_Y, below the pips (a 7 px diamond centred at NODE_R + 7.5 reaches ~NODE_R + 13 with its edge),
+// so the brackets frame cup + pips with ~3 px of floor between, and never touch them
+const SEL_PIP_Y = NODE_R + 18
+function SelMark({ id, p, r, pips }: { id: string; p: Pt; r: number; pips: boolean }) {
   const c = r * 0.55
   return (
-    <g data-vx-sel-mark={id} data-shape="bracket" transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`} filter="url(#vxw-glow)" style={{ pointerEvents: 'none' }}>
-      {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => (
-        <path key={`${sx}${sy}`} d={`M${sx * r},${sy * (r - c)} L${sx * r},${sy * r} L${sx * (r - c)},${sy * r}`} fill="none" stroke={PANEL} strokeWidth={3} strokeLinecap="square" />
-      ))}
+    <g data-vx-sel-mark={id} data-shape="bracket" data-pips={pips ? '1' : undefined} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`} filter="url(#vxw-glow)" style={{ pointerEvents: 'none' }}>
+      {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+        const y = sy > 0 && pips ? SEL_PIP_Y : r
+        return <path key={`${sx}${sy}`} d={`M${sx * r},${sy * (y - c)} L${sx * r},${sy * y} L${sx * (r - c)},${sy * y}`} fill="none" stroke={PANEL} strokeWidth={3} strokeLinecap="square" />
+      })}
     </g>
   )
 }
@@ -380,7 +385,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
                     fill="#f0c898" stroke="#050201" strokeWidth={s.fl * 0.3} paintOrder="stroke">{s.text}</text>
                 </g>
               ))}
-              {sel && L.get(sel) && <SelMark id={sel} p={L.get(sel)!} r={SEL_R(sel) + 8} />}
+              {sel && L.get(sel) && <SelMark id={sel} p={L.get(sel)!} r={SEL_R(sel) + 8} pips={NODES.get(sel)!.kind !== 'niche' && !['locked', 'far'].includes(nodeState(w, sel))} />}
             </g>
           </svg>
           {/* s4d: zoom buttons (pinch + the mouse wheel zoom too) */}

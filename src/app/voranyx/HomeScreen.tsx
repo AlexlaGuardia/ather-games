@@ -116,10 +116,13 @@ function MemorialRow({ c, rank, open, onTap }: { c: MemorialCard; rank: number; 
         <span className="block tracking-[3px]" style={{ fontFamily: 'Georgia, serif', fontSize: rank === 1 ? 23 : 20, color: `color-mix(in srgb, ${col} 50%, white)`, textShadow: open ? `0 0 8px ${col}, 0 0 20px ${col}, 0 0 36px ${col}` : `0 0 8px ${col}, 0 0 18px ${col}80` }}>{c.name}</span>
         <span className="block mt-0.5 font-mono text-[11px]" style={{ color: '#f0dcc4b0' }}>{line('voranyx.card.peak')} {fmtScore(c.peak)} &nbsp; <span style={{ color: '#f0dcc480' }}>{shedsLine(c.sheds)}</span></span>
         {open && (
-          <span data-vx-mem-card className="block mt-2 pl-2.5 pt-1 text-[12px] leading-[1.7]" style={{ borderLeft: `1px solid ${GLOW}88`, color: '#f0dcc4c8', fontFamily: 'Georgia, serif', textShadow: `0 0 6px ${GLOW}55` }}>
+          // M544 smalls: the card runs on under the shed badge (the name column alone is ~200 px at 1280) and each fact is one
+          // unbroken line (review s4f: 'how it fell struck a sleeping / giant', 'runs / survived 2' wrapped mid-phrase)
+          <span data-vx-mem-card className="block mt-2 pl-2.5 pt-1 text-[12px] leading-[1.7] whitespace-nowrap" style={{ marginRight: c.sheds >= 1 ? -48 : 0, borderLeft: `1px solid ${GLOW}88`, color: '#f0dcc4c8', fontFamily: 'Georgia, serif', textShadow: `0 0 6px ${GLOW}55` }}>
             {c.stage && <span className="block tracking-[2px]" style={{ color: '#fff1de' }}>{line(c.stage as LineKey)}</span>}
             <span className="block"><span className="opacity-60">{line('voranyx.card.cause')}</span> <span data-vx-cause style={{ color: '#ffe2b8' }}>{line(CAUSE_KEY[c.cause] as LineKey)}</span></span>
-            <span className="block">{line('voranyx.card.time')} {dur(c.timeAlive)} &nbsp; {line('voranyx.card.runs')} {c.runs}</span>
+            <span className="block">{line('voranyx.card.time')} {dur(c.timeAlive)}</span>
+            <span className="block">{line('voranyx.card.runs')} {c.runs}</span>
             <span className="block opacity-60">{line('voranyx.card.dates')} {day(c.hatched)} / {day(c.fell)}</span>
           </span>
         )}
@@ -316,7 +319,7 @@ export default function HomeScreen({ acct, onHatch, onDive, onWheel }: {
       {/* ── the memorial: your fallen, ranked by peak length then sheds; tap a row = its card ── */}
       <div data-vx-memorial={acct.memorial.length} className="absolute inset-0 flex flex-col" style={{ display: view === 'memorial' ? undefined : 'none' }}>
         <div className="shrink-0 text-center pt-5 pb-2" style={{ fontSize: 24, fontWeight: 600, letterSpacing: 6, color: '#ffe2b8', textShadow: `0 0 10px ${GLOW}, 0 0 26px ${GLOW}88` }} data-vx-mem-title>{titleCase(HOME_LARK.memorial)}</div>
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 mx-auto w-full" style={{ maxWidth: 420 }}>
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 mx-auto w-full" style={{ maxWidth: 440 }}>
           {ranked.map((c, i) => <MemorialRow key={`${c.name}-${c.fell}`} c={c} rank={i + 1} open={openCard === i} onTap={() => setOpenCard(openCard === i ? null : i)} />)}
         </div>
         <button data-vx-mem-back onClick={() => { setView('nest'); setOpenCard(null) }} className="shrink-0 self-start m-3 text-[13px] tracking-[2px] hover:brightness-125" style={{ color: `${GOLD}c0`, textShadow: `0 0 8px ${GLOW}` }}>&larr; {HOME_LARK.nest}</button>
