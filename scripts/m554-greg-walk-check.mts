@@ -139,7 +139,6 @@ try {
   const s2 = (await GW()).said
   ok(!s2.includes('walk-wait') && !s2.includes('walk-wait2') && !s2.includes('walk-handoff'), `C: no wait-up, no handoff from far off (${JSON.stringify(s2)})`)
   // E at Bonn: her welcome opens, no stall
-  const promptTxt = () => p.evaluate(() => document.querySelector('[data-hud="prompt"],[data-prompt]')?.textContent ?? '') as Promise<string>
   await poll(async () => /Bonn/.test(await promptTxt()), 20000)
   await p.keyboard.press('e')
   ok(await poll(async () => !!(await bubble()), 15000), `C: E at Bonn opens her talk ("${(await bubble())?.slice(0, 60)}")`)
