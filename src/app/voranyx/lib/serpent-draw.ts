@@ -43,11 +43,12 @@ export interface SerpentTint {
 }
 
 const LONG_BODY = 120 // beads: past this the glows are plain strokes, not blurs
-const AURA_BEADS = 60 // M556 s1: the beads behind the head a big worm's aura lights; s3: 90 -> 60, plain strokes (the s2 disks every 13th read scalloped)
+const AURA_BEADS = 48 // M556 s1: the beads behind the head a big worm's aura lights; s3: 90 -> 60, plain strokes (the s2 disks every 13th read scalloped); s4: 48, soft stamps
+const AURA_STEP = 4 // s4 (edesk fps): an aura stamp every 4th bead (~1.1 bw apart at run spacing, under the 1.2-1.45 bw reach: no ripple)
 // s4: the aura's falloff (offset from the spine as a share of auraR -> the colour's alpha): bright at the spine, ~0.6 at
 // the body's edge, 0 at auraR; and the head stamp's alpha (stamps overlap ~3 deep, each fainter tailward)
 const AURA_STOPS: readonly (readonly [number, number])[] = [[0, 1], [0.3, 0.8], [0.55, 0.42], [0.78, 0.14], [1, 0]]
-const AURA_A = 0.16
+const AURA_A = 0.2
 const GLOW_R = 0.62, GLOW_A = 0.2 // s4: the short-body soft glow reaches 0.62 x the old stroke width from the spine (about where its hard edge sat + a fade)
 function spinePath(ctx: CanvasRenderingContext2D, pts: number[], step = 1) {
   ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
@@ -98,18 +99,18 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
     if (S.aura > 0) {
       // M556 s4: a SOFT falloff (review s3: three nested strokes read as hard-edged stacked slabs): one radial gradient,
       // the serpent's own colour at the spine fading smoothly to 0 at auraR body widths, stamped (a square fill, the
-      // gradient is clear at its corners) on every 3rd bead of the front AURA_BEADS. Stamps overlap ~3 deep, so the edge
+      // gradient is clear at its corners) on every AURA_STEP-th bead of the front AURA_BEADS. Stamps overlap ~2-3 deep, so the edge
       // is the gradient's own, never a contour; each stamp is fainter tailward, so the light fades along the body with
       // no step. Off-screen stamps are skipped.
       const m = Math.min(n - 1, AURA_BEADS)
-      softStamps(ctx, pts, m, bw * S.auraR, lighten(acc, 0.2), cw, ch, (i) => { const f = 1 - i / (m + 3); return Math.min(1, AURA_A * S.aura * f * f) })
+      softStamps(ctx, pts, m, AURA_STEP, bw * S.auraR, lighten(acc, 0.2), cw, ch, (i) => { const f = 1 - i / (m + AURA_STEP); return Math.min(1, AURA_A * S.aura * f * f) })
       F?.push('aura')
     }
     // M556 s2: round ends (a butt cap left a hard rectangle past the head and the tail)
     // s4: on a short body (the sheet, a small big worm: <= LONG_BODY beads, so <= 41 stamps) the glow is the same soft
     // falloff along the whole body, not a hard-edged wide stroke (it read as a slab on the sheet); a long body's glow
     // brightens its own halo stroke below (no extra fill)
-    if (!long0) softStamps(ctx, pts, n - 1, bw * S.glow * GLOW_R, lighten(acc, 0.25), cw, ch, () => GLOW_A)
+    if (!long0) softStamps(ctx, pts, n - 1, 3, bw * S.glow * GLOW_R, lighten(acc, 0.25), cw, ch, () => GLOW_A)
     ctx.lineJoin = join
     F?.push('glow')
     if (S.trail > 0 && n >= 8 && d.tail !== false) { drawTrail(ctx, pts, n, S.trail, lighten(acc, 0.45), d.t, cw, ch); F?.push('trail') }
@@ -305,14 +306,14 @@ function drawHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: numb
 }
 
 // M556 s4: soft light along the spine: one radial gradient (col at the spine -> alpha 0 at R, AURA_STOPS) filled as a
-// square on every 3rd bead 0..m (the gradient is clear at the corners), alpha(i) per stamp; off-screen stamps skipped
-function softStamps(ctx: CanvasRenderingContext2D, pts: number[], m: number, R: number, col: string, cw: number, ch: number, alpha: (i: number) => number) {
+// square on every step-th bead 0..m (the gradient is clear at the corners), alpha(i) per stamp; off-screen stamps skipped
+function softStamps(ctx: CanvasRenderingContext2D, pts: number[], m: number, step: number, R: number, col: string, cw: number, ch: number, alpha: (i: number) => number) {
   const c = col.replace('rgb(', 'rgba(')
   const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, R)
   for (const [o, k] of AURA_STOPS) gr.addColorStop(o, c.replace(')', `,${k})`))
   ctx.fillStyle = gr
   let ox = 0, oy = 0
-  for (let i = 0; i <= m; i += 3) {
+  for (let i = 0; i <= m; i += step) {
     const x = pts[i * 3], y = pts[i * 3 + 1]
     if (x < -R || x > cw + R || y < -R || y > ch + R) continue
     ctx.translate(x - ox, y - oy); ox = x; oy = y
