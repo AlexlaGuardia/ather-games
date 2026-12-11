@@ -5,8 +5,9 @@
 //   A. fresh /magi: ★ the OFFER card (signed words); the lobby Triad / How to Play lines = the signed text
 //   B. Learn: the 8 steps, each ★ shows its signed hint, ★ a wrong tap does nothing (step + hand unchanged), ★ the right
 //      tap advances; the regulars' lap is scripted; the hand ends calling Magi for ★ 90; Done -> the ★ end card
-//   C. the end card -> lobby with Free picked, ★ purse unchanged, no Marks line on the tally; reload -> ★ no offer
-//   D. the lobby Learn button ★ replays; Skip mid-lesson -> lobby, still no offer
+//   C. the end card -> home (hub b since M503 s6) with Free picked, ★ purse unchanged, no Marks line on the tally; reload -> ★ no offer
+//   D. the home menu's Learn ('How to play') ★ replays; Skip mid-lesson -> home, still no offer
+//   (12-11 re-aim: the lobby's signed Triad / How to Play lines are read on the Full lobby, /magi?home=0, at the end of E)
 //   E. a second fresh storage: Skip on the offer -> ★ done, reload -> no offer        0 page errors.
 //   npx tsx scripts/m401-magi-tutorial-check.mts [--url https://ather.games] [--out dir] [--leg phone|desktop|both]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
@@ -62,7 +63,10 @@ const hintText = (p: Page) => p.$eval('[data-testid="magi-coach-hint"] p', e => 
 const handLen = (p: Page) => p.$$eval('[data-testid="magii-hand-card"]', es => es.length)
 const myDiscards = (p: Page) => p.$eval('[data-testid="magii-my-discard"]', e => Number(e.getAttribute('data-count'))).catch(() => -1)
 const pending = (p: Page) => p.$eval('[data-testid="magii-pending-card"]', e => e.getAttribute('data-card')).catch(() => null)
-const purseText = (p: Page) => p.evaluate(() => [...document.querySelectorAll('p')].map(e => e.textContent ?? '').find(t => /in your purse|play coins/.test(t)) ?? '')
+// M503 s6 (12-09): /magi opens on hub b, not the old lobby: the purse is the hub's top-bar chip (the same wallet.marks the
+// old lobby's 'play coins' line showed), the buy-in is the hub's Stakes row, Learn sits in the hub menu ('How to play').
+const purseText = (p: Page) => p.$eval('[data-magi-home] [data-home-purse]', e => e.getAttribute('data-home-purse') ?? '').catch(() => '')
+const HOME = '[data-magi-home] [data-home-stakes]'
 const bodyFlat = (p: Page) => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))
 const atStep = async (p: Page, id: string, label: string, ms = 20000) => {
   const got = await poll(async () => (await stepNow(p)) === id, ms)
@@ -123,11 +127,7 @@ const S = DESK ? {
   ok(offer.includes(TUTORIAL_COPY['offer.title']) && offer.includes(TUTORIAL_COPY['offer.body']) && offer.includes(TUTORIAL_COPY['offer.learn']) && offer.includes(TUTORIAL_COPY['offer.skip']),
     `offer card = signed words: "${offer}"`)
   await p.screenshot({ path: `${out}/a-offer.png` })
-  const lobby = await bodyFlat(p)
-  ok(lobby.includes('Triad (40 pts): 3 cards, same element, rune and spirit'), '★ lobby Triad line = signed lobby.triad')
-  ok(lobby.includes('Triad (40 pts) — 3 identical cards (same element, rune and spirit)') && lobby.includes('Spectrum (25 pts) — same element and rune, 3 different spirits'),
-    'How to Play Triad + Spectrum lines = signed')
-  ok(!lobby.includes('Same spirit × 3'), 'the old Triad line is gone')
+  // (the lobby's signed Triad / How to Play lines live on the Full lobby, ?home=0, since M503 s6: asserted in E)
   await sleep(2500)   // the one-time welcome stake lands
   const purse0 = await purseText(p)
 
@@ -204,9 +204,9 @@ const S = DESK ? {
   ok(end.includes(TUTORIAL_COPY['end.title']) && end.includes(TUTORIAL_COPY['end.body']) && end.includes(TUTORIAL_COPY['end.button']), `end card = signed words: "${end}"`)
   await p.screenshot({ path: `${out}/c-end.png` })
   await tap(p, '[data-testid="magi-tut-end-play"]')
-  ok(await poll(() => has(p, '[data-magi-stakes]')), 'end card -> the lobby')
-  const free = await p.$eval('[data-stake="0"]', e => e.className).catch(() => '')
-  ok(/border-gold\b/.test(free), 'Free is the picked buy-in')
+  ok(await poll(() => has(p, HOME)), 'end card -> the home (hub b)')
+  const free = await p.$eval(`${HOME} [data-stake="0"]`, e => e.className).catch(() => '')
+  ok(/border-\[#f2b632\]/.test(free), 'Free is the picked buy-in')
   await sleep(1500)
   const purse1 = await purseText(p)
   ok(purse0 !== '' && purse1 === purse0, `★ purse unchanged: "${purse0}" -> "${purse1}"`)
@@ -216,15 +216,15 @@ const S = DESK ? {
   ok(!(await has(p, '[data-testid="magi-tut-offer"]')), '★ reload after finishing: no offer')
 
   // D. Learn replays; Skip mid-lesson
-  await p.$eval('[data-testid="magi-tut-learn"]', e => e.scrollIntoView({ block: 'center' })).catch(() => {})
-  await tap(p, '[data-testid="magi-tut-learn"]')
+  await tap(p, '[data-home-menubtn]')                       // the hub menu's 'How to play' = the old lobby Learn button
+  await tap(p, '[data-home-menu-item="learn"]')
   await atStep(p, 'cards', 'replay 1')
   await tapIn(p, S.triad)
   await tap(p, '[data-testid="magi-coach-next"]')
   await atStep(p, 'draw', 'replay 3')
   await p.screenshot({ path: `${out}/d-replay.png` })
   await tap(p, '[data-testid="magi-coach-skip"]')
-  ok(await poll(() => has(p, '[data-magi-stakes]')), '★ Skip mid-lesson -> the lobby')
+  ok(await poll(() => has(p, HOME)), '★ Skip mid-lesson -> the home (hub b)')
   ok((await purseText(p)) === purse0, 'purse still unchanged after the replay')
   await p.reload({ waitUntil: 'networkidle2', timeout: 90000 })
   await sleep(5000)
@@ -245,6 +245,14 @@ const S = DESK ? {
   await sleep(5000)
   ok(!(await has(p, '[data-testid="magi-tut-offer"]')), '★ reload after Skip: no offer')
   await p.screenshot({ path: `${out}/e-after-skip.png` })
+  // the Full lobby (?home=0, kept reachable by M503 s6) still carries the signed Triad / How to Play lines
+  await p.goto(`${url}/magi?home=0`, { waitUntil: 'networkidle2', timeout: 90000 })
+  await poll(() => has(p, '[data-magi-stakes]'))
+  const lobby = await bodyFlat(p)
+  ok(lobby.includes('Triad (40 pts): 3 cards, same element, rune and spirit'), '★ lobby Triad line = signed lobby.triad')
+  ok(lobby.includes('Triad (40 pts) — 3 identical cards (same element, rune and spirit)') && lobby.includes('Spectrum (25 pts) — same element and rune, 3 different spirits'),
+    'How to Play Triad + Spectrum lines = signed')
+  ok(!lobby.includes('Same spirit × 3'), 'the old Triad line is gone')
   await ctx.close()
 }
 }

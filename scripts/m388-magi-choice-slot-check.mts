@@ -61,11 +61,12 @@ try {
   if (phone) { await p.setUserAgent(UA_PHONE); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }) }
   else await p.setViewport({ width: 1280, height: 800 })
   await p.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
-  await p.waitForFunction(() => /Sit Down/.test(document.body.innerText), { timeout: 30000 }).catch(() => {})
+  // 12-11 re-aim: /magi opens on hub b since M503 s6 (no 'Sit Down'): pick the Free buy-in, then the home's Play deals the
+  // same solo table with the regulars (as scripts/m543-magi-cozy-check.mts)
+  const play = await p.waitForSelector('[data-magi-home] [data-home-play]', { timeout: 30000 }).catch(() => null)
   await sleep(1000)
-  for (const el of await p.$$('button')) {
-    if (/Sit Down/.test(await el.evaluate(e => e.textContent ?? ''))) { await el.evaluate(e => e.scrollIntoView({ block: 'center' })); phone ? await el.tap() : await el.click(); break }
-  }
+  if (await p.$('[data-magi-home] [data-stake="0"]')) await p.click('[data-magi-home] [data-stake="0"]')
+  if (play) { await play.evaluate(e => e.scrollIntoView({ block: 'center' })); phone ? await play.tap() : await play.click() }
 
   // 1. draw -> the card waits in the choice slot, not the hand
   ok(await waitMyTurn(p), 'my turn comes round')

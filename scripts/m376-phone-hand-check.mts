@@ -35,11 +35,12 @@ try {
   await p.setUserAgent(UA)
   await p.setViewport({ width: W, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
   await p.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
-  await p.waitForFunction(() => /Sit Down/.test(document.body.innerText), { timeout: 30000 }).catch(() => {})
-  await sleep(1200)
-  for (const el of await p.$$('button')) {
-    if (/Sit Down/.test(await el.evaluate(e => e.textContent ?? ''))) { await el.evaluate(e => e.scrollIntoView({ block: 'center' })); await el.tap(); break }
-  }
+  // 12-11 re-aim: /magi opens on hub b since M503 s6 (no 'Sit Down'): pick the Free buy-in, then the home's Play deals the
+  // same solo table with the regulars (as scripts/m543-magi-cozy-check.mts)
+  const play = await p.waitForSelector('[data-magi-home] [data-home-play]', { timeout: 30000 }).catch(() => null)
+  await sleep(1000)
+  if (await p.$('[data-magi-home] [data-stake="0"]')) await p.click('[data-magi-home] [data-stake="0"]')
+  if (play) { await play.evaluate(e => e.scrollIntoView({ block: 'center' })); await play.tap() }
   const table = await p.waitForSelector('[data-testid="m376-phone-table"]', { timeout: 30000 }).then(() => true, () => false)
   ok(table, 'the phone table is up')
   await sleep(1200)
