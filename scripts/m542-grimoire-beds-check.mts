@@ -98,7 +98,8 @@ try {
   await shot('c-party')
   // s3 (review 12-11): no stray rule above 'Party' in the grimoire's party view
   const rule = await p.evaluate(() => { const e = document.querySelector('[data-grimoire-v2] [data-roster]'); return e ? getComputedStyle(e).borderTopWidth + ' ' + getComputedStyle(e).borderTopStyle : 'none' })
-  ok(/^0px|none$/.test(rule) && !rule.includes('solid'), `3. s3: no divider line above 'Party' in the party view (border-top: ${rule})`)
+  ok(rule === 'none' || parseFloat(rule) === 0 || rule.endsWith(' none'),   // a 0 px border is no line (preflight sets 'border: 0 solid')
+     `3. s3: no divider line above 'Party' in the party view (border-top: ${rule})`)
   // 4. the empty bed
   ok(await click('[data-bed-orb="pc"]'), '4. clicked orb 3')
   s = await state()
