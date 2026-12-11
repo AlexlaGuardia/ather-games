@@ -148,7 +148,7 @@ import { useSpiritsDev } from './spirit-model'   // M123: Greg's grimoire hand-o
 import { loadTut, saveTut, freshTut, TUT_EVENT, gift as tutGift, allHeard, tessPacket, type Tut, type Gift as TutGift } from './glade-tutorial'
 import { gardenOpen, foldOffered, foldNode, buyPick, FOLD_TEXT, type FoldStep } from './garden-fold'   // M71 s1: Greg folds the first garden
 import { mapUnlock, mapToggleOpen } from './map-unlock'   // M403 s1: the fold map's toggle + places open in story order
-import { friendStart, friendNode, nodeBeside, guideTalks, isGuideId, FRIEND_NAME, moglinPrompt, GARDEN_FRIENDS, type FriendCursor, type GardenFriend, type Talker } from './glade-friend-talk'   // M68 s3a
+import { friendStart, friendNode, nodeBeside, guideTalks, isGuideId, FRIEND_NAME, moglinPrompt, gregPrompt, GARDEN_FRIENDS, type FriendCursor, type GardenFriend, type Talker } from './glade-friend-talk'   // M68 s3a
 import { line as gladeLine } from './glade-tutorial-lines'
 import { endFirstSteps, peekFirstSteps, skipTried } from './glade-tutorial'   // M72: skipTried = the skip path's tool quests' try step
 import { firstStepsHello } from './glade-greg-talk'
@@ -1767,7 +1767,7 @@ function AtherSliceGame() {
         : tourRef.current?.talk ? null   // M32: Greg is talking at a stop; E answers him, nothing else
         : n?.kind === 'gate' ? ((zone.kind === 'glade' && tutGuide().on) || (zone.kind === 'wilds' && n.id && gateUse({ id: n.id, open: true }, spineNow()) === 'glade') ? 'E · the gate' : 'E · the gate (fold map)')   // M251 s2; M399 FIX: Brightstead's gate straight back
         : n?.kind === 'chordstone' ? 'E · the Chordstone'   // M188 s2
-        : n?.kind === 'greg' ? 'E · Gregory (buy ground)'
+        : n?.kind === 'greg' ? gregPrompt(!!getSpine() && !getSpine()!.done)   // M553 N1: on the spine E opens a talk, say so
         : n?.kind === 'gfennel' ? moglinPrompt('fennel') : n?.kind === 'fennel' ? 'E · Fennel'
         : n?.kind === 'gpad' ? gpadPrompt(n.pad)   // M404 s1
         : n?.kind === 'spirit' && handFeedOf(heldRef.current, n) ? DISH_UI.handFeed(itemDef(heldRef.current!).name)   // M240: a dish in hand feeds her

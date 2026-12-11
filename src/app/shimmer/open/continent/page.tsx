@@ -1977,11 +1977,11 @@ function ContinentRideGame() {
   const track = useRef<Track>({ x: 0, z: 0, yaw: 0 })
   const mapState = useMemo(() => (R ? makeMapState(R) : null), [R])
   const [showMap, setShowMap] = useState(false)
-  // M402 s3: T10 heard: Gale Haven uncovered on the Nyx map (the walked-ground bitmap, a SEE_M disc round the town), the map opens
+  // M402 s3: T10 heard: Gale Haven uncovered on the Nyx map (the walked-ground bitmap, a SEE_M disc round the town)
   galeRef.current = () => {
     const g = R?.meta.places.find(p => p.id === GALE_HAVEN_ID)
     if (mapState && g) { reveal(mapState, g.x, g.z); persist(mapState) }
-    setShowMap(true); hudSay(T10_MAP, 'item')
+    hudSay(T10_MAP, 'item')   // BETA M553 F3 (walks 3-7): uncovered, NOT opened: the map opens on M / the minimap, never by itself
   }
   useEffect(() => {
     if (!mapState) return

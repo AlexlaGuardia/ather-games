@@ -95,7 +95,7 @@ ok(KEEPER_KEY_SPECS.some(s => s.base === HUD_TIPS_KEY && !s.worldTied), 'HUD_TIP
 ok(!guideHoldsTips({ on: false, beat: null }), 'no guide up: no hold')
 ok(guideHoldsTips({ on: true, beat: 'spine:course-start' }), 'the course-start trail holds')
 ok(guideHoldsTips({ on: true, beat: 'spine:course' }), 'a timed course run holds')
-ok(guideHoldsTips({ on: true, beat: 'wake' }), 'a tutorial-director beat holds')
+for (const b of ['wake', 'walk', 'bonn', 'tour-hazel', 'greg-talk']) ok(!guideHoldsTips({ on: true, beat: b }), `M553 N2: a tutorial-director beat (${b}) does not hold: after Greg's talks the tour's beats stood for good and the chip tips never came`)
 for (const b of ['spine:veyra', 'spine:yard', 'spine:mailbox', 'spine:courser', 'spine:greg']) ok(!guideHoldsTips({ on: true, beat: b }), `the spine's later trail (${b}) does not hold: the tips can show after the course-start guide`)
 
 // wiring

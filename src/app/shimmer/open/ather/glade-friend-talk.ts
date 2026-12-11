@@ -27,7 +27,12 @@ export const FRIEND_BYE: Readonly<Record<GardenFriend, string>> = { otto: 'Later
 /** M168: a Glade Moglin's E prompt (signed by Alex, canon batch 11-25a, athernyx 7999693: 'E · talk to {NAME}'). A phone's button keeps 'use'. */
 const TALK_NAME: Readonly<Record<string, string>> = { hazel: FRIEND_NAME.hazel, sax: FRIEND_NAME.sax, yarrow: FRIEND_NAME.yarrow, mallow: FRIEND_NAME.mallow, fennel: 'Fennel' }
 export const moglinPrompt = (id: string): string | null => { const n = TALK_NAME[id.split(':').pop()!]; return n ? `E · talk to ${n}` : null }
-export const friendBye = (f: Talker) => (isGuideId(f) ? ASK.bye : FRIEND_BYE[f])
+/** M553 N1 (walk 7): Greg's E prompt. While the spine leads (a talk is what E opens: 'Talk to Greg.', the hub, the handoff) it is
+ *  the Moglins' signed talk form with his signed nameplate; off the spine it stays the old shop label. Form reused, @lark to confirm. */
+export const GREG_TALK_PROMPT = `E · talk to Greg`
+export const GREG_SHOP_PROMPT = 'E · Gregory (buy ground)'
+export const gregPrompt = (spineLeads: boolean): string => (spineLeads ? GREG_TALK_PROMPT : GREG_SHOP_PROMPT)
+export const friendBye =(f: Talker) => (isGuideId(f) ? ASK.bye : FRIEND_BYE[f])
 export const guideTalks = guideDue
 
 /** How near a placed tutorial node must stand for its friend to call it "beside" them (m). Dial. */

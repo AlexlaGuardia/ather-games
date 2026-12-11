@@ -65,7 +65,7 @@ try {
   await A('gladeAt', hop.x, hop.z, hop.yaw); await sleep(1500)
   // like a player: press E once his prompt is up (the set-down's veil ignores keys until it lifts, and shows no prompt meanwhile)
   const promptTxt = () => p.evaluate(() => document.querySelector('[data-hud="prompt"],[data-prompt]')?.textContent ?? '') as Promise<string>
-  const pressE = async () => { if (await optsUp()) console.log('  (WARN: Options up before E)'); await poll(async () => /Gregory/.test(await promptTxt()), 20000); const n0 = await A('near'); await p.keyboard.press('e'); return n0 }
+  const pressE = async () => { if (await optsUp()) console.log('  (WARN: Options up before E)'); await poll(async () => /Greg/.test(await promptTxt()), 20000); const n0 = await A('near'); await p.keyboard.press('e'); return n0 }
   console.log(`  (set down ${G0 ? Math.hypot(G0.x - hop.x, G0.z - hop.z).toFixed(2) : '?'} m off Greg)`)
   // Greg's act-4 talk: T11 opens by itself on a gate arrival; on a plain load E at Greg opens it
   if (!(await poll(async () => (await scene()) === T11_SCENE, 12000))) { await A('open', 'greg'); await poll(async () => (await scene()) === T11_SCENE, 20000) }

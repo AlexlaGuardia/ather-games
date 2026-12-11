@@ -100,7 +100,7 @@ export function WalkLayer({ block, ready, calm = true, onEnd, skill = null }: { 
       {s.card && (
         <div data-walk-card style={{ position: 'absolute', right: MOREL_BUBBLE_AT.right, bottom: `calc(${MOREL_BUBBLE_AT.bottom} + 64px)`,   /* just above Morel's ammo counter (Alex 12-01) */ background: H.paperHi, color: H.ink, borderRadius: 14,
           padding: '14px 22px', boxShadow: `0 0 0 2px ${H.ember}, 0 10px 30px rgba(0,0,0,.35)`, display: 'flex', alignItems: 'center', gap: 12, ...hearthDisplay, fontSize: 22, fontWeight: 700 }}>
-          <span><CapText text={cardText(s.card, keyName(keyFor(getKeymap(), s.cardKey ?? '')))} /></span>   {/* M552 N6: quoted key = a cap */}
+          <span><CapText text={cardText(s.card, keyName(keyFor(getKeymap(), s.cardKey ?? '')))} /></span>{/* M552 N6: quoted key = a cap; M553: no text between the span and this comment (it rendered 3 spaces) */}
         </div>
       )}
       {s.line && (
