@@ -90,6 +90,7 @@ try {
   const grid = await p.evaluate(() => { const e = document.querySelector('[data-bed-spirit]')?.parentElement; if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: 120 } })
   if (grid) try { await p.screenshot({ path: `${out}/a-bed-cells-3x.png`, type: 'png', clip: { x: grid.x - 6, y: grid.y - 6, width: 200, height: grid.h, scale: 3 } }) } catch { /* slow frame */ }
   // 2. the party view: a model icon on every row
+  ok(await click('[data-bed-orb="pb"]'), '2. clicked bed orb 2 (the Bat\'s bed)')
   ok(await click('[data-bed-spirit="pb"]'), '2. clicked the Bat on the bed grid -> the party view')
   await poll(async () => (await imgs('[data-roster-icon]')).length === 3 && (await imgs('[data-roster-icon]')).every(i => i.w > 0), 10000)
   const ros = await imgs('[data-roster-icon]'); console.log('   party', JSON.stringify(ros))
