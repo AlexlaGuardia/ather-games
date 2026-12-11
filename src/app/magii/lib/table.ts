@@ -40,6 +40,8 @@ export type TableMove =
   | { kind: 'draw-discard'; targetId: number }
   | { kind: 'discard'; cardIdx: number }
   | { kind: 'call' }
+  /** M543 s2: a set chat line (lib/table-chat id). Changes nothing on the table: reduceMove skips it. */
+  | { kind: 'chat'; say: string }
 
 export interface StampedMove {
   seq: number
@@ -67,6 +69,8 @@ export interface TableSession {
   dealer: number | null
   /** Moves in server order. Append-only within a generation; reset on a new deal. */
   moves: StampedMove[]
+  /** M543 s2: the last seq that arrived as HISTORY (the welcome replay); anything above it arrived live. */
+  historySeq: number
   connected: boolean
   full: boolean
   /** Submit your own move. It applies when the server echoes it, never before. */
@@ -96,6 +100,7 @@ export function useTable(
   const [roster, setRoster] = useState<SeatInfo[]>(EMPTY)
   const [dealer, setDealer] = useState<number | null>(null)
   const [moves, setMoves] = useState<StampedMove[]>([])
+  const [historySeq, setHistorySeq] = useState(0)
   const [connected, setConnected] = useState(false)
   const [full, setFull] = useState(false)
   const wsRef = useRef<WebSocket | null>(null)
@@ -147,6 +152,7 @@ export function useTable(
           setRoster(msg.roster ?? EMPTY)
           setDealer(msg.dealer ?? null)
           setMoves(msg.log ?? [])
+          setHistorySeq(msg.log?.length ? msg.log[msg.log.length - 1].seq : 0)
           setFull(false)
         } else if (msg.type === 'table_roster') {
           setRoster(msg.roster ?? EMPTY)
@@ -174,6 +180,7 @@ export function useTable(
           setSeed(msg.seed ?? null)
           if (msg.collection) setCollection(msg.collection)
           setMoves([])
+          setHistorySeq(0)
         } else if (msg.type === 'table_full') {
           // Four chairs is the design, not a limit to route around. Say so and stay off.
           setFull(true)
@@ -220,7 +227,7 @@ export function useTable(
     ws.send(JSON.stringify({ type: 'table_reset', gen: genRef.current }))
   }, [])
 
-  return { seat, seed, collection, sleeve, gen, roster, dealer, moves, connected, full, send, sendFor, dealAgain }
+  return { seat, seed, collection, sleeve, gen, roster, dealer, moves, historySeq, connected, full, send, sendFor, dealAgain }
 }
 
 /**

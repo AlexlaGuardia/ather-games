@@ -15,6 +15,7 @@ import {
   drawFromDeck, drawFromDiscard, discardCard, callMagii,
 } from './lib/engine'
 import { useTable, reduceMove, tableSeats, type TableMove } from './lib/table'
+import { TableChat } from './table-chat'
 import { useQuickMatch } from './lib/quick-client'
 import { QM_LINES } from './lib/quick-match'
 import { TavernsPanel } from './taverns-panel'
@@ -174,7 +175,8 @@ export default function MagiiPage() {
   // same table as everyone else.
   const gameState: GameState | null = useMemo(
     () => (netMode ? (net ? applySeats(net.state, seats) : null) : soloState),
-    [netMode, net, seats, soloState],
+    // keyed on the STATE, not the wrapper: a chat move (M543 s2) bumps `applied` and leaves the table as it was
+    [netMode, net?.state, seats, soloState],
   )
 
   // The table remembers the deal it is playing, for a bug report or to sit down at it again.
@@ -542,9 +544,14 @@ export default function MagiiPage() {
 
   // A friend's move should read on the table the same way a regular's does. Driven off the
   // relayed log rather than off whoever made the move, so it works for every seat but yours.
+  // M543 s2: a chat line is not a play, so the toast reads the last PLAY, and a chat arriving mid-toast leaves it alone
+  const lastPlay = useMemo(() => {
+    for (let i = table.moves.length - 1; i >= 0; i--) if (table.moves[i].move.kind !== 'chat') return table.moves[i]
+    return undefined
+  }, [table.moves])
   useEffect(() => {
     if (!netMode || !gameState || mySeat === null) return
-    const last = table.moves[table.moves.length - 1]
+    const last = lastPlay
     if (!last || last.seat === mySeat || !seatIsHuman(last.seat)) return
     const who = gameState.players[last.seat]?.name ?? 'Someone'
     const said = last.move.kind === 'draw-deck' ? 'drew from deck'
@@ -554,7 +561,12 @@ export default function MagiiPage() {
     setNpcAction(`${who} ${said}`)
     const t = setTimeout(() => setNpcAction(''), 1800)
     return () => clearTimeout(t)
-  }, [netMode, table.moves, mySeat, seatIsHuman, gameState])
+  }, [netMode, lastPlay, mySeat, seatIsHuman, gameState])
+
+  const chatNet = useMemo(() => (netMode ? { moves: table.moves, historySeq: table.historySeq, gen: table.gen } : null),
+    [netMode, table.moves, table.historySeq, table.gen])
+  const tableSend = table.send
+  const sendChat = useCallback((id: string) => tableSend({ kind: 'chat', say: id }), [tableSend])
 
   // feel2 on a phone: hold the tally while the Magi moment plays (desktop has no moment, so no wait)
   const overNow = gameState?.phase === 'game-over'
@@ -973,6 +985,9 @@ export default function MagiiPage() {
         />
       )}
       {tutEnd && <TutorialEndCard onPlay={endTutorial} />}
+
+      {/* M543 s2: set phrases + emoji as a bubble by your seat, with a per-device mute (not at the tutorial table) */}
+      {!tut && mySeat !== null && <TableChat mySeat={mySeat} net={chatNet} sendChat={sendChat} />}
 
       {/* Networked, "waiting" means any chair but yours is acting — a friend deliberating looks
           the same from here as a regular thinking. */}

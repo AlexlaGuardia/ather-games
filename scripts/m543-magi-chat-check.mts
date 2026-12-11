@@ -1,0 +1,159 @@
+// ── M543 s2 MAGI TABLE CHAT (2026-12-11, Jin magi lane) ─────────────────────────────────────────────────────────────
+// A player at the card table sends a SET phrase (lark 12-10d sec G, signed) or an emoji; a bubble shows by their seat and
+// fades. Mute (per device) hides everyone else's bubbles and survives a reload. The regulars stay silent.
+//   SOLO leg:   chat button clear of the hand + draw pile · tray opens · phrase G1 -> bubble at MY seat (my discard), gone
+//               after the bubble time · emoji e6 -> bubble · mute -> localStorage + reload -> still muted
+//   TABLE leg:  two browser contexts quick-match to the SAME table; A says G4 -> B sees it at A's seat; B mutes; A sends
+//               e3 -> it reaches B (live) but B shows nothing; A still sees its own
+//   0 page errors.   npx tsx scripts/m543-magi-chat-check.mts [--leg phone|desktop] [--part solo|table|both] [--url ..] [--out dir]
+// Signed-out guests in fresh contexts: nothing saved but those contexts' local purse; no Marks spent.
+import puppeteer, { type Page, type Browser } from 'puppeteer-core'
+import { mkdirSync, existsSync } from 'fs'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m543-s2-2026-12-11')
+const leg = flag('--leg', 'phone'), phone = leg === 'phone', part = flag('--part', 'both')
+mkdirSync(out, { recursive: true })
+const UA_PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
+const exe = process.env.CHROME ?? ['/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync)
+const br: Browser = await puppeteer.launch({ executablePath: exe, protocolTimeout: 300000, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+let fail = 0
+const errs: string[] = []
+const ok = (c: unknown, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} [${leg}] ${m}`); if (!c) fail++ }
+const W = phone ? 390 : 1280, H = phone ? 844 : 800
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const poll = async (fn: () => Promise<unknown>, ms = 15000, step = 200) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(step) } return false }
+const shot = async (p: Page, n: string) => { const f = `${out}/${leg}-${n}.png`; await p.screenshot({ path: f }); console.log(`shot ${f}`) }
+type Chat = { muted: boolean; mySeat: number; shown: { seat: number; id: string }[]; live: { seat: number; id: string }[] }
+const chat = (p: Page) => p.evaluate(() => (window as unknown as { __magiChat?: Chat }).__magiChat ?? null)
+const tap = async (p: Page, sel: string) => {
+  const el = await p.waitForSelector(sel, { visible: true, timeout: 15000 })
+  if (phone) await el!.tap(); else { await el!.click(); await p.mouse.move(4, 4) }
+}
+const rect = (p: Page, sel: string) => p.$$eval(sel, els => els.map(e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom } }))
+const overlap = (a: { l: number; t: number; r: number; b: number }, b: { l: number; t: number; r: number; b: number }) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
+
+async function open(tag: string) {
+  const ctx = await br.createBrowserContext()
+  const p = await ctx.newPage()
+  await skipMagiTutorial(p)
+  p.on('pageerror', e => errs.push(`${tag}: ${e}`))
+  await p.evaluateOnNewDocument('self.__name = (f) => f')
+  if (phone) { await p.setUserAgent(UA_PHONE); await p.setViewport({ width: W, height: H, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }) }
+  else await p.setViewport({ width: W, height: H })
+  return { ctx, p }
+}
+async function sitSolo(p: Page) {
+  await p.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
+  await p.waitForSelector('[data-home-play]', { timeout: 30000 }).catch(() => {})
+  await sleep(800)
+  if (await p.$('[data-stake="0"]')) await p.click('[data-stake="0"]')
+  const play = await p.$('[data-home-play]')
+  if (play) { await play.evaluate(e => e.scrollIntoView({ block: 'center' })); phone ? await play.tap() : await play.click() }
+  return poll(async () => !!(await p.$('[data-testid="m543-chat"]')) && !!(await p.$('[data-testid="magii-hand-card"]')), 30000)
+}
+
+try {
+  if (part !== 'table') {
+    console.log(`── ${leg} solo`)
+    const { ctx, p } = await open('solo')
+    ok(await sitSolo(p), 'seated at a solo table, chat button up')
+    await p.waitForFunction(() => { const b = document.querySelector('[data-testid="magii-draw"]') as HTMLButtonElement | null; return !!b && !b.disabled }, { timeout: 90000 }).catch(() => {})
+    await sleep(800)
+    // the button does not cover the hand or the draw pile
+    const [btn] = await rect(p, '[data-testid="m543-chat"]')
+    const hand = await rect(p, '[data-testid="magii-hand-card"]'), deck = await rect(p, '[data-testid="magii-draw"]')
+    ok(btn && btn.l >= 0 && btn.r <= W && btn.t >= 0 && btn.b <= H, `chat button on screen (${btn && [btn.l, btn.t, btn.r, btn.b].map(Math.round).join(',')})`)
+    ok(btn && hand.length >= 8 && !hand.some(h => overlap(btn, h)), `chat button clear of all ${hand.length} hand cards`)
+    ok(btn && deck.length === 1 && !overlap(btn, deck[0]), 'chat button clear of the draw pile')
+    const menu = await rect(p, '[data-testid="m376-menu"]')
+    if (phone) ok(btn && menu[0] && !overlap(btn, menu[0]), 'chat button clear of the menu button')
+
+    await tap(p, '[data-testid="m543-chat"]')
+    ok(await p.waitForSelector('[data-testid="m543-chat-tray"]', { visible: true, timeout: 5000 }).then(() => true, () => false), 'tray opens')
+    const phrases = await p.$$eval('[data-chat-say^="G"]', els => els.map(e => e.textContent))
+    ok(phrases.length === 10 && phrases[0] === 'Evening. Deal me in.' && phrases[9] === "Thanks for the game. I'll go now.", `tray holds the 10 signed phrases (${phrases.length})`)
+    ok((await p.$$('[data-chat-say^="e"]')).length >= 4, 'tray holds the emoji row')
+    const [tray] = await rect(p, '[data-testid="m543-chat-tray"]')
+    ok(tray && tray.l >= 0 && tray.r <= W && tray.b <= H, 'tray inside the screen')
+    await shot(p, 'a-chat-open')
+
+    // phrase -> bubble by MY seat, then gone
+    await tap(p, '[data-chat-say="G1"]')
+    ok(await poll(async () => { const c = await chat(p); return c?.shown.some(b => b.id === 'G1' && b.seat === c.mySeat) }, 3000), 'G1 bubble raised at my seat')
+    const bub = await rect(p, '[data-testid="m543-chat-bubble"][data-say="G1"]'), mine = await rect(p, '[data-testid="magii-my-discard"]')
+    const bt = await p.$eval('[data-testid="m543-chat-bubble"][data-say="G1"]', e => e.textContent).catch(() => '')
+    ok(bt === 'Evening. Deal me in.', `bubble reads the signed line ("${bt}")`)
+    ok(bub[0] && mine[0] && bub[0].b <= mine[0].t + 2 && bub[0].b >= mine[0].t - 40 && bub[0].l < mine[0].r && bub[0].r > mine[0].l,
+      `bubble sits just above my seat (bubble bottom ${Math.round(bub[0]?.b)}, my discard top ${Math.round(mine[0]?.t)})`)
+    await sleep(500)
+    await shot(p, 'b-bubble-at-seat')
+    const t0 = Date.now()
+    ok(await poll(async () => !(await p.$('[data-testid="m543-chat-bubble"][data-say="G1"]')), 8000), 'bubble fades and goes')
+    const life = (Date.now() - t0) / 1000 + 0.5
+    ok(life >= 2 && life <= 6, `bubble lived ~${life.toFixed(1)} s`)
+
+    // emoji
+    await tap(p, '[data-testid="m543-chat"]')
+    await tap(p, '[data-chat-say="e6"]')
+    ok(await poll(async () => !!(await p.$('[data-testid="m543-chat-bubble"][data-say="e6"]')), 3000), 'emoji e6 bubble at my seat')
+    await shot(p, 'c-emoji-at-seat')
+    // the regulars stay silent: after a few of their moves, no bubble from any other seat ever raised
+    await sleep(6000)
+    const cs = await chat(p)
+    ok(cs && !cs.live.some(b => b.seat !== cs.mySeat), 'the regulars raised no bubble')
+
+    // mute persists across a reload
+    await tap(p, '[data-testid="m543-chat"]')
+    await tap(p, '[data-testid="m543-chat-mute"]')
+    ok(await p.$eval('[data-testid="m543-chat-mute"]', e => e.getAttribute('aria-pressed')) === 'true', 'mute on')
+    const note = await p.$eval('[data-testid="m543-chat-muted-note"]', e => e.textContent).catch(() => '')
+    ok(note === 'Chat muted.', `muted note reads the signed line ("${note}")`)
+    ok(await p.evaluate(() => localStorage.getItem('ather:magii:chat-muted')) === '1', 'mute stored on this device')
+    await shot(p, 'd-muted-toggle')
+    ok(await sitSolo(p), 'reloaded and seated again')
+    ok(await poll(async () => (await chat(p))?.muted === true, 5000), 'still muted after the reload')
+    await tap(p, '[data-testid="m543-chat"]')
+    ok(await p.$eval('[data-testid="m543-chat-mute"]', e => e.getAttribute('aria-pressed')) === 'true', 'toggle shows muted after the reload')
+    await tap(p, '[data-chat-say="G4"]')
+    ok(await poll(async () => !!(await p.$('[data-testid="m543-chat-bubble"][data-say="G4"]')), 3000), 'muted: your OWN bubble still shows')
+    await ctx.close()
+  }
+
+  if (part !== 'solo') {
+    console.log(`── ${leg} two players`)
+    const A = await open('A'), B = await open('B')
+    await Promise.all([A, B].map(x => x.p.goto(`${url}/magii`, { waitUntil: 'networkidle2', timeout: 90000 })))
+    for (const x of [A, B]) {
+      const el = await x.p.waitForSelector('[data-magi-quick]', { visible: true, timeout: 45000 })
+      await el!.evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(150)
+      if (phone) await el!.tap(); else await el!.click()
+    }
+    type Probe = { code: string; seat: number | null; players: number } | null
+    const probe = (p: Page) => p.evaluate(() => (window as unknown as { __magiTable?: unknown }).__magiTable ?? null) as Promise<Probe>
+    ok(await poll(async () => (await probe(A.p))?.players === 2 && (await probe(B.p))?.players === 2, 60000, 400), 'A and B seated at one table')
+    const pa = await probe(A.p), pb = await probe(B.p)
+    ok(pa && pb && pa.code === pb.code && pa.seat !== pb.seat, `same table ${pa?.code}, chairs ${pa?.seat}/${pb?.seat}`)
+    ok(await poll(async () => !!(await A.p.$('[data-testid="m543-chat"]')) && !!(await B.p.$('[data-testid="m543-chat"]')), 30000), 'both have the chat button')
+    await sleep(1500)
+    await tap(A.p, '[data-testid="m543-chat"]'); await tap(A.p, '[data-chat-say="G4"]')
+    ok(await poll(async () => (await chat(B.p))?.shown.some(b => b.seat === pa!.seat && b.id === 'G4'), 8000), `B sees A's "Good game." at A's seat ${pa?.seat}`)
+    ok(await poll(async () => !!(await B.p.$(`[data-testid="m543-chat-bubble"][data-seat="${pa!.seat}"]`)), 3000), "the bubble is drawn by A's seat on B's screen")
+    await shot(B.p, 'e-other-player-bubble')
+    ok(await poll(async () => (await chat(A.p))?.shown.some(b => b.seat === pa!.seat && b.id === 'G4'), 3000), 'A sees its own line on the echo')
+    // B mutes; A speaks again; it reaches B but B shows nothing
+    await tap(B.p, '[data-testid="m543-chat"]'); await tap(B.p, '[data-testid="m543-chat-mute"]'); await tap(B.p, '[data-testid="m543-chat"]')
+    await sleep(1800)
+    await tap(A.p, '[data-testid="m543-chat"]'); await tap(A.p, '[data-chat-say="e3"]')
+    ok(await poll(async () => (await chat(B.p))?.live.some(b => b.seat === pa!.seat && b.id === 'e3'), 8000), "A's emoji reached B")
+    const cb = await chat(B.p)
+    ok(cb?.muted && !cb.shown.some(b => b.seat !== cb.mySeat) && !(await B.p.$(`[data-testid="m543-chat-bubble"][data-seat="${pa!.seat}"]`)), 'B muted: no bubble from A on screen')
+    await shot(B.p, 'f-muted-other-hidden')
+    ok(await poll(async () => (await chat(A.p))?.shown.some(b => b.id === 'e3'), 3000), 'A (not muted) sees its emoji')
+    await A.ctx.close(); await B.ctx.close()
+  }
+} catch (e) { ok(false, `threw: ${e}`) }
+ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
+await br.close()
+console.log(fail ? `RESULT FAIL ${fail}` : 'RESULT PASS')
+process.exit(fail ? 1 : 0)
