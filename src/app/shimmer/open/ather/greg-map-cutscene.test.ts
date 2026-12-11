@@ -27,6 +27,7 @@ ok(!cs.steps.slice(0, iDark).some(s => s.kind === 'wait'), 'N3: only the dark st
 // N3 (EliteDesk run 1211-154838: the layer mounted AT the dark stage began its fade only when the line landed): the Unseen layer is
 // composed early (from the ripple on), the dark stage only raises it
 const gwm = readFileSync(new URL('./greg-wilds-map.tsx', import.meta.url), 'utf8')
+ok(!/transition: `opacity/.test(gwm) && /setFade\(/.test(gwm), 'N3: the fade runs on a timer (the cutscene clock), not a CSS transition')
 ok(/const early = stage !== 'clear'/.test(gwm) && /const over = useMemo\(\(\) => \(early \?/.test(gwm), 'N3: the dark layer mounts from the ripple stage, not at the dark one')
 
 // played through the runner on its timers: held throughout, onEnd('end') once; skip -> onEnd('skip') once

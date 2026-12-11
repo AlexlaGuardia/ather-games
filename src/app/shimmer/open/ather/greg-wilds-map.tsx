@@ -34,8 +34,16 @@ export function GregWildsMap({ stage, world, tileOff, full }: { stage: GregMapSt
   }, [stage, area.n])
   // the fade: the Unseen map is laid over the Hollow one and comes up over FADE_MS (mounted at 0, raised a beat later)
   const dark = stage === 'dark'
-  const [up, setUp] = useState(false)
-  useEffect(() => { if (!dark) { setUp(false); return } const id = window.setTimeout(() => setUp(true), 40); return () => window.clearTimeout(id) }, [dark])
+  // M552 N3: the fade is driven by a timer (the clock the cutscene's own steps run on), not a CSS transition: on a starved frame a
+  // transition only starts at the next style pass, which came AFTER "Yours is dark" landed (EliteDesk 1211-155649, opacity 0 at the line)
+  const [fade, setFade] = useState(0)
+  useEffect(() => {
+    if (!dark) { setFade(0); return }
+    const t0 = performance.now()
+    const id = window.setInterval(() => { const f = Math.min(1, (performance.now() - t0) / FADE_MS); setFade(f * f); if (f >= 1) window.clearInterval(id) }, 50)   // ease-in
+    return () => window.clearInterval(id)
+  }, [dark])
+  const up = fade >= 1
   const under = useMemo(() => stageRegions(area, dark ? 'hollow' : stage, dark ? area.n : turned), [area, stage, dark, turned])
   // M552 N3 (walk 6, EliteDesk): composing the Unseen layer (9 tiles of cloud) blocks a slow box for seconds, so a layer mounted AT the
   // dark stage only began its fade when "Yours is dark" landed. It now mounts (hidden, opacity 0) from the ripple stage on, and the
@@ -53,7 +61,7 @@ export function GregWildsMap({ stage, world, tileOff, full }: { stage: GregMapSt
       <div data-greg-map-view style={{ position: 'relative', width: full ? 'min(calc(100vw - 44px), 52vh)' : 'min(100%, 34vh)', aspectRatio: '1', margin: '0 auto', borderRadius: 6, overflow: 'hidden', background: '#334' }}>
         {view(under, null)}
         {over && fog && (
-          <div data-greg-dark={up ? '1' : '0'} style={{ position: 'absolute', inset: 0, opacity: up ? 1 : 0, transition: `opacity ${FADE_MS}ms ease-in` }}>
+          <div data-greg-dark={up ? '1' : '0'} style={{ position: 'absolute', inset: 0, opacity: fade }}>
             {view(over, fog)}
           </div>
         )}
