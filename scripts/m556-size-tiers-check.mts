@@ -99,7 +99,7 @@ try {
   // ---- shots: your 3k worm beside a newborn, then the sheet ----
   if (SHOTS) {
     await grow(clk, 3000)
-    await call(p, '__vxRival')
+    await call(p, '__vxBigRivals', 1, 24) // a newborn-size rival curled beside you (on screen, clear of your head)
     await waitGameSeconds(clk, 0.3)
     await p.screenshot({ path: `${SHOTS}/run-3k-beside-newborn.jpg`, type: 'jpeg', quality: 90 })
     const sh = await call(p, '__vxTierSheet') as { url: string; feats: string[][] }

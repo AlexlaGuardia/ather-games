@@ -20,7 +20,7 @@ export function drawTierSheet(c: HTMLCanvasElement, masses: number[] = [500, 100
     ctx.save(); ctx.beginPath(); ctx.rect(0, y, width, rowH - 4); ctx.clip()
     ctx.fillStyle = i % 2 ? '#070a12' : BG; ctx.fillRect(0, y, width, rowH - 4)
     const f: string[] = []
-    drawSerpentPose(ctx, { hx: width - 170, hy: y + rowH / 2, angle: 0, r, beads: Math.floor((width - 260) / (r * 0.55)), step: 0.55, element: el, look: previewLook(el, stage), t: 0.8, size: sizeTier(m), feats: f, cw: width, ch: c.height })
+    drawSerpentPose(ctx, { hx: width - 170, hy: y + rowH / 2, angle: 0, r, beads: Math.floor((width - 260) / (r * 0.55)), step: 0.55, wave: 0.12, element: el, look: previewLook(el, stage), t: 0.8, size: sizeTier(m), feats: f, cw: width, ch: c.height })
     ctx.restore()
     feats.push(f)
     ctx.fillStyle = '#e8feff'; ctx.font = '600 18px monospace'; ctx.fillText(`${m}`, 16, y + 22)

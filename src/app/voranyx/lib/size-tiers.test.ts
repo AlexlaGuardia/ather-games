@@ -76,7 +76,7 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
   const added = [...colsOf(draw(sizeTier(5000)).calls)].filter((c) => !plain.has(c))
   ok(`a tier adds only the serpent's own colour, white light, the dark edge (${added.join(' ')})`, added.length > 0 && added.every(isOwn))
   // guards: the eyes are untouched (no lid / peek), and nothing a tier adds breathes (no pulse) once the trail is off
-  const eyeCalls = (c: string[]) => c.filter((x) => x.startsWith('ellipse(') || x.startsWith('createRadialGradient')).join('|')
+  const eyeCalls = (c: string[]) => c.filter((x) => x.startsWith('ellipse(') || x === 'strokeStyle=rgba(240,232,255,0.9)').join('|') // the slit pupils + a lid's lash line
   ok('the eyes draw the same at every tier (no peek)', [1000, 2000, 3000, 5000].every((m) => eyeCalls(draw(sizeTier(m)).calls) === eyeCalls(none.calls)))
   const at = (m: number, t: number) => draw(sizeTier(m), { t, tail: false }).calls
   ok('no tier feature pulses with time (tail off = no trail)', [1000, 2000, 3000, 5000].every((m) => JSON.stringify(at(m, 1)) === JSON.stringify(at(m, 2.37))))

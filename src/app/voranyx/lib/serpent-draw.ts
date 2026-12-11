@@ -42,7 +42,7 @@ export interface SerpentTint {
 }
 
 const LONG_BODY = 120 // beads: past this the glows are plain strokes, not blurs
-const AURA_BEADS = 90 // M556 s1: the beads behind the head a big worm's aura lights
+const AURA_BEADS = 90, AURA_EVERY = 9 // M556 s1: the beads behind the head a big worm's aura lights, a disk every 9th
 function spinePath(ctx: CanvasRenderingContext2D, pts: number[], step = 1) {
   ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
   for (let i = 3 * step; i < pts.length; i += 3 * step) ctx.lineTo(pts[i], pts[i + 1])
@@ -90,12 +90,15 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
     const join = ctx.lineJoin
     ctx.lineJoin = 'bevel'
     if (S.aura > 0) {
-      ctx.strokeStyle = acc
-      for (let k = 0; k < 3; k++) {
-        const a = Math.floor((AURA_BEADS * k) / 3), b = Math.min(n, Math.floor((AURA_BEADS * (k + 1)) / 3) + 1)
-        if (b - a < 2) break
-        spinePath(ctx, pts.slice(a * 3, b * 3), 3)
-        ctx.globalAlpha = 0.12 * S.aura * (1 - k * 0.3); ctx.lineWidth = bw * (3.4 - k * 0.5); ctx.stroke()
+      // soft light pooled round the front of the body: a few radial-gradient disks down the neck, fading tailward
+      const inner = lighten(acc, 0.2), outer = inner.replace('rgb(', 'rgba(').replace(')', ',0)')
+      for (let i = Math.min(n - 1, AURA_BEADS); i >= 0; i -= AURA_EVERY) {
+        const x = pts[i * 3], y = pts[i * 3 + 1], R = bw * 2.3 * (1 - 0.35 * (i / AURA_BEADS))
+        if (x < -R || x > cw + R || y < -R || y > ch + R) continue
+        const g = ctx.createRadialGradient(x, y, bw * 0.4, x, y, R)
+        g.addColorStop(0, inner); g.addColorStop(1, outer)
+        ctx.fillStyle = g; ctx.globalAlpha = 0.5 * S.aura * (1 - 0.6 * (i / AURA_BEADS))
+        ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill()
       }
       F?.push('aura')
     }
@@ -289,7 +292,7 @@ function drawHead(ctx: CanvasRenderingContext2D, x: number, y: number, ang: numb
 
 // M556 s1 (3k+): the crest stacking like the Ancient's: the crest laid again behind itself, each older rim set further
 // back down the neck and a size larger, in the crest's own colour. Static: no breath (the Ancient's sleep pulse).
-const STACK_BACK = 0.16, STACK_GROW = 0.07
+const STACK_BACK = 0.24, STACK_GROW = 0.09
 function drawTierStack(ctx: CanvasRenderingContext2D, r: number, fins: number, fl: number, stack: number, col: string) {
   const brow = 0.75 * r
   ctx.lineJoin = 'round'
@@ -300,7 +303,7 @@ function drawTierStack(ctx: CanvasRenderingContext2D, r: number, fins: number, f
       crestFinPath(ctx, r, fins, fl, [sd])
       ctx.fillStyle = col; ctx.globalAlpha = 0.85 - 0.45 * age; ctx.fill()
       ctx.strokeStyle = 'rgba(4,4,10,0.6)'; ctx.lineWidth = Math.max(0.8, r * 0.08) / s; ctx.stroke()
-      ctx.strokeStyle = 'rgba(232,248,255,0.9)'; ctx.globalAlpha = 0.45 * (1 - 0.6 * age); ctx.lineWidth = Math.max(0.6, r * 0.04) / s; ctx.stroke()
+      ctx.strokeStyle = 'rgba(232,248,255,0.9)'; ctx.globalAlpha = 0.7 * (1 - 0.5 * age); ctx.lineWidth = Math.max(0.6, r * 0.04) / s; ctx.stroke()
       ctx.restore()
     }
   }
