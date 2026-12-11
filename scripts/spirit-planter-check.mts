@@ -37,7 +37,7 @@ for (let s = today - 5; s > today - 400; s--) if (visitOn(`anemonyx:${s}`, today
 const KEY = 'ather.grimoire.v1'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1100, height: 760 })
+const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })   // desktop-only (M305): the done-check size
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument((pieces: unknown[], key: string, since: number) => {
   if (sessionStorage.getItem('spc')) return; sessionStorage.setItem('spc', '1')
@@ -59,8 +59,9 @@ const click = async (sel: string) => { const b = await p.evaluate(s => { const e
 const closeAll = async () => { await p.keyboard.press('Escape'); await sleep(500) }
 const boot = async () => { await p.goto(`${url}/shimmer/open/ather?spine=0&hour=14`, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500) }
 const eAt = async (x: number, z: number, ty: number) => { await tp(x, z + 1.3, 0); await aimAt(p, x, z, ty); await p.keyboard.press('e'); await sleep(900) }
+const T0 = Date.now(), stage = (m: string) => console.log(`· ${m} ${Math.round((Date.now() - T0) / 1000)}s`)   // progress: a slow box shows where the time went
 const res: Record<string, unknown> = { url, since }
-await boot()
+await boot(); stage('booted')
 // 1. plant
 await eAt(PLANTER.x, PLANTER.z, 0.4)
 res.planterPanel = await p.evaluate(() => !!document.querySelector('[data-panel="planter"]'))
@@ -81,6 +82,7 @@ await click('[data-act="tend-planter"] button'); await sleep(700)
 const tend2 = (await read(KEY))?.pots?.[PLANTER.id]
 res.tends = { first: tend1?.tends ?? null, second: tend2?.tends ?? null, today: gameDay(Date.now()), bloomAt: Number(await p.evaluate(() => document.querySelector('[data-planter="growing"]')?.getAttribute('data-bloom-at'))), at: tend1?.at }
 await shot('sp-2-growing'); await closeAll()
+stage('planted + tended')
 // M106: a seed held only in the bank plants from there
 await eAt(PLANTER2.x, PLANTER2.z, 0.4)
 res.bankListed = await p.evaluate(() => { const e = document.querySelector('[data-act="plant-seed"][data-seed="mana_seed_bat"]'); return e ? `${e.getAttribute('data-bag')}/${e.getAttribute('data-bank')}` : null })
@@ -89,7 +91,7 @@ res.afterBankPlant = { bank: (((await read('open.bank.v1'))?.stacks ?? []) as { 
 await shot('sp-2b-from-bank'); await closeAll()
 // 2. move the planting back past the bloom time, reload
 await p.evaluate((key: string, id: string, back: number) => { const b = JSON.parse(localStorage.getItem(key)!); b.pots[id].at -= back; localStorage.setItem(key, JSON.stringify(b)) }, KEY, PLANTER.id, BLOOM_MS + 1000)
-await boot()
+await boot(); stage('reloaded for the bloom')
 await eAt(PLANTER.x, PLANTER.z, 0.4)
 res.bloomed = await p.evaluate(() => document.querySelector('[data-planter="bloomed"]')?.getAttribute('data-species') ?? null)
 res.bookAfterBloom = (await read(KEY))?.pages ?? null
@@ -97,13 +99,14 @@ await shot('sp-3-bloomed')
 // 4. pick up refuses
 res.pickup = await punchOff(p, PLANTER.x, PLANTER.z, PLANTER.id); await sleep(600)   // M541: three punches (the card's Pick up is gone)
 res.piecesAfterPickup = ((await read('open.works.v1'))?.pieces ?? []).length
-await closeAll()
+await closeAll(); stage('punched')
 // 3. pedestal
 await eAt(PEDESTAL.x, PEDESTAL.z, 0.9)
 res.grimoire = await p.evaluate(() => ({ open: !!document.querySelector('[data-panel="grimoire"]'), count: document.querySelector('[data-grimoire-count]')?.getAttribute('data-grimoire-count'), p1: document.querySelector('[data-page="1"]')?.getAttribute('data-species'), s1: document.querySelector('[data-page="1"]')?.getAttribute('data-stage'), p2: document.querySelector('[data-page="2"]')?.getAttribute('data-stage'), slots: document.querySelectorAll('[data-page]').length }))
 await click('[data-page="1"]'); await sleep(500)
 res.pageOpen = await p.evaluate(() => !!document.querySelector('[data-page-open="1"]'))
 await shot('sp-4-grimoire'); await closeAll()
+stage('grimoire')
 // 5. the Anemonyx (stand on the Green's west edge, face her)
 const seedsBefore = seeds(await bag())
 await tp(ANEMONYX.x + ANEMONYX.r + 3, ANEMONYX.z, Math.PI / 2)
@@ -116,6 +119,7 @@ res.afterMeet = { seeds: seeds(await bag()), met: (await read(KEY))?.met ?? null
 await p.keyboard.press('e'); await sleep(900)
 res.afterSecond = seeds(await bag())
 res.promptAfter = await p.evaluate(() => document.body.innerText.includes('E · the Anemonyx'))
+stage('anemonyx')
 // 6. phone
 await p.setViewport({ width: 1280, height: 800 }); await boot()   // a touch viewport remounts the page: reload into it
 await eAt(PLANTER2.x, PLANTER2.z, 0.4)
