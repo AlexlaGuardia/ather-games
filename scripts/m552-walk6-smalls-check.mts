@@ -36,8 +36,8 @@ try {
     function tick() {
       cap('[data-click-play-sub]', 'clickPlay'); cap('[data-walk-card]', 'walk')
       var l = document.querySelector('[data-cutscene-line]'); var k = l && l.getAttribute('data-cutscene-line')
-      if (k && !R.lines[k]) { var d = document.querySelector('[data-greg-dark]'), m = document.querySelector('[data-greg-map]')
-        R.lines[k] = { at: performance.now(), stage: m && m.getAttribute('data-greg-map'), dark: d ? d.getAttribute('data-greg-dark') : null, opacity: d ? Number(getComputedStyle(d).opacity) : null } }
+      if (k && !R.lines[k]) { var d = document.querySelector('[data-cutscene] [data-greg-dark]'), m = document.querySelector('[data-cutscene] [data-greg-map]')
+        R.lines[k] = { at: performance.now(), text: (l.textContent || ''), n: document.querySelectorAll('[data-greg-dark]').length, stage: m && m.getAttribute('data-greg-map'), dark: d ? d.getAttribute('data-greg-dark') : null, opacity: d ? Number(getComputedStyle(d).opacity) : null } }
     }
     setInterval(tick, 40); (function f() { tick(); requestAnimationFrame(f) })()
   })()`)
@@ -110,7 +110,7 @@ try {
   const L = await p.evaluate(() => (window as any).__m552?.lines) as Record<string, { at: number; stage: string; dark: string | null; opacity: number | null }>
   console.log(`  (lines: ${JSON.stringify(L)}, map-view luma at the line ${luma.toFixed(1)})`)
   const l3 = L?.['greg.map.narr.3'], l2 = L?.['greg.map.narr.2']
-  ok(up3 && (await p.evaluate(() => document.querySelector('[data-cutscene] [data-talk-bubble]')?.textContent ?? '')).includes(N3), `the signed line plays: "${N3}"`)
+  ok(up3 && !!l3 && (l3 as any).text.includes(N3), `the signed line plays: "${N3}" ("${(l3 as any)?.text}")`)
   ok(!!l3 && l3.stage === 'dark' && (l3.opacity ?? 0) >= 0.9, `N3: the FIRST frame of "Yours is dark" shows the map dark (stage ${l3?.stage}, dark layer opacity ${l3?.opacity})`)
   ok(luma >= 0 && luma < 60, `N3: the map view is dark while the line is up (mean luma ${luma.toFixed(1)} of 255; the lit map reads ~100+)`)
   ok(!!l2 && !!l3 && l3.at - l2.at > 5500 + 1200, `N3: the fade runs after narration 2's hold, before the line (${l2 && l3 ? (l3.at - l2.at).toFixed(0) : '?'} ms between the lines)`)
