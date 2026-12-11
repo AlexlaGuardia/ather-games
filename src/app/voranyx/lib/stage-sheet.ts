@@ -1,6 +1,8 @@
 // VORANYX stage-look sheet (M544 s4c): the 20 shed looks (4 elements x 5 stages, the blank thread first for scale) +
 // the 4 second-colour pairs, each through its 4 layers as it would come out shed by shed. Drawn off the game with
 // the SAME draw code as a run (drawSerpentPose -> drawSerpent). The prod probe __vxLookSheet() returns it as a jpeg.
+// M544 s4e: drawn at RUN size + spacing (neck r 9 px, beads 0.55 r apart, as page.tsx lays them), so the sheet is
+// what a player sees, not a looser picture of it.
 import { ELEMENTS } from './voranyx'
 import { ELEM_COLOR } from './serpent'
 import { drawSerpentPose } from './serpent-draw'
@@ -19,7 +21,7 @@ export function drawLookSheet(c: HTMLCanvasElement, width = 1600) {
   ctx.fillStyle = BG; ctx.fillRect(0, 0, c.width, c.height)
   ctx.textBaseline = 'middle'
   ctx.fillStyle = '#e8feff'; ctx.font = '600 22px monospace'
-  ctx.fillText('M544 s4c  voranyx shed looks: 4 elements x 5 stages (+ the blank thread)', 20, 28)
+  ctx.fillText('M544 s4e  voranyx shed looks at run size: 4 elements x 5 stages (+ the blank thread)', 20, 28)
   ctx.font = '14px monospace'; ctx.fillStyle = INK
   // stage headers
   for (let s = 0; s <= SHEDS; s++) {
@@ -29,7 +31,7 @@ export function drawLookSheet(c: HTMLCanvasElement, width = 1600) {
   const pose = (x: number, y: number, el: (typeof ELEMENTS)[number], look: ReturnType<typeof previewLook>) => {
     ctx.save()
     ctx.beginPath(); ctx.rect(x + 2, y + 2, cellW - 4, cellH - 4); ctx.clip()
-    drawSerpentPose(ctx, { hx: x + cellW - 52, hy: y + cellH / 2, angle: 0, r: 9, beads: 26, element: el, look, t: 0.3, cw: c.width, ch: c.height })
+    drawSerpentPose(ctx, { hx: x + cellW - 52, hy: y + cellH / 2, angle: 0, r: 9, beads: 44, step: 0.55, element: el, look, t: 0.3, cw: c.width, ch: c.height })
     ctx.restore()
   }
   ELEMENTS.forEach((el, row) => {

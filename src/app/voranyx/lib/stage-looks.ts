@@ -24,6 +24,7 @@ export interface StageLook {
   element: Element
   stage: number // 1..5
   markScale: number // the crown marking (bolder each stage)
+  collar: number // 0..1 the first body mark: a pale collar ring behind the head [hatchling+] (M544 s4e)
   crestFins: number // per side
   crestLen: number // crest fin length
   band: number // 0..1: darkness of the alternate body bands (0 = no bands)
@@ -40,12 +41,13 @@ export interface StageLook {
   tailRays: number
 }
 
-// per element, the rhythm of its pattern (so the four lines read apart at the same stage, not only by colour)
+// per element, the rhythm of its pattern (so the four lines read apart at the same stage, not only by colour). Counts
+// are in beads at the IN-RUN spacing (a run lays beads 0.55 body radii apart: page.tsx BEAD_STEP), M544 s4e.
 const RHYTHM: Record<Element, { bandLen: number; ridgeEvery: number; motifEvery: number; motifSize: number; flecks: number }> = {
-  mana: { bandLen: 2, ridgeEvery: 2, motifEvery: 3, motifSize: 0.55, flecks: 3 }, // a diamond lattice
-  storm: { bandLen: 1, ridgeEvery: 3, motifEvery: 2, motifSize: 0.6, flecks: 2 }, // tight zigzag strikes
-  earth: { bandLen: 3, ridgeEvery: 1, motifEvery: 3, motifSize: 0.65, flecks: 4 }, // heavy plates, a full ridge
-  water: { bandLen: 2, ridgeEvery: 2, motifEvery: 4, motifSize: 0.6, flecks: 3 }, // slow ripples
+  mana: { bandLen: 3, ridgeEvery: 3, motifEvery: 4, motifSize: 0.9, flecks: 4 }, // a diamond lattice
+  storm: { bandLen: 2, ridgeEvery: 4, motifEvery: 3, motifSize: 0.95, flecks: 3 }, // tight zigzag strikes
+  earth: { bandLen: 4, ridgeEvery: 2, motifEvery: 4, motifSize: 1.0, flecks: 5 }, // heavy plates, a full ridge
+  water: { bandLen: 3, ridgeEvery: 3, motifEvery: 5, motifSize: 1.0, flecks: 4 }, // slow ripples
 }
 
 function stageLook(el: Element, s: number): StageLook {
@@ -54,18 +56,19 @@ function stageLook(el: Element, s: number): StageLook {
     id: `${el}.${s}`,
     element: el,
     stage: s,
-    markScale: [1, 1.15, 1.25, 1.35, 1.45, 1.6][s],
-    crestFins: [3, 3, 3, 4, 4, 5][s],
-    crestLen: [1, 1.05, 1.15, 1.25, 1.35, 1.5][s],
-    band: [0, 0.18, 0.26, 0.34, 0.38, 0.42][s],
+    markScale: [1, 1.25, 1.35, 1.45, 1.55, 1.7][s],
+    collar: [0, 1, 1, 1, 1, 1][s],
+    crestFins: [3, 3, 4, 4, 5, 5][s],
+    crestLen: [1, 1.1, 1.3, 1.4, 1.5, 1.65][s],
+    band: [0, 0.32, 0.38, 0.42, 0.45, 0.48][s],
     bandLen: k.bandLen,
-    ridge: s >= 2 ? [0, 0, 0.45, 0.55, 0.62, 0.72][s] : 0,
+    ridge: s >= 2 ? [0, 0, 1.0, 1.08, 1.15, 1.25][s] : 0,
     ridgeEvery: k.ridgeEvery,
     motif: s >= 3 ? MARKING[el] : 'none',
     motifEvery: k.motifEvery,
-    motifSize: s >= 3 ? k.motifSize * [0, 0, 0, 1, 1.1, 1.2][s] : 0,
+    motifSize: s >= 3 ? k.motifSize * [0, 0, 0, 1, 1.05, 1.12][s] : 0,
     core: [0, 0, 0, 0, 0.5, 0.65][s],
-    glow: [1, 1, 1.1, 1.2, 1.5, 1.8][s],
+    glow: [1, 1.05, 1.15, 1.25, 1.5, 1.8][s],
     flecks: s >= 5 ? k.flecks : 0,
     halo: s >= 5 ? 0.55 : 0,
     tailRays: [5, 5, 5, 6, 6, 7][s],

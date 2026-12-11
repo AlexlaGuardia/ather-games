@@ -5,6 +5,7 @@
 // j    buy shed 2 L1 + the ring to the water-mana junction, buy J L1 -> dive: STILL no layer (it waits for the shed)
 // s    buy shed 2 to L3 (the next shed) -> `ridged`; dive: start mass 36, the layer is on: water-mana, layer 1
 // g    a storm serpent at 4 sheds dives `glowing` (look shot)
+// s4e  in-run real-size shots: storm at 0..5 sheds + storm-earth layer 1 (2 sheds) and 4 (5 sheds), save-written
 // sheet  --shots: the look sheet (4 elements x 5 stages + the 4 pairs) from the prod draw code -> <shots>/sheet.jpg
 // Run: npx tsx scripts/m544-s4c-looks-check.mts [--url https://ather.games] [--shots docs/looks/m544-s4c-2026-12-11]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -134,6 +135,40 @@ try {
   }
   await waitGameSeconds(clk, 0.6)
   await shot(p, 'd-run-glowing-storm')
+
+  // ---- s4e: IN-RUN shots at real size: storm through all 5 stages, then the storm-earth pair at layer 1 and 4 ----
+  // The life's wheel is written straight into its save (levels = the sheds up to k; shownJunction = the layers shown),
+  // then the page reloads and dives: the run draws it exactly as a real life at that stage.
+  {
+    const SLOT = 1
+    type Slot = { wheel: { levels: Record<string, number>; shownJunction: Record<string, number> } }
+    const full = await p.evaluate(() => JSON.parse(localStorage.getItem('voranyx.lives.v1') ?? '[]')) as (Slot | null)[]
+    const base = full[SLOT]!.wheel.levels // Tamsk at 4 sheds (g)
+    const at = async (k: number, shown: Record<string, number>, want: { stage: number; pair: string | null; pairLevel: number }, name: string) => {
+      const levels: Record<string, number> = {}
+      for (let s = 1; s <= k; s++) levels[`shed:storm:${s}`] = 3
+      for (const [id, l] of Object.entries(base)) if (!id.startsWith('shed:')) levels[id] = l
+      for (const id of Object.keys(shown)) levels[id] = Math.max(levels[id] ?? 0, shown[id])
+      await p.evaluate((slot, lv, sj) => {
+        const a = JSON.parse(localStorage.getItem('voranyx.lives.v1') ?? '[]')
+        a[slot].wheel.levels = lv; a[slot].wheel.shownJunction = sj
+        localStorage.setItem('voranyx.lives.v1', JSON.stringify(a))
+      }, SLOT, levels, shown)
+      const c = await open('lives=1&probe=1')
+      ok(await dive(c, SLOT), `s4e ${name}: dive`)
+      const { d } = await me(p)
+      ok(d?.stage === want.stage && (d?.pair ?? null) === want.pair && d?.pairLevel === want.pairLevel, `s4e ${name}: drawn ${JSON.stringify(want)} (${JSON.stringify(d)})`)
+      await waitGameSeconds(c, 0.6)
+      // real size: a 1:1 crop round the canvas centre (the camera holds the head near it) + the full frame
+      if (SHOTS) {
+        await p.screenshot({ path: `${SHOTS}/run-${name}.jpg`, type: 'jpeg', quality: 90, clip: { x: 478, y: 248, width: 520, height: 320 } })
+        await shot(p, `full-${name}`)
+      }
+    }
+    for (let k = 0; k <= 5; k++) await at(k, {}, { stage: k, pair: null, pairLevel: 0 }, `storm-${k}`)
+    await at(2, { 'junction:inner:storm-earth': 1 }, { stage: 2, pair: 'storm-earth', pairLevel: 1 }, 'storm-earth-L1')
+    await at(5, { 'junction:inner:storm-earth': 2, 'junction:outer:storm-earth': 2 }, { stage: 5, pair: 'storm-earth', pairLevel: 4 }, 'storm-earth-L4')
+  }
 
   // ---- the sheet, from the prod draw code ----
   if (SHOTS) {

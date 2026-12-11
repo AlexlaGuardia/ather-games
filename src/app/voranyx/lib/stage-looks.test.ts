@@ -2,7 +2,7 @@
 import * as W from './wheel'
 import { STAGE_LOOKS, PAIR_LAYERS, lifeLook, lookOfStage, previewLook, type StageLook } from './stage-looks'
 import { drawSerpent } from './serpent-draw'
-import { SKINS, ELEM_COLOR, lighten, type Skin } from './serpent'
+import { SKINS, ELEM_COLOR, lighten, darken, type Skin } from './serpent'
 import { createHash } from 'node:crypto'
 
 const PINNED = 'df2610e2b2ce4c5d21e02be77948fcf2bc4105d4'
@@ -18,7 +18,7 @@ ok('20 stage looks (4 elements x 5 stages)', all.length === 20 && ELEMENTS.every
 ok('ids unique', new Set(all.map((l) => l.id)).size === 20)
 ok('stages run 1..5 per element', ELEMENTS.every((el) => STAGE_LOOKS[el].every((l, i) => l.stage === i + 1 && l.element === el)))
 // Alex's rule: the longer you play the cooler it looks: no feature ever goes away, and every stage adds one
-const GROW: (keyof StageLook)[] = ['markScale', 'crestFins', 'crestLen', 'band', 'ridge', 'motifSize', 'core', 'glow', 'flecks', 'halo', 'tailRays']
+const GROW: (keyof StageLook)[] = ['markScale', 'collar', 'crestFins', 'crestLen', 'band', 'ridge', 'motifSize', 'core', 'glow', 'flecks', 'halo', 'tailRays']
 for (const el of ELEMENTS) {
   const ls = STAGE_LOOKS[el]
   for (let i = 1; i < ls.length; i++) {
@@ -115,8 +115,37 @@ ok('layer 1 colours the crest with the second colour', draw('water', previewLook
   ok(`arcade draw pinned (${h})`, h === PINNED)
 }
 // layer 1: the side fins take the second colour (mana's, on a water serpent)
-ok('layer 1: side fins in the second colour', draw('water', previewLook('water', 2, 'water-mana', 1)).includes(`fillStyle=${lighten(ELEM_COLOR.mana, 0.2)}`) &&
-  !draw('water', previewLook('water', 2)).includes(`fillStyle=${lighten(ELEM_COLOR.mana, 0.2)}`))
+ok('layer 1: side fins in the second colour', draw('water', previewLook('water', 2, 'water-mana', 1)).includes(`fillStyle=${lighten(ELEM_COLOR.mana, 0.1)}`) &&
+  !draw('water', previewLook('water', 2)).includes(`fillStyle=${lighten(ELEM_COLOR.mana, 0.1)}`))
+
+// ---- M544 s4e: every early stage a visible step at RUN size (review: hatchling/ridged too subtle) ----
+ok('s4e hatchling = the first body mark (a collar), no shed has none', ELEMENTS.every((el) => STAGE_LOOKS[el][0].collar > 0) && lookOfStage(previewLook('mana', 0)) === null)
+ok('s4e ridged fins are big at run size (>= 1 bead radius)', ELEMENTS.every((el) => STAGE_LOOKS[el][1].ridge >= 1))
+ok('s4e head mark bolder from the first shed (>= 1.25)', ELEMENTS.every((el) => STAGE_LOOKS[el][0].markScale >= 1.25))
+// the collar strokes a band across the neck: two strokes at the collar bead's position only once hatched
+const count = (log: string, needle: string) => log.split('\n').filter((l) => l === needle).length
+for (const el of ELEMENTS) {
+  const hc = `strokeStyle=${lighten(ELEM_COLOR[el], 0.78)}`
+  ok(`s4e ${el}: hatchling strokes the pale collar, no shed does not`, count(draw(el, previewLook(el, 1)), hc) === 1 && count(draw(el, previewLook(el, 0)), hc) === 0)
+  // ridged: the bright fin colour (no pair) appears; hatchling has none
+  const rc = `fillStyle=${lighten(ELEM_COLOR[el], 0.72)}`
+  ok(`s4e ${el}: ridged draws the bright fins, hatchling does not`, count(draw(el, previewLook(el, 2)), rc) > 4 && count(draw(el, previewLook(el, 1)), rc) === 0)
+  // marked: a contrasting mark (dark fill + pale rim), not only a darker bead
+  const mk = draw(el, previewLook(el, 3))
+  ok(`s4e ${el}: marked draws dark marks with a pale rim`, mk.includes(`fillStyle=${darken(ELEM_COLOR[el], 0.78)}`) && mk.includes(`strokeStyle=${lighten(ELEM_COLOR[el], 0.7)}`))
+}
+// the marks sit ON TOP of the body: every ridge fin is drawn after the last bead (a run's 0.55 r overlap buried them)
+{
+  const lg = draw('earth', previewLook('earth', 2)).split('\n')
+  const lastBead = lg.lastIndexOf('strokeStyle=rgba(4,4,10,0.4)'), firstFin = lg.indexOf(`fillStyle=${lighten(ELEM_COLOR.earth, 0.72)}`)
+  ok(`s4e marks drawn after every bead (${firstFin} > ${lastBead})`, firstFin > lastBead && lastBead > 0)
+}
+// pair layer 1 at RUN read: the dorsal fins take the full second colour (not a tint of the niche)
+for (const p of W.PAIRS) {
+  const [a, b] = W.pairElements(p)
+  const l1 = draw(a, previewLook(a, 2, p, 1))
+  ok(`s4e ${p} layer 1: dorsal fins in the second colour`, count(l1, `fillStyle=${ELEM_COLOR[b]}`) > 4 && count(draw(a, previewLook(a, 2)), `fillStyle=${ELEM_COLOR[b]}`) === 0)
+}
 
 console.log(`stage-looks: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
