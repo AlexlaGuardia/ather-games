@@ -1,14 +1,18 @@
 // M563 s2 (12-11): the dev-tools polish fixes, asserted on prod at 1280x800.
 //   OWNER_KEY=... npx tsx scripts/m563-dev-tools-s2-check.mts [--url https://ather.games] [--legs hub,looks,blueprints,birth,gallery] [--out dir]
-//   box browser (owner): hub,looks,blueprints,birth,gallery   ·   EliteDesk only (they draw 3D worlds): terrain (owner), k (non-owner)
+//   box browser (owner): hub,looks,blueprints,birth,gallery,s3   ·   EliteDesk only (they draw 3D worlds): terrain (owner), k (non-owner)
+//   M563 s3 (12-11): the Craft/Sim/Evolution/Moves hub tabs and six dev pages were removed. The hub leg now reads the tabs that
+//   remain; leg `s3` walks every remaining hub tab (bar Creative mode: it draws the Wilds) + every registered dev page: no page
+//   error, every same-origin link answers < 400, and the removed tabs/pages are gone.
 // NOTHING IS SAVED: every non-GET to the site is aborted, except the Look review's POST, which is answered HERE with a
 // fake ok (request.respond), so Kill / Undo can be driven without touching board/reviews.json. Storage is a fresh context.
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
+import { DEV_PAGES } from '../src/app/shimmer/dev/templates/dev-pages'
 
 const arg = (k: string, d: string) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : d }
 const url = arg('url', 'https://ather.games')
-const legs = arg('legs', 'hub,looks,blueprints,birth,gallery').split(',')
+const legs = arg('legs', 'hub,looks,blueprints,birth,gallery,s3').split(',')
 const out = arg('out', 'docs/looks/m563-s2-2026-12-11'); mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -47,7 +51,7 @@ const btnByText = (p: any, re: string) => p.evaluate((src: string) => [...docume
 
 if (legs.includes('hub')) {   // #1 the dead 'Deploy to Game' button + Ctrl-K entry
   const { p, posts } = await page(true)
-  for (const m of ['tools', 'skills']) {
+  for (const m of ['spirits', 'fair']) {   // M563 s3: tools / skills were removed; the remaining tabs
     await p.goto(`${url}/shimmer/dev?mode=${m}`, { waitUntil: 'networkidle2', timeout: 120000 }); await sleep(2500)
     ok(await btnByText(p, '^(Deploy to Game|Building\\.\\.\\.|Deployed!|Build failed)$') === 0, `#1 hub ?mode=${m}: no Deploy to Game button`)
   }
@@ -124,8 +128,7 @@ if (legs.includes('gallery')) {   // #16 no empty Inspector; Size + Copy/Reset a
   const slider = await p.evaluate(() => { const e = document.querySelector('[data-gallery-size-slider]'); return e ? e.getBoundingClientRect().bottom : null })
   ok(!!copy && copy.bottom <= 800 && slider !== null && slider <= 800, `#16 Size slider (${slider}) + Copy values (bottom ${copy?.bottom}) above the fold`)
   await p.screenshot({ path: `${out}/16-gallery.jpg`, type: 'jpeg', quality: 70 })
-  await p.goto(`${url}/shimmer/dev?mode=items`, { waitUntil: 'networkidle2', timeout: 120000 }); await sleep(2500)
-  ok((await p.evaluate(() => document.body.innerText)).includes('ITEM DETAILS') || !!(await p.evaluate(() => /item details/i.test(document.body.innerText))), '#16 Items still has its (filled) Inspector')
+  // M563 s3: the Items tab (the only one that filled the Inspector) was removed; its assert moved to leg s3 (Items is gone)
   await p.close()
 }
 
@@ -152,6 +155,65 @@ if (legs.includes('k')) {   // #15 K = the ground look is the owner's: a non-own
   for (let i = 0; i < 2; i++) { await p.keyboard.press('KeyK'); await sleep(400) }
   const lk = await p.evaluate(() => localStorage.getItem('ather.look2'))
   ok(lk === null, `#15 non-owner K on open/ather: ground look untouched (ather.look2=${lk})`)
+  await p.close()
+}
+
+if (legs.includes('s3')) {   // M563 s3: folds/removals + a walk of everything that remains
+  const { p, posts, bad } = await page(true)
+  const errs: string[] = []
+  p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
+  const sameOrigin = () => p.evaluate((o: string) => [...new Set([...document.querySelectorAll('a[href]')].map(a => (a as HTMLAnchorElement).href)
+    .filter(h => h.startsWith(o) && !h.includes('#')))], url) as Promise<string[]>
+  const links = new Set<string>()
+  // the hub: index + the tabs that remain (Creative mode skipped on the box: it renders the Wilds)
+  await p.goto(`${url}/shimmer/dev`, { waitUntil: 'load', timeout: 120000 }); await sleep(3000)
+  const idx = await p.evaluate(() => document.body.innerText)
+  ok(!/\b(Alchemy|Farming|Day\/Night|Evolution)\b/.test(idx), 's3 hub index: no Craft / Sim / Evolution editors listed')
+  ok(!/Moglin Looks|Friends Bench|Greg and Blue|Vault map editor|Crucible editor|SFX vibe lab/.test(idx), 's3 hub index: the six removed pages are not listed')
+  for (const h of await sameOrigin()) links.add(h)
+  for (const m of ['spirits', 'fair']) {
+    await p.goto(`${url}/shimmer/dev?mode=${m}`, { waitUntil: 'load', timeout: 120000 }); await sleep(3500)
+    const tabs = await p.evaluate(() => [...document.querySelectorAll('button, a')].map(b => (b.textContent ?? '').trim()))
+    ok(tabs.includes('Animate') && tabs.includes('Move Workbench') && !tabs.includes('Moves') && !tabs.includes('Evolution'), `s3 hub ?mode=${m}: Spirits row = Gallery, Fair events + Animate / Move Workbench links, no Moves / Evolution tab`)
+    ok(!tabs.includes('Craft') && !tabs.includes('Sim'), `s3 hub ?mode=${m}: no Craft / Sim group`)
+    for (const h of await sameOrigin()) links.add(h)
+  }
+  const animHref = await p.evaluate(() => (([...document.querySelectorAll('a')].find(a => a.textContent?.trim() === 'Animate') as HTMLAnchorElement | undefined)?.getAttribute('href')))
+  ok(animHref === '/shimmer/dev/anim', `s3 Animate = a link to /shimmer/dev/anim (${animHref})`)
+  await p.screenshot({ path: `${out}/s3-hub-spirits.jpg`, type: 'jpeg', quality: 70 })
+  await p.goto(`${url}/shimmer/dev?mode=items`, { waitUntil: 'load', timeout: 120000 }); await sleep(2500)
+  ok(!(await p.evaluate(() => /item details/i.test(document.body.innerText))) && new URL(p.url()).pathname === '/shimmer/dev', 's3 ?mode=items: the Items pixel editor is gone (lands on the index)')
+  await p.goto(`${url}/shimmer/dev?mode=anim`, { waitUntil: 'load', timeout: 120000 }); await sleep(3000)
+  ok(new URL(p.url()).pathname === '/shimmer/dev/anim', `s3 old ?mode=anim bookmark hops to /shimmer/dev/anim (${new URL(p.url()).pathname})`)
+  // every registered dev page
+  for (const dp of DEV_PAGES) {
+    const n0 = errs.length
+    const r = await p.goto(`${url}${dp.path}`, { waitUntil: 'load', timeout: 180000 }).catch(e => { errs.push(`${dp.path} goto ${String(e).slice(0, 80)}`); return null })
+    await sleep(3500)
+    ok(!!r && r.status() < 400 && errs.length === n0, `s3 page ${dp.path}: ${r?.status()} , ${errs.length - n0} page errors${errs.length > n0 ? ' ' + errs.slice(n0).join(' | ') : ''}`)
+    for (const h of await sameOrigin()) links.add(h)
+  }
+  // the asset ledger: audio = one link to Game sounds; the keeper body: no Doll vs Rayman tab
+  await p.goto(`${url}/shimmer/dev/assets`, { waitUntil: 'load', timeout: 120000 }); await sleep(2000)
+  ok(await p.evaluate(() => document.querySelector('[data-audio-link]')?.getAttribute('href') === '/shimmer/dev/sounds' && !document.querySelector('[data-audio-row]')), 's3 asset ledger: audio = a link to Game sounds, no repeated table')
+  await p.goto(`${url}/shimmer/dev/keeper-body`, { waitUntil: 'load', timeout: 120000 }); await sleep(3000)
+  ok(!(await p.evaluate(() => /Doll vs Rayman/.test(document.body.innerText))), 's3 keeper body: no Doll vs Rayman tab')
+  // removed pages answer 404 (owner cookie set, so a 404 is the route, not the gate)
+  for (const gone of ['/shimmer/dev/moglin-looks', '/shimmer/dev/friends', '/shimmer/dev/greg-blue', '/vault/dev', '/nolmir/dev', '/nolmir/sfx-lab']) {
+    const st = await p.evaluate(async (u: string) => (await fetch(u, { cache: 'no-store' })).status, gone)
+    ok(st === 404, `s3 removed ${gone}: ${st}`)
+  }
+  const vs = await p.evaluate(async () => (await fetch('/vault/dev/save', { cache: 'no-store' })).status)
+  ok(vs === 200, `s3 /vault/dev/save (the live vault reads it) still answers: ${vs}`)
+  // no dead link anywhere we walked
+  const dead: string[] = []
+  for (const h of links) {
+    const st = await p.evaluate(async (u: string) => { try { return (await fetch(u, { cache: 'no-store' })).status } catch { return 0 } }, h)
+    if (st >= 400 || st === 0) dead.push(`${st} ${h.replace(url, '')}`)
+  }
+  ok(links.size > 10 && dead.length === 0, `s3 ${links.size} same-origin links walked, dead: ${dead.join(', ') || 'none'}`)
+  ok(posts.length === 0, `s3 nothing written (${posts.length} non-GET: ${posts.slice(0, 3).join(' | ')})`)
+  console.log(`INFO s3 4xx responses seen: ${bad.length ? bad.slice(0, 8).join(', ') : 'none'}`)
   await p.close()
 }
 
