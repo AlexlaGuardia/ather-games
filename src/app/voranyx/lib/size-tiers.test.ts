@@ -84,22 +84,22 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
   // cost: plain strokes only, no blur added by a tier (many rivals can be big)
   const blurs = (c: string[]) => c.filter((x) => x.startsWith('shadowBlur=') && x !== 'shadowBlur=0.000').length
   ok('a tier adds no blur', [1000, 2000, 3000, 5000].every((m) => blurs(draw(sizeTier(m)).calls) === blurs(none.calls)))
-  // per-bead cost: what a tier adds that grows with the body = the aura on every 3rd bead, the glow on every 2nd (short
-  // bodies only: a long one widens its own halo stroke), the sheen + the core on every bead = 1/3 + 1/2 + 1 + 1 calls
-  // per bead; the head's stacked crest + the trail are a fixed cost per serpent
+  // per-bead cost: on a long body (every big worm in a run: > 120 beads) what a tier adds that grows with the body is the
+  // sheen + the core, one call per bead each; the aura lights only the front 90 beads, the glow brightens the body's own
+  // halo, the stacked crest + the trail are per head: a fixed cost per serpent however long it is
   {
-    const long: number[] = []; for (let i = 0; i < 120; i++) long.push(600 - i * 4, 300 + Math.sin(i * 0.15) * 20, 12 - i * 0.04)
-    const extra = (p: number[]) => { const a = recCtx(), b = recCtx(); drawSerpent(a.ctx, { ...base, pts: p }); drawSerpent(b.ctx, { ...base, pts: p, size: sizeTier(1e6) }); return b.calls.length - a.calls.length }
-    const e60 = extra(pts), e120 = extra(long), per = (1 / 3 + 1 / 2 + 1 + 1) * 60
-    ok(`a tier costs ~2.8 calls per bead (60 more beads add ${e120 - e60}, derived ${per.toFixed(0)}), the rest is fixed per serpent (${e60} at 60 beads)`, e120 - e60 >= per - 4 && e120 - e60 <= per + 4)
-    // a long body (a run's big worm): no separate glow stroke, its own halo stroke widens instead
-    const big: number[] = []; for (let i = 0; i < 200; i++) big.push(700 - i * 3, 300 + Math.sin(i * 0.1) * 30, 14 - i * 0.03)
-    const a = recCtx(), b = recCtx(), sz = sizeTier(2000)!
+    const body = (n: number) => { const q: number[] = []; for (let i = 0; i < n; i++) q.push(700 - i * 2, 300 + Math.sin(i * 0.1) * 30, 14 - i * (6 / n)); return q }
+    const extra = (p: number[]) => { const a = recCtx(), b = recCtx(); drawSerpent(a.ctx, { ...base, pts: p, tail: false }); drawSerpent(b.ctx, { ...base, pts: p, tail: false, size: sizeTier(1e6) }); return b.calls.length - a.calls.length } // tail off: the trail's motes cull by screen
+    const e200 = extra(body(200)), e400 = extra(body(400))
+    ok(`a long body: a tier costs 2 calls per bead (200 more beads add ${e400 - e200}), the rest is fixed per serpent (${e200} at 200 beads)`, e400 - e200 >= 400 - 4 && e400 - e200 <= 400 + 4)
+    // the glow: no extra stroke on a long body, its own halo stroke (same width) brightens
+    const big = body(200), a = recCtx(), b = recCtx(), sz = sizeTier(2000)!
     drawSerpent(a.ctx, { ...base, pts: big }); drawSerpent(b.ctx, { ...base, pts: big, size: sz })
-    const widths = (c: string[]) => c.filter((x) => x.startsWith('lineWidth=')).map((x) => +x.slice(10))
-    const bw = 28
-    ok('a long body: the halo widens to the tier glow (no extra glow stroke)', widths(a.calls).includes(+(bw * 1.7).toFixed(3)) && widths(b.calls).includes(+(bw * sz.glow).toFixed(3)) && !widths(b.calls).includes(+(bw * 1.7).toFixed(3)))
+    const bw = 28, at = (c: string[], w: number) => { const k = c.indexOf(`lineWidth=${(w).toFixed(3)}`); return k > 0 ? c[k - 1] : '' }
+    ok(`a long body: the halo keeps its width and brightens to the tier glow (${at(a.calls, bw * 1.7)} -> ${at(b.calls, bw * 1.7)})`,
+      at(a.calls, bw * 1.7) === 'globalAlpha=0.140' && at(b.calls, bw * 1.7) === `globalAlpha=${(0.12 * sz.glow).toFixed(3)}`)
   }
+
 
 }
 
