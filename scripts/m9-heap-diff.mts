@@ -5,11 +5,13 @@
 // retained-size dominator pass on a 50 MB heap is slow, and self size by type already says WHICH kind of thing grew.
 //   npx tsx scripts/m9-heap-diff.mts [--url https://ather.games] [--size 390x844] [--wilds-min 3] [--top 15] [--trips]
 import puppeteer from 'puppeteer-core'
+import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
+import { dismissStartCard } from './lib/start-card.mts'
 import { createWriteStream, readFileSync, mkdirSync } from 'fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), WMIN = Number(flag('--wilds-min', '3')), TOP = Number(flag('--top', '15'))
 const HOME_S = Number(flag('--home-sec', '90'))   // 11-22: past WILDS_RELEASE_MS (60 s), so the home snapshot is after the release
-const [VW, VH] = flag('--size', '390x844').split('x').map(Number)
+const [VW, VH] = flag('--size', '1280x800')   // M446 s44: desktop only (M305).split('x').map(Number)
 const dir = flag('--out', '/tmp/m9-heap-diff'); mkdirSync(dir, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -60,9 +62,10 @@ const diff = (a: Agg, b: Agg, title: string) => {
 
 await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => !!(window as any).__ather?.zone, { timeout: 240000 }); await sleep(3000)
+await dismissStartCard(p)   // M446 s44: the M515 Hearth click-to-play card holds the keys until a first click
 await playFor(60000, async () => { await walkLoop(); await A('tp', 0, 8, 0) })
 const plot = await snap('plot')
-const greg = { kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }
+const greg = { kind: 'waymark', w: GREG_WAYMARK }   // M446 s44: Greg's stone from the game (v2 first-wilds)
 for (let k = 0; k < 40 && (await A('zone')) !== 'wilds'; k++) { await A('travel', greg); await sleep(4000) }
 await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 }); await sleep(4000)
 let i = 0
