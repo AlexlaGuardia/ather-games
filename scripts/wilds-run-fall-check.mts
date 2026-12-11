@@ -5,6 +5,7 @@
 //   tools/edesk-check.sh scripts/wilds-run-fall-check.mts --gl d3d12 [--secs 40] [--q '&grass=off']
 import puppeteer from 'puppeteer-core'
 import { dismissStartCard } from './lib/start-card.mts'
+import { installGameClock, gameStopwatch } from './lib/game-time.mts'   // M446 s38: the run + the travel count GAME time (edesk 1-3 fps)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'swiftshader'), secs = Number(flag('--secs', '40')), q = flag('--q', '')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -20,6 +21,7 @@ try {
   p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 300)) })
   await p.setViewport({ width: 1280, height: 800 })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  const clk = await installGameClock(p)
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await p.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), `[${q || 'default'}] in the Wilds (guest)`)
@@ -36,16 +38,16 @@ try {
   await p.mouse.click(640, 400).catch(() => {})
   await p.keyboard.down('KeyW')
   let worstBelow = 0, leftWilds = '', samples = 0, maxBlades = 0
-  const t0 = Date.now()
-  while (Date.now() - t0 < secs * 1000) {
+  const sw = gameStopwatch(clk); await sw.start(); let gt = 0
+  while ((gt = (await sw.read()).gameS) < secs) {
     await sleep(300)
     const r = await p.evaluate(() => { const g = (window as any).__ather, s = g.state(); return { zone: g.zone?.(), x: s.px, y: s.py, z: s.pz, gy: g.ground(s.px, s.pz), air: !!s.airborne, blades: (window as any).__grass?.blades?.() ?? -1 } }).catch(e => ({ err: String(e) } as any))
     if (r.err) { console.log('  sample err', r.err); continue }
     samples++; maxBlades = Math.max(maxBlades, r.blades)
     const below = r.gy - r.y
     if (Number.isFinite(below) && below > worstBelow) worstBelow = below
-    if (samples % 10 === 0 || below > 0.5 || r.zone !== 'wilds') console.log(`  t=${((Date.now() - t0) / 1000).toFixed(1)} zone=${r.zone} keeper(${r.x.toFixed(1)},${r.y.toFixed(2)},${r.z.toFixed(1)}) ground=${Number(r.gy).toFixed(2)} below=${below.toFixed(2)} air=${r.air} blades=${r.blades}`)
-    if (r.zone !== 'wilds') { leftWilds = `left the Wilds for ${r.zone} at t=${((Date.now() - t0) / 1000).toFixed(1)} s, keeper (${r.x.toFixed(1)},${r.y.toFixed(1)},${r.z.toFixed(1)})`; break }
+    if (samples % 10 === 0 || below > 0.5 || r.zone !== 'wilds') console.log(`  t=${gt.toFixed(1)} zone=${r.zone} keeper(${r.x.toFixed(1)},${r.y.toFixed(2)},${r.z.toFixed(1)}) ground=${Number(r.gy).toFixed(2)} below=${below.toFixed(2)} air=${r.air} blades=${r.blades}`)
+    if (r.zone !== 'wilds') { leftWilds = `left the Wilds for ${r.zone} at t=${gt.toFixed(1)} s, keeper (${r.x.toFixed(1)},${r.y.toFixed(1)},${r.z.toFixed(1)})`; break }
   }
   await p.keyboard.up('KeyW')
   console.log(`  run: ${samples} samples, worst below ground ${worstBelow.toFixed(2)} m, max blades ${maxBlades}`)
@@ -63,7 +65,8 @@ try {
     console.log('  travel to', JSON.stringify(far))
     await p.evaluate((f: any) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: f.tile, x: f.x, y: 0, z: f.z, biome: 2, made: 0 } }), far)
     const samplesT: string[] = []; let worstT = 0, zoneT = ''
-    for (let k = 0; k < 40; k++) {
+    const swT = gameStopwatch(clk); await swT.start()
+    for (let e = await swT.read(); e.gameS < 20 && e.realS < 900; e = await swT.read()) {
       await sleep(500)
       const r = await p.evaluate(() => { const g = (window as any).__ather, s = g.state(); return { zone: g.zone?.(), x: s.px, y: s.py, z: s.pz, gy: g.ground(s.px, s.pz) } }).catch(() => null)
       if (!r) continue
