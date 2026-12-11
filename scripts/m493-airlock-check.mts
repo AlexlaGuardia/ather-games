@@ -108,7 +108,9 @@ await waitGameSeconds(clk, 3)
 { const k = await clockOf(p); const back = 5 - k.elapsed
   await p.evaluate((s: number) => (window as any).__crucibleSquads.jump(s), back); await waitGameSeconds(clk, 1)
   const s = await status(p); ok(/Pyramid Zero · City · glyph fades in 0:1\d/.test(s) && RX[0].test(s), `w1. glyph hold line (signed "${SIGNED[0]}"): "${s.slice(0, 100)}"`)
-  await p.evaluate((s: number) => (window as any).__crucibleSquads.jump(s), -back); await waitGameSeconds(clk, 1)
+  // then past the glyph into the City's open window (the load may still have been in the hold: never return to before G)
+  { const k2 = await clockOf(p); await p.evaluate((s: number) => (window as any).__crucibleSquads.jump(s), Math.max(k.elapsed, G + 10) - k2.elapsed) }
+  await waitGameSeconds(clk, 1)
   const s2 = await status(p); ok(/Pyramid Zero · City · airlocks close in [45]:\d\d/.test(s2) && RX[1].test(s2), `w2. open line (signed "${SIGNED[1]}"): "${s2.slice(0, 100)}"`)
   const t = (await clockOf(p)).trim; ok(t && t.shown === 0 && t.total > 0, `t1. open: no hatch trim drawn ${JSON.stringify(t)}`) }
 await shot(C.pads[0].x, C.y + 1.6, C.pads[0].z, C.pads[0].yaw, 0.02, 'a-city-pad0-clock.jpg')
