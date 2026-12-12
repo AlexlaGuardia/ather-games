@@ -494,3 +494,4 @@
 - 2026-12-12 13:0x (Alex, gun bench): "a (+) advanced settings toggle on the hands so if i need to adjust the fingers around the grip.. like rn i need to move the right mitts thumb back a little" -> M567
 - 12-12 11:42 Alex (Magi UI): "So before moving onto the other tabs.. each one needs its own icon/button and the store keeps opening a pop up instead of switching tabs.." -> new row (magi lane)
 - 12-12 13:03 Alex (Magi reason to play): picked collection book + daily errands (core loop) AND the bridge to Ather (Magi wins earn something in the main game). Design-first sheet. -> new row
+- 12-12 13:09 Alex (Magi): "each player should have a magi card that displays the players avatar and background on the card with a few stats on the player and then three badges that they unlocked and pick to display.. this card is like to be public to anyone that clicks the player's name in a game" -> new row
