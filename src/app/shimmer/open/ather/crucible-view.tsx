@@ -195,7 +195,7 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
   const wakeShow = useRef<{ i: number; k: number } | null>(null)   // s14b automation only: hold one suit's wake clip at k (a look of the motion)
   const fxShown = useRef(0), fxFreeze = useRef<number | null>(null)   // fxFreeze: automation only (a check's screenshot): draw the rounds of that moment
   const RCOL = useMemo(() => ({ suit: new THREE.Color(ROUND_COL.suit), three: new THREE.Color(ROUND_COL.three) }), [])
-  const scene = useThree(t => t.scene)
+  const scene = useThree(t => t.scene), camera = useThree(t => t.camera)
   const mine = (b: CrucibleBot) => b === arena.me || (b.bot && (!arena.runs || arena.runs(b)))
   const drawGuards = () => {
     const now0 = fxFreeze.current ?? throne.now
@@ -265,13 +265,15 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       dir.set(s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0); const len = dir.length(); if (len < 0.01) continue
       dir.multiplyScalar(1 / len)
       const q = new THREE.Quaternion().setFromUnitVectors(z, dir)
-      // the tracer: a streak that stops SHORT of the body it was fired at (a round at my own keeper never draws across the camera)
-      const a0 = 0, a1 = Math.max(0.5, len - TRACER_SHORT), m = (a0 + a1) / 2
+      // the tracer: a round at MY keeper (its landing point at the camera) stops TRACER_SHORT short and draws no landing flash: s14b run 1,
+      // a flash box round the camera washed the whole frame (amber from the Three, grey from the suits). Any other round: flash to impact.
+      const atMe = Math.hypot(s.x1 - camera.position.x, s.y1 - camera.position.y, s.z1 - camera.position.z) < TRACER_SHORT + 0.5
+      const a0 = 0, a1 = atMe ? Math.max(0.5, len - TRACER_SHORT) : len, m = (a0 + a1) / 2
       const col = s.si >= 0 ? RCOL.suit : RCOL.three
       for (let j = 0; j < 3; j++) f.setColorAt(n + j, col)
       put(s.x0 + dir.x * m, s.y0 + dir.y * m, s.z0 + dir.z * m, TRACER_W * (0.6 + 0.4 * k), TRACER_W * (0.6 + 0.4 * k), a1 - a0, q)   // s14b: TRACER_W, holds its width
-      put(s.x0, s.y0, s.z0, 0.7 * k + 0.35, 0.7 * k + 0.35, 0.7 * k + 0.35)                                     // the muzzle flash
-      if (s.hit && len > TRACER_SHORT) put(s.x1, s.y1, s.z1, 0.6 * k + 0.35, 0.6 * k + 0.35, 0.6 * k + 0.35)      // where it lands (not on my own camera)
+      put(s.x0, s.y0, s.z0, 0.4 * k + 0.15, 0.4 * k + 0.15, 0.4 * k + 0.15)   // the muzzle flash (gun-sized)                                     // the muzzle flash
+      if (s.hit && !atMe) put(s.x1, s.y1, s.z1, 0.45 * k + 0.2, 0.45 * k + 0.2, 0.45 * k + 0.2)      // where it lands (not on my own camera)
       else put(0, -1e4, 0, 0, 0, 0)
     }
     fxShown.current = live.length
@@ -343,7 +345,7 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
         cols: { suit: hall?.cols.suit ?? '#000000', stand: hall?.cols.stand ?? '#000000', chip: '#' + chipMat.color.getHexString(), roundSuit: ROUND_COL.suit, roundThree: ROUND_COL.three,
           figures: figs.map(f => { let c = '#000000'; f.root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshToonMaterial | undefined; if (c === '#000000' && m && !Array.isArray(m) && m.color && /-(plate|leather|wrap)$/.test(m.name)) c = '#' + m.color.getHexString() }); return c }) },
         // s13c: the rounds drawn right now (the fx mesh's live instances), the last rounds' times, the turn cue + the guards' colour
-        now: throne.now, fx: throne.fx.map(f => ({ at: f.at, hit: f.hit, gi: f.gi })), drawnShots: fxShown.current, cue: turnCueOn(throne),
+        now: throne.now, fx: throne.fx.map(f => ({ at: f.at, hit: f.hit, gi: f.gi, x1: f.x1, z1: f.z1 })), drawnShots: fxShown.current, cue: turnCueOn(throne),
         fxSi: throne.fx.map(f => f.si) }),
       // s13c automation only: hold the drawn rounds of this moment on screen (true) / let them run again (false), for a screenshot
       fxFreeze: (on: boolean) => { fxFreeze.current = on ? throne.now : null; return fxFreeze.current },

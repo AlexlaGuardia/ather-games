@@ -132,7 +132,9 @@ ok(t0.guards.every((g: any) => g.tris >= 100) && new Set(t0.guards.map((g: any) 
     `g1b. the suits: ${m.suitMeshes.map((q: any) => `${q.gun} x${q.count} (${q.tris} tris)`).join(', ')}; wake clip ${m.wakeClip?.name} ${m.wakeClip?.duration?.toFixed(2)} s`)
   // the Three are IN COLOUR (never grey: the brief): each figure's garment reads saturated
   const satOf = (h: string) => { const c = hexRgb(h)!; const mx = Math.max(...c), mn = Math.min(...c); return mx === 0 ? 0 : (mx - mn) / mx }
-  ok(t0.cols.figures.length === 3 && t0.cols.figures.every((h: string) => satOf(h) > 0.2), `g1b. the Three in colour (not grey): ${t0.cols.figures.map((h: string) => `${h} sat ${satOf(h).toFixed(2)}`).join(', ')}`) }
+  // (run 1 used sat > 0.2, a number of mine: Wren's wrap is dark olive by the brief ("armour that does not catch light"), sat 0.19. The rule is
+  // "colour, not the construct grey": each garment clearly more saturated than the suits' own grey plate)
+  ok(t0.cols.figures.length === 3 && t0.cols.figures.every((h: string) => satOf(h) > satOf(t0.cols.suit) + 0.1), `g1b. the Three in colour (not the grey ${t0.cols.suit}, sat ${satOf(t0.cols.suit).toFixed(2)}): ${t0.cols.figures.map((h: string) => `${h} sat ${satOf(h).toFixed(2)}`).join(', ')}`) }
 ok(t0.suits.length === 14 && t0.suitsDrawn === 14 && t0.suits.every((u: any) => u.phase === 'asleep') && t0.suits.filter((u: any) => u.wakeIn !== null).length >= 2,
   `g1. ${t0.suits.length} suits of grey armour on their stands, all asleep while the guards hold (${t0.suits.filter((u: any) => u.wakeIn !== null).length} will wake)`)
 // p1 WEAPONS: the player's guns, no sigils
@@ -194,19 +196,20 @@ await p.evaluate(() => { const w = window as any; clearInterval(w.__heal); w.__h
 // s14 g-guard-fires-close + s-three-stance: a foe in front of Seren's plinth, the camera 11 m off her: a Guard firing up close
 { const pvc = await p.evaluate(() => (window as any).__crucibleSquads.pvp()) as any
   const fc = pvc.bodies.find((b: any) => b.squad !== mySq && !b.down && b.id !== foe.id)
-  if (fc) await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id); s.place(id, x, y, z) }, fc.id, seren.post.x + 1, TY, seren.post.z + 8)
+  if (fc) await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id); s.place(id, x, y, z) }, fc.id, seren.post.x + 0.5, TY, seren.post.z + 4)
   // s14b (review s14: the 11 m tracer barely read): the camera 6.7 m off Seren's side, the foe 8 m in front of her: the whole round is in frame
-  const cx = seren.post.x + 6, cz = seren.post.z + 3
-  await p.evaluate((x: number, y: number, z: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.pin(true); a.look(yw, -0.12) }, cx, TY + 2.4, cz, yawTo(cx, cz, seren.post.x + 0.5, seren.post.z + 4))
+  // (run 1: the camera 6.7 m off was nearer than the foe at 8 m, so Seren fired at MY keeper, the camera: the foe now 4 m off her, the camera 7.6 m)
+  const cx = seren.post.x + 6.5, cz = seren.post.z + 4
+  await p.evaluate((x: number, y: number, z: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.pin(true); a.look(yw, -0.12) }, cx, TY + 2.4, cz, yawTo(cx, cz, seren.post.x + 0.3, seren.post.z + 2))
   await tough(); await waitGameSeconds(clk, 1.5); await hideCard(p)
   // only a round fired by a Guard within 10 m of the camera that LANDED (flash, tracer and impact all drawn; run 1: Cade's Roar from 23 m was caught first)
   const live = await waitFor(clk, () => p.evaluate((cx: number, cz: number) => { const s = (window as any).__crucibleSquads, t = s.throne(), f = t.fx[t.fx.length - 1]
-    if ((t.drawnShots ?? 0) > 0 && f && f.gi >= 0 && f.hit && t.now - f.at < 0.25 && Math.hypot(t.guards[f.gi].x - cx, t.guards[f.gi].z - cz) < 10) { s.fxFreeze(true); return true } return false }, cx, cz), { gameS: 90, minRealS: 10, capRealS: 600 })
+    if ((t.drawnShots ?? 0) > 0 && f && f.gi >= 0 && f.hit && t.now - f.at < 0.25 && Math.hypot(t.guards[f.gi].x - cx, t.guards[f.gi].z - cz) < 10 && Math.hypot(f.x1 - cx, f.z1 - cz) > 3) { s.fxFreeze(true); return true } return false }, cx, cz), { gameS: 90, minRealS: 10, capRealS: 600 })
   await sleep(1500)
   const t = await sq(p), last = t.fx[t.fx.length - 1], g = last && last.gi >= 0 ? t.guards[last.gi] : null
   const d = g ? Math.hypot(g.x - cx, g.z - cz) : -1
   if (live.ok) { await p.screenshot({ path: `${out}/g-guard-fires-close.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot g-guard-fires-close.jpg (${g?.name} ${g?.gun} at ${d.toFixed(1)} m)`) }
-  ok(live.ok && d > 0 && d < 10 && !!last?.hit, `p1. a Guard's round (landed: ${last?.hit}) drawn at < 10 m from the camera (${g?.name ?? '-'} with the ${g?.gun ?? '-'}, ${d.toFixed(1)} m)`)
+  ok(live.ok && d > 0 && d < 10 && !!last?.hit && Math.hypot(last.x1 - cx, last.z1 - cz) > 3, `p1. a Guard's round (landed: ${last?.hit}, on a body ${last ? Math.hypot(last.x1 - cx, last.z1 - cz).toFixed(1) : '-'} m from the camera) drawn at < 10 m from the camera (${g?.name ?? '-'} with the ${g?.gun ?? '-'}, ${d.toFixed(1)} m)`)
   await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
   if (fc) await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), fc.id) }
 await tough()
