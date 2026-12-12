@@ -15,6 +15,7 @@ import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { dismissStartCard } from './lib/start-card.mts'
 import { learnLevel } from '../src/app/shimmer/open/ather/prospect-learn'   // M446 s22: the RULED learn level of the metals (M501 s4), read from the game
 import { WILDS_DIR, WILDS_EDITS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { gameParseInputs } from './lib/wilds-game-parse.mts'   // M446 s51: the page's own parse inputs (keepOut, paths, voids, edits)
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m223-2026-11-27')
 mkdirSync(out, { recursive: true })
@@ -122,7 +123,15 @@ try {
   // ── 2. a fresh keeper on the scratch layer ──
   const nodes = mockLive.nodes as Record<string, number>
   const scratch = JSON.stringify({ ...JSON.parse(liveTxt), nodes })
-  const W1 = parse(nodes), oldIds = new Set(W0.crystals.map(c => c.id))
+  // M446 s51: the model parses with the PAGE's inputs (page.tsx: path network clear, Brightstead lots / painted paths / zones keepOut,
+  // voids, terrain edits). With the node layer alone it grew 23 Venium + 18 Eurleen where the game grows 13 + 1: since M525 (12-10)
+  // a painted path (+1.5 m) keeps out every Wilds node, and Brightstead's streets lie round Greg's stone (m223-seam-gap-probe.mts).
+  const GI = await gameParseInputs(url, JSON.parse(liveTxt), JSON.parse(readFileSync(D + 'tiles.json', 'utf8')))
+  // --mut-model-nodes-only: the pre-s51 model (node layer alone) must turn 2d2 red, as a game that dropped seam nodes would
+  const W1 = process.argv.includes('--mut-model-nodes-only') ? parse(nodes) : parseWilds(meta, dm, bio, (i, j) => (zm.get(`${i},${j}`) ?? 'meadows') as Zone, GI.clear, false, GI.roads as never, GI.voids as never, GI.edits(g.name) as never, GI.water(g.name) as never, GI.falls(g.name) as never, nodes, GI.keepOut)
+  const oldIds = new Set(W0.crystals.map(c => c.id))
+  const S0 = spots[0], inSq = (x: number, z: number) => Math.abs(x - S0.x) < 400 && Math.abs(z - S0.z) < 400
+  const modelSeam = new Set(W1.crystals.filter(c => (c.kind === 'venium' || c.kind === 'eurleen') && !oldIds.has(c.id) && inSq(c.x, c.z)).map(c => c.id))
   const plan = (kind: string) => W1.crystals.filter(c => c.kind === kind && !oldIds.has(c.id)).map(c => {
     for (let a = 0; a < 8; a++) {
       const sx = c.x + Math.cos(a * Math.PI / 4) * 4.5, sz = c.z + Math.sin(a * Math.PI / 4) * 4.5, sy = W1.heightAt(sx, sz)
@@ -203,12 +212,16 @@ try {
         for (let i = 0; i < 8 && (await A('zone')) !== 'wilds'; i++) { await A('travel', { kind: 'waymark', w: { id: 'check', tile: g.name, x: P.sx, y: P.sy, z: P.sz, biome: 4, made: 0 } }); for (let k = 0; k < 30 && (await A('zone')) !== 'wilds'; k++) await sleep(1000) }
         ok((await A('zone')) === 'wilds', '2c. the keeper is in the Wilds'); travelled = true; await sleep(8000)
         // the page's own world: seam nodes stand inside the seams only
-        const S0 = spots[0], held = await p.evaluate((x: number, z: number) => (window as W).__wildsNodes?.(x, z, 400) ?? null, TX + S0.x, TZ + S0.z) as { crystals: { id: string; x: number; z: number; kind: string }[] } | null
+        const held = await p.evaluate((x: number, z: number) => (window as W).__wildsNodes?.(x, z, 400) ?? null, TX + S0.x, TZ + S0.z) as { crystals: { id: string; x: number; z: number; kind: string }[] } | null
         const met = (held?.crystals ?? []).filter(c => c.kind === 'venium' || c.kind === 'eurleen')
         pageIds = new Set(met.map(c => c.id))
         console.log(`  page-held seam nodes that are model targets: ${targets.venium.filter(t => pageIds.has(t.id)).length} Venium, ${targets.eurleen.filter(t => pageIds.has(t.id)).length} Eurleen`)
         const inSeam = (c: { x: number; z: number; kind: string }) => nodes[`${Math.floor(c.x / 8)}_${Math.floor(c.z / 8)}`] === (c.kind === 'venium' ? 34 : 44)
         ok(met.some(c => c.kind === 'venium') && met.some(c => c.kind === 'eurleen') && met.every(inSeam), `2d. the page holds ${met.filter(c => c.kind === 'venium').length} Venium + ${met.filter(c => c.kind === 'eurleen').length} Eurleen nodes, every one inside its seam`)
+        // M446 s51: and exactly the seam nodes the game's own rule plans for this ground (a drop or a stray = red, not re-aimed round)
+        const pageSeam = new Set(met.filter(c => c.id.startsWith(g.name + ':')).map(c => c.id))
+        const missing = [...modelSeam].filter(id => !pageSeam.has(id)), extra = [...pageSeam].filter(id => !modelSeam.has(id))
+        ok(modelSeam.size > 0 && !missing.length && !extra.length, `2d2. the page grows exactly the planned seam nodes near the spots (plan ${modelSeam.size}, page ${pageSeam.size}; missing ${missing.slice(0, 3).join(',') || 0}, extra ${extra.slice(0, 3).join(',') || 0})`)
       }
       const wx = P.sx + TX, wz = P.sz + TZ, dx = P.cx + TX - wx, dz = P.cz + TZ - wz
       const yaw = Math.atan2(-dx, -dz), pitch = -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz))
