@@ -16,6 +16,7 @@ import { installGameClock, waitFor, waitGameSeconds, type Clock } from './lib/ga
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const URL0 = flag('--url', 'https://ather.games'), SHOTS = flag('--shots', '')
+const OPTS_ON = process.argv.includes('--opts')
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`  ${c ? 'ok ' : 'XX '} ${m}`); if (!c) fails++ }
@@ -102,7 +103,8 @@ try {
     `px: each tier gives off more light (${[999, 1000, 2000, 3000, 4000, 5000].map((m) => `${m}:${pr[m]?.light}`).join(' ')})`)
 
   // ---- shots: your 3k worm beside a newborn, then the sheet ----
-  if (SHOTS) {
+  // s7: --opts skips these (the 4200 grow beside the newborn rival killed the player on the edesk: the opts shots were a death card)
+  if (SHOTS && !OPTS_ON) {
     await grow(clk, 3000)
     await call(p, '__vxBigRivals', 1, 24) // a newborn-size rival curled beside you (on screen, clear of your head)
     await waitGameSeconds(clk, 0.3)
@@ -153,7 +155,8 @@ try {
     // s7 (--opts): Alex's halo/aura choices, read only, same held scene, each with its % vs tiers off (an OFF re-read inside
     // the leg, so the % is not against a reading minutes old): A as shipped, B aura dropped + halo 2 strokes every 2nd bead,
     // C aura dropped + halo 3 strokes every 2nd bead. (D "aura thinned" has no live probe: not read.) --shots: opt-A/B/C.jpg
-    if (process.argv.includes('--opts')) {
+    if (OPTS_ON) {
+      ok(!!(await me(p)) && !!((await call(p, '__vxLife')) as { run: unknown }).run, 'opts: your 3k worm is alive + drawn in the held scene (5 worms, not 4)')
       const set = async (drop: string[], h: { n: number; step: number; join: string }) => { await call(p, '__vxTierDrop', drop); await call(p, '__vxHalo', h); await waitGameSeconds(clk, 0.3) }
       const OPTS = [
         { k: 'A', drop: [] as string[], h: halo0 },
@@ -173,6 +176,7 @@ try {
         await call(p, '__vxTierOff', false); await waitGameSeconds(clk, 0.3)
       }
       await set([], halo0)
+      ok(!!(await me(p)), 'opts: your worm still drawn after the reads')
       const mean = (a: number[]) => +(a.reduce((s, x) => s + x, 0) / a.length).toFixed(1)
       const offM = mean(r.OFF)
       console.log(`  .. OPTS OFF ${r.OFF.join('/')} (mean ${offM}) · ${OPTS.map((o) => `${o.k} ${r[o.k].join('/')} (mean ${mean(r[o.k])}, cost ${(100 * (1 - mean(r[o.k]) / offM)).toFixed(1)}%)`).join(' · ')}`)
