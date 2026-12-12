@@ -493,3 +493,4 @@
 - 2026-12-12 12:3x (Alex, gun bench): "the limitations on the sliders wont let me reach the range of motion i need its very restrictive on the values" -> M566
 - 2026-12-12 13:0x (Alex, gun bench): "a (+) advanced settings toggle on the hands so if i need to adjust the fingers around the grip.. like rn i need to move the right mitts thumb back a little" -> M567
 - 12-12 11:42 Alex (Magi UI): "So before moving onto the other tabs.. each one needs its own icon/button and the store keeps opening a pop up instead of switching tabs.." -> new row (magi lane)
+- 12-12 13:03 Alex (Magi reason to play): picked collection book + daily errands (core loop) AND the bridge to Ather (Magi wins earn something in the main game). Design-first sheet. -> new row
