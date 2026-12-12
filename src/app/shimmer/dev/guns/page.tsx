@@ -56,29 +56,29 @@ const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[] }[] = 
   { title: 'Right glove', note: 'on the grip', show: 'hip', knobs: [
     { k: 'HAND', label: 'glove size', min: 0.3, max: 1.4, step: 0.01 },
     { k: 'R_DX', label: 'x', min: -0.6, max: 0.6, step: 0.002 },   // M268: +-0.6 (was +-0.08) so a glove can follow a Twin
-    { k: 'R_DY', label: 'y', min: -0.08, max: 0.08, step: 0.002 },
-    { k: 'R_DZ', label: 'z', min: -0.08, max: 0.08, step: 0.002 },
-    { k: 'R_PITCH', label: 'tilt', min: -3.1, max: 3.1, step: 0.01 },
-    { k: 'R_ROLL', label: 'roll', min: -3.1, max: 3.1, step: 0.01 },
+    { k: 'R_DY', label: 'y', min: -0.6, max: 0.6, step: 0.002 },
+    { k: 'R_DZ', label: 'z', min: -0.6, max: 0.6, step: 0.002 },
+    { k: 'R_PITCH', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01 },
+    { k: 'R_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
   ] },
   { title: 'Left glove', note: 'under the foregrip', show: 'hip', knobs: [
     { k: 'L_DX', label: 'x', min: -0.6, max: 0.6, step: 0.002 },   // M268: +-0.6 (was +-0.08): the left glove reaches the left Twin
-    { k: 'L_DY', label: 'y', min: -0.08, max: 0.08, step: 0.002 },
-    { k: 'L_DZ', label: 'z', min: -0.12, max: 0.12, step: 0.002 },
-    { k: 'L_PITCH', label: 'tilt', min: -3.1, max: 3.1, step: 0.01 },
-    { k: 'L_ROLL', label: 'roll', min: -3.1, max: 3.1, step: 0.01 },
+    { k: 'L_DY', label: 'y', min: -0.6, max: 0.6, step: 0.002 },
+    { k: 'L_DZ', label: 'z', min: -0.6, max: 0.6, step: 0.002 },
+    { k: 'L_PITCH', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01 },
+    { k: 'L_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
   ] },
 ]
 // BETA M513 s3 (?hands=model): the modelled mitts' grip fit, in place of the oval gloves' groups (those stay the ovals')
 const MODEL_GROUPS: typeof GROUPS = [
   { title: 'Right mitt (model)', note: 'the fist on the grip', show: 'hip', knobs: [
     { k: 'MH', label: 'mitt size', min: 0.4, max: 2, step: 0.01 },
-    { k: 'MR_DX', label: 'x', min: -0.08, max: 0.08, step: 0.001 }, { k: 'MR_DY', label: 'y', min: -0.08, max: 0.08, step: 0.001 }, { k: 'MR_DZ', label: 'z', min: -0.08, max: 0.08, step: 0.001 },
-    { k: 'MR_PITCH', label: 'rake', min: -1.6, max: 1.6, step: 0.01 }, { k: 'MR_YAW', label: 'turn', min: -1.6, max: 1.6, step: 0.01 }, { k: 'MR_ROLL', label: 'roll', min: -1.6, max: 1.6, step: 0.01 },
+    { k: 'MR_DX', label: 'x', min: -0.6, max: 0.6, step: 0.002 }, { k: 'MR_DY', label: 'y', min: -0.6, max: 0.6, step: 0.002 }, { k: 'MR_DZ', label: 'z', min: -0.6, max: 0.6, step: 0.002 },
+    { k: 'MR_PITCH', label: 'rake', min: -Math.PI, max: Math.PI, step: 0.01 }, { k: 'MR_YAW', label: 'turn', min: -Math.PI, max: Math.PI, step: 0.01 }, { k: 'MR_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
   ] },
   { title: 'Left mitt (model)', note: 'cradling the handguard', show: 'hip', knobs: [
-    { k: 'ML_DX', label: 'x', min: -0.08, max: 0.08, step: 0.001 }, { k: 'ML_DY', label: 'y', min: -0.08, max: 0.08, step: 0.001 }, { k: 'ML_DZ', label: 'z', min: -0.12, max: 0.12, step: 0.001 },
-    { k: 'ML_PITCH', label: 'tilt', min: -1.6, max: 1.6, step: 0.01 }, { k: 'ML_YAW', label: 'turn', min: -1.6, max: 1.6, step: 0.01 }, { k: 'ML_ROLL', label: 'roll', min: -1.6, max: 1.6, step: 0.01 },
+    { k: 'ML_DX', label: 'x', min: -0.6, max: 0.6, step: 0.002 }, { k: 'ML_DY', label: 'y', min: -0.6, max: 0.6, step: 0.002 }, { k: 'ML_DZ', label: 'z', min: -0.6, max: 0.6, step: 0.002 },
+    { k: 'ML_PITCH', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01 }, { k: 'ML_YAW', label: 'turn', min: -Math.PI, max: Math.PI, step: 0.01 }, { k: 'ML_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
   ] },
 ]
 const chip: React.CSSProperties = { background: '#211f2b', border: '1px solid #38344a', color: '#ddd6ea', padding: '5px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }
