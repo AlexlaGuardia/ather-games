@@ -8,7 +8,36 @@ import type { WalkPlaces } from './greg-walk'
 
 const P2 = (p: readonly number[] | Pt): Pt => (Array.isArray(p) ? { x: p[0], z: p[1] } : (p as Pt))
 
-export function gregWalkPlaces(from: Pt = gregSpot()): WalkPlaces {
+/** M554 (walk 8 N8): how far Greg's line into Bonn's garden keeps off a placed fence piece's middle (m). Her fence's pieces stand
+ *  ~1.9 m apart (prod layer 12-12), so FENCE_CLEAR-wide rings round each merge into one band along the rails: he walks beside them,
+ *  never on their line (the keeper 4 m behind him came out on the other side of the rails). Fences are drawn, not solid. */
+export const FENCE_CLEAR = 1.8
+/** clear ground in Bonn's garden: the body fits (`bodyFree`, the walker's own solids) and no fence piece is within FENCE_CLEAR */
+export function walkFree(fences: readonly Pt[], bodyFree: (x: number, z: number) => boolean): (x: number, z: number) => boolean {
+  return (x, z) => fences.every(f => Math.hypot(f.x - x, f.z - z) >= FENCE_CLEAR) && bodyFree(x, z)
+}
+/** a stop on the way in that stands on the rails slides BACK along the way in (towards `back`, 0.25 m steps, at most `maxM`) to the
+ *  first clear ground, so it stays on the road side of them; p itself when clear, or when nothing on that line is */
+export function slideFree(free: (x: number, z: number) => boolean, p: Pt, back: Pt, maxM = 8, step = 0.25): Pt {
+  if (free(p.x, p.z)) return p
+  const L = Math.hypot(back.x - p.x, back.z - p.z) || 1, ux = (back.x - p.x) / L, uz = (back.z - p.z) / L
+  for (let d = step; d <= Math.min(maxM, L) + 1e-9; d += step) { const q = { x: p.x + ux * d, z: p.z + uz * d }; if (free(q.x, q.z)) return q }
+  return p
+}
+
+/** M554 (walk 8 N7): the clear point nearest p (rings 0.25 m apart out to `maxR`), p itself when clear or when nothing near is.
+ *  A check's set-down (gladeAt) stood the keeper inside Hazel's pad wall at Bonn's welcome: half the frame was the wall's face. */
+export function nearestFree(free: (x: number, z: number) => boolean, p: Pt, maxR = 6, step = 0.25): Pt {
+  if (free(p.x, p.z)) return p
+  for (let r = step; r <= maxR + 1e-9; r += step) {
+    const n = Math.max(8, Math.ceil((2 * Math.PI * r) / step))
+    for (let k = 0; k < n; k++) { const a = (k / n) * 2 * Math.PI, q = { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }; if (free(q.x, q.z)) return q }
+  }
+  return p
+}
+
+/** `free` (M554 N8) = walkFree over the Glade's placed pieces: the last stretch to Bonn keeps off her fence (absent = straight, as built) */
+export function gregWalkPlaces(from: Pt = gregSpot(), free?: (x: number, z: number) => boolean): WalkPlaces {
   const f = GLADE_FRAME, bonn = gladeKeepers().find(k => k.id === 'bonn')!
   const roads = f.paths.map(p => p.pts.map(P2))
   const gregRoad = roads[0]   // cluster.ts clusterFrame: gardens[0] = mine = Greg's garden in the Glade
@@ -17,6 +46,7 @@ export function gregWalkPlaces(from: Pt = gregSpot()): WalkPlaces {
   return {
     from, gregRoad, bonnRoad, middle: f.middle!, bonn: { x: bonn.x, z: bonn.z }, bonnMist: { x: mist.x, z: mist.z }, open: openGround(gregRoad),
     inGarden: (a, b) => routeAround(gregFree, a, b),
+    ...(free ? { inBonns: { spot: (p: Pt, back: Pt) => slideFree(free, p, back), way: (a: Pt, b: Pt) => routeAround(free, a, b) } } : {}),
   }
 }
 

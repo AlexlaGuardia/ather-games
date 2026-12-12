@@ -46,6 +46,9 @@ export interface WalkPlaces {
   /** her island's centre: under the mist */ bonnMist: Pt
   /** the way from `from` to a point in his own garden (round the pond and the houses), null = straight */
   inGarden?: (a: Pt, b: Pt) => Pt[] | null
+  /** M554 (walk 8 N8): the last stretch into Bonn's garden. `spot` slides a stop standing on what is placed there (her fence, the pad's
+   *  walls) back towards her road's corner to clear ground; `way` = the way between two such points round it (null = straight). Absent = straight lines, as built. */
+  inBonns?: { spot: (p: Pt, back: Pt) => Pt; way: (a: Pt, b: Pt) => Pt[] | null }
 }
 
 const inSq = (m: WalkPlaces['middle'], p: Pt) => Math.abs(p.x - m.x) <= m.half && Math.abs(p.z - m.z) <= m.half
@@ -57,7 +60,8 @@ export function walkPlan(P: WalkPlaces): WalkPlan {
   const bIn = [...P.bonnRoad].reverse().filter(p => !inSq(P.middle, p))   // hers, from the Green's edge to her corner
   const corner = bIn[bIn.length - 1]
   const mid = Math.max(1, Math.floor(bIn.length * 0.45))           // walk-3: partway down her road, her mist ahead
-  const s3 = bIn[mid], s4 = toward(P.bonn, corner, 18), hand = toward(P.bonn, corner, 2.6)
+  const at = (p: Pt) => P.inBonns?.spot(p, corner) ?? p
+  const s3 = bIn[mid], s4 = at(toward(P.bonn, corner, 18)), hand = at(toward(P.bonn, corner, 2.6))
   const first = P.inGarden?.(P.from, P.gregRoad[0]) ?? [P.gregRoad[0]]
   // walk-1 (12-11l): on his road where it leaves his garden for open ground; walk-2: anywhere after it, no prop = halfway along
   // the Green's edge, between his road and hers (keeps the stops ~40 m apart)
@@ -67,7 +71,7 @@ export function walkPlan(P: WalkPlaces): WalkPlan {
   if (k1 >= 0) { head.push([...first, ...gOut.slice(0, k1 + 1)]); hs.push({ id: 'walk-1', look: P.open!.look }) }
   head.push([...(k1 >= 0 ? [] : first), ...gOut.slice(k1 + 1), s2]); hs.push({ id: 'walk-2', look: null })
   const leg3 = bIn.slice(0, mid + 1)
-  const leg4 = [...bIn.slice(mid + 1), s4], legH = [hand]
+  const leg4 = [...bIn.slice(mid + 1), ...(P.inBonns?.way(corner, s4) ?? [s4])], legH = P.inBonns?.way(s4, hand) ?? [hand]
   const legs = [...head, leg3, leg4, legH]
   return {
     legs,

@@ -20,6 +20,8 @@
 //   s7b (review): looks only: w shot before I (W1 card, bag shut), a0 his set-off wave, the ARROW read (pill turn vs questTurn at Greg / Bonn), g off the line to her house
 //   default --legs ab (A + B), --legs c (C1 + C2)
 // Waits count GAME time (scripts/lib/game-time.mts).
+//   smalls (12-12, walk 8): N8 live route + Greg keep off her fence, body fits along it; N7 camera clear + LOS at her welcome; N7b a
+//   set-down asked inside a solid lands clear; HW the quest pill is down while the W6 card is up.
 //   npx tsx scripts/m554-greg-walk-check.mts [--url https://ather.games] [--out docs/looks/m554-s2-2026-12-11]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -34,7 +36,12 @@ import { WALK_LINES, WALK_SPEAKER } from '../src/app/shimmer/open/ather/greg-wal
 import { STOP_R, walkPlan, routeArc, HANDOFF_AFTER } from '../src/app/shimmer/open/ather/greg-walk'
 import { DIAL_SETTLE_S } from '../src/app/shimmer/open/ather/walkthrough'
 import { questTurn } from '../src/app/shimmer/open/shared/quest-line'
-import { gregWalkPlaces } from '../src/app/shimmer/open/ather/greg-walk-places'
+import { gregWalkPlaces, walkFree, FENCE_CLEAR } from '../src/app/shimmer/open/ather/greg-walk-places'
+import { parseGladeLayer, gladeLayerGround, gladeWaterAt } from '../src/app/shimmer/open/ather/glade-layer'
+import { setGladePeople } from '../src/app/shimmer/open/ather/glade-people'
+import { sceneryPlaced, sceneryBoxes } from '../src/app/shimmer/open/ather/scenery'
+import { padGround } from '../src/app/shimmer/open/ather/glade-pads'
+import { bodyBlocked } from '../src/app/shimmer/open/ather/obstacles'
 import { T11_SCENE, T11, WHERE_ANSWER, T12, SPLIT_MAIN, SPLIT_ASK, T14, STAY, STAY_YES, HUB_OPEN } from '../src/app/shimmer/open/shared/spine-gate-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const LEGS = flag('--legs', 'ab')
@@ -43,6 +50,13 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(600) } return false }
 const errs: string[] = []
+// M554 smalls (walk 8 N7/N8): the published Glade layer, read the way the page reads it: her fence's pieces + the placed solids
+const LAYER = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' })).json()); setGladePeople(LAYER.props)
+const LAND = gladeLayerGround(LAYER.edits), SC = sceneryPlaced(LAYER.props ?? [], padGround(LAYER.props, LAND), LAND, gladeWaterAt(LAYER))
+const FENCES = SC.filter(q => q.k === 'piece:fence').map(q => ({ x: q.x, z: q.z })), SBOX = sceneryBoxes(SC)
+const nodeFree = (x: number, z: number) => !bodyBlocked(((x0: number, z0: number, x1: number, z1: number) => SBOX.filter(b => b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0)) as any, x, LAND(x, z), z, 0.35)
+const fenceD = (pts: readonly { x: number; z: number }[]) => { let m = Infinity; for (let i = 0; i + 1 < pts.length; i++) for (let t = 0; t <= 1; t += 0.02) { const x = pts[i].x + (pts[i + 1].x - pts[i].x) * t, z = pts[i].z + (pts[i + 1].z - pts[i].z) * t; for (const f of FENCES) m = Math.min(m, Math.hypot(f.x - x, f.z - z)) } return m }
+console.log(`  (layer: ${FENCES.length} fence pieces, ${SBOX.length} placed solids)`)
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
@@ -211,9 +225,12 @@ try {
     // B: follow him, set down 4 m behind him each poll (a walking keeper stand-in), to the end of the walk
     const dists: Record<string, number> = {}
     const shotAt: Record<string, string> = { 'walk-1': 'c1-stop1-open-ground.png', 'walk-2': 'c2-stop2-the-book.png', 'walk-3': 'c3-stop3-mist.png', 'walk-4': 'd-stop4-bonn-in-sight.png', 'walk-handoff': 'e-handoff.png' }
-    let midShot = false
+    let midShot = false, liveRoute: { x: number; z: number }[] | null = null
+    const gregNearBonn: { x: number; z: number }[] = []   // N8: Greg's own spots in her garden (his walker, sampled each poll)
     const follow = async () => {
       const w = await GW(); await markLines(); if (!w.greg) return w
+      if (!liveRoute) liveRoute = await p.evaluate(() => (window as any).__gwalk?.route ?? null)
+      { const b0 = gladeKeepers().find(k => k.id === 'bonn')!; if (Math.hypot(w.greg.x - b0.x, w.greg.z - b0.z) < 30) gregNearBonn.push({ x: w.greg.x, z: w.greg.z }) }
       const k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number } | null, from = k ?? me0 ?? w.greg
       const dx = from.x - w.greg.x, dz = from.z - w.greg.z, d = Math.hypot(dx, dz) || 1
       // s5: the stop's shot BEFORE this poll's set-down (s4 shot after it: the fresh veil outlived walk-1's line, c1 came out lineless)
@@ -229,6 +246,16 @@ try {
       ok(gap >= HANDOFF_AFTER - 0.5, `B (s7): the handoff ${gap.toFixed(1)} game s after walk-4 (>= ${HANDOFF_AFTER}; walk 8: 7)`)
       ok(r.cue, 'A (s7): his set-off cue: a wave at the keeper before his first step, the pack walkthrough closed') }
     ok(fin.ok, `B: the walk ends at Bonn (${fin.gameS.toFixed(0)} game s, ${fin.realS.toFixed(0)} real s)`)
+    // N8 (walk 8: his way into her garden ran ON her fence line, the keeper 4 m behind came out on the other side of the rails)
+    { const b0 = gladeKeepers().find(k => k.id === 'bonn')!, tail = (liveRoute ?? []).filter(q => Math.hypot(q.x - b0.x, q.z - b0.z) < 40)
+      ok(FENCES.length > 0 && tail.length >= 2, `N8: the page's live route read (${liveRoute?.length ?? 0} pts, ${tail.length} within 40 m of Bonn; ${FENCES.length} fence pieces)`)
+      const fd = fenceD(tail); ok(fd >= FENCE_CLEAR - 0.05, `N8: his way into her garden keeps off her fence: ${fd.toFixed(2)} m (>= ${FENCE_CLEAR}; walk 8 ~0.1 m)`)
+      const kf = await p.evaluate(() => (window as any).__lanceProbe?.pose()?.y ?? 0) as number
+      const pts: number[][] = []; for (let i = 0; i + 1 < tail.length; i++) { const L = Math.hypot(tail[i + 1].x - tail[i].x, tail[i + 1].z - tail[i].z); for (let d = 0; d < L; d += 1) pts.push([tail[i].x + (tail[i + 1].x - tail[i].x) * d / L, tail[i].z + (tail[i + 1].z - tail[i].z) * d / L]) }
+      const blocked = await p.evaluate((ps: number[][], y: number) => ps.filter(([x, z]) => (window as any).__lanceProbe?.free(x, z, y) === false).length, pts, kf) as number
+      ok(pts.length > 5 && blocked === 0, `N8: a keeper's body fits all along it (${pts.length - blocked}/${pts.length} 1 m steps clear in the game's own walker world)`)
+      const gd = gregNearBonn.length ? Math.min(...gregNearBonn.map(g => fenceD([g, g]))) : NaN
+      ok(gregNearBonn.length >= 2 && gd >= 1.0, `N8: Greg himself walked clear of the rails (${gregNearBonn.length} samples within 30 m of her, nearest fence ${gd.toFixed(2)} m)`) }
     ok(stops.join() === 'walk-1,walk-2,walk-3,walk-4,walk-handoff', `B: each stop once, in order (walk-1 + walk-2 = lark 12-11l): ${JSON.stringify(said)}`)
     ok(Object.entries(dists).every(([, d]) => d <= STOP_R + 6), `B: each stop said with the keeper near (${JSON.stringify(Object.fromEntries(Object.entries(dists).map(([k, v]) => [k, +v.toFixed(1)])))})`)
     await markLines()
@@ -264,6 +291,14 @@ try {
     ok(allF.filter(x => x === 'bonn-welcome').length === 1 && allF.filter(x => x === 'walk-handoff').length === 1, `F: her welcome, his handoff not repeated (${JSON.stringify(allF)})`)
     const welcome = (await bubble()) ?? ''
     await shot('f-bonn-welcome.png')
+    // N7 (walk 8: half the frame was a wall at her welcome): the camera's body is in clear air, and nothing solid stands between it and her
+    { const k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number; y: number } | null
+      const free0 = k ? await p.evaluate((x: number, z: number, y: number) => (window as any).__lanceProbe?.free(x, z, y), k.x, k.z, k.y) : null
+      const L = k ? Math.hypot(bonn.x - k.x, bonn.z - k.z) : 0, los: number[][] = []
+      if (k) for (let d = 0.5; d < L - 0.8; d += 0.25) los.push([k.x + (bonn.x - k.x) * d / L, k.z + (bonn.z - k.z) * d / L])
+      const losBad = k ? await p.evaluate((ps: number[][], y: number) => ps.filter(([x, z]) => (window as any).__lanceProbe?.free(x, z, y) === false).length, los, k.y) as number : -1
+      ok(free0 === true, `N7: at her welcome the camera stands in clear air (walker bodyFree at ${k ? `${k.x.toFixed(1)},${k.z.toFixed(1)}` : '?'}: ${free0})`)
+      ok(losBad === 0, `N7: nothing solid between the camera and Bonn (${los.length - losBad}/${los.length} steps clear, ${L.toFixed(1)} m)`) }
     { const g = (await GW()).greg, k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number } | null
       if (g && k) { const fb = Math.atan2(bonn.x - k.x, bonn.z - k.z), fg = Math.atan2(g.x - k.x, g.z - k.z), d = ((fg - fb + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
         console.log(`  (f: Greg ${Math.hypot(g.x - k.x, g.z - k.z).toFixed(1)} m from the keeper, ${(d * 180 / Math.PI).toFixed(0)} deg off her line)`) } }
@@ -278,6 +313,10 @@ try {
     ok(await poll(async () => (await S7()).dialAt !== null, 45000), 'G: the W6 dial card comes after her talk')
     { const r = await S7(), gap = r.dialAt !== null && r.bubbleOff !== null ? (r.dialAt - r.bubbleOff) / 1000 : NaN
       ok(gap >= DIAL_SETTLE_S - 0.25, `G: W6 waited ${gap.toFixed(1)} s after her talk closed (>= ${DIAL_SETTLE_S}; walk 8: at once, on top of her Hazel send)`)
+      // HW (walk 8 / s7 review: 'Visit Hazel's Woodwork Pad' pill + the W6 card, two asks at once): one ask on screen while the card is up
+      { const rd = () => p.evaluate(() => ({ card: !!document.querySelector('[data-walk="dial"]'), pill: (document.querySelector('[data-hud="objective"]')?.textContent ?? '').trim() }))
+        await poll(async () => { const r = await rd(); return r.card && !r.pill }, 8000); const both = await rd()
+        ok(both.card && !both.pill, `HW: the W6 card is up and the quest pill is not (card ${both.card}, pill "${both.pill}")`) }
       // s7b (review): s7's g had the camera inside Bonn's house (the F spot sits on the line from her to it). Step 60-90 deg round her off
       // that line, facing her, on a spot whose camera side (2-6 m behind the keeper) is clear of solids; then shoot with the W6 card up
       const fx = fAt.x - bonn.x, fz = fAt.z - bonn.z, fl = Math.hypot(fx, fz) || 1, ky = (await p.evaluate(() => (window as any).__lanceProbe?.pose()?.y ?? 0)) as number
@@ -291,6 +330,15 @@ try {
       if (gAt) { await setDown(gAt.x, gAt.z, faceTo(gAt.x, gAt.z, bonn.x, bonn.z)); console.log(`  (g spot ${gAt.deg} deg round Bonn off the F line; W6 card up: ${await p.evaluate(() => !!document.querySelector('[data-walk="dial"]'))})`) }
       else console.log('  (g: no clear spot 60-90 deg off the F line; shot from F)')
       await shot('g-w6-after-settle.png', 120000) }   // s7b run 1212-030422: the edesk held this set-down's veil past 15 s (its sync shader warm)
+    // N7b: a set-down asked INSIDE a solid beside Bonn (walk 8's driver stood there: 2.8 m round her, in Hazel's pad wall) lands clear
+    { const ins = Array.from({ length: 72 }, (_, i) => { const a = (i * 5 * Math.PI) / 180; return { x: bonn.x + 2.8 * Math.sin(a), z: bonn.z + 2.8 * Math.cos(a) } }).find(c => !nodeFree(c.x, c.z))
+      ok(!!ins, `N7b: a 2.8 m spot round Bonn inside a placed solid (node, prod layer): ${ins ? `${ins.x.toFixed(1)},${ins.z.toFixed(1)}` : 'none'}`)
+      if (ins) {
+        let k: { x: number; z: number; y: number } | null = null
+        for (let i = 0; i < 6; i++) { await A('gladeAt', ins.x, ins.z, faceTo(ins.x, ins.z, bonn.x, bonn.z)); await sleep(3000); k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null); if (k && Math.hypot(k.x - ins.x, k.z - ins.z) < 3) break }
+        const fr = k ? await p.evaluate((x: number, z: number, y: number) => (window as any).__lanceProbe?.free(x, z, y), k.x, k.z, k.y) : null
+        ok(!!k && Math.hypot(k.x - ins.x, k.z - ins.z) < 3 && fr === true, `N7b: set down there, the keeper lands in clear air ${k ? `${Math.hypot(k.x - ins.x, k.z - ins.z).toFixed(2)} m off it` : '?'} (bodyFree ${fr})`)
+        await shot('n7b-setdown-in-wall-lands-clear.png', 120000) } }
   } else {
   // ── C (s3): both walks from his bench. The route as the page builds it (gregWalkPlaces() = from his bench, his seat)
   const PL = gregWalkPlaces(), plan = walkPlan(PL), route = plan.route, bonn = gladeKeepers().find(k => k.id === 'bonn')!

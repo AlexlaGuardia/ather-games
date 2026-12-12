@@ -6,7 +6,7 @@ import { TTL } from '../shared/hud-say'
 import { PICK_REACH } from '../shared/aim-pick'
 import { GREG_E_REACH } from './glade-cluster'
 import { WALK_LINES, type WalkTrigger } from './greg-walk-lines'
-import { gregWalkPlaces } from './greg-walk-places'
+import { gregWalkPlaces, walkFree, slideFree, nearestFree, FENCE_CLEAR } from './greg-walk-places'
 import { gladeGarden, gladeWhere } from './glade-cluster'
 import { stepWalk, startWalk, type Pt } from '../shared/folk-path'
 import { WALK_SPEED as KEEPER_WALK } from '../shared/locomotion'
@@ -136,6 +136,31 @@ const follow = (gap: number): Policy => (_t, g, me) => { const d = Math.hypot(g.
   ok(end.length === R.length - 1 && end[0] === R[R.length - 2] && end[end.length - 1] === R[0], 'homeWay: from beside Bonn -> the whole route back')
   const mid = R[Math.floor(R.length / 2)], hm = homeWay(R, mid)
   ok(hm[hm.length - 1] === R[0] && hm.every(q => R.indexOf(q) <= R.indexOf(mid)), 'homeWay: from halfway -> only the points before him, toward his start')
+}
+// ── M554 (walk 8 N8): the way into Bonn's garden keeps off a fence standing on it (fences are drawn, not solid)
+{
+  const P0 = gregWalkPlaces(), base = walkPlan(P0), legsN = base.legs.length
+  const s4 = base.legs[legsN - 2].at(-1)!, hand = base.legs[legsN - 1].at(-1)!
+  // a fence laid ON the straight line from walk-4 to the handoff (walk 8: the rails ran 0.1-1 m off it)
+  const fence: Pt[] = []; for (let t = 0.1; t <= 0.75; t += 0.12) fence.push({ x: s4.x + (hand.x - s4.x) * t, z: s4.z + (hand.z - s4.z) * t })
+  fence.push(s4)   // and a piece right on the walk-4 stop
+  const free = walkFree(fence, () => true)
+  ok(!free(s4.x, s4.z) && free(s4.x + 50, s4.z), 'walkFree: a fence piece blocks within FENCE_CLEAR, open ground is clear')
+  const plan = walkPlan(gregWalkPlaces(undefined, free)), tail = [plan.legs[legsN - 2].at(-1)!, ...plan.legs[legsN - 1]]
+  let minD = Infinity
+  for (let i = 0; i + 1 < tail.length; i++) for (let t = 0; t <= 1; t += 0.02) { const x = tail[i].x + (tail[i + 1].x - tail[i].x) * t, z = tail[i].z + (tail[i + 1].z - tail[i].z) * t; for (const f of fence) minD = Math.min(minD, Math.hypot(f.x - x, f.z - z)) }
+  ok(minD >= FENCE_CLEAR - 0.05, `walk-4 -> handoff keeps ${FENCE_CLEAR} m off the fence (min ${minD.toFixed(2)} m)`)
+  const s4b = plan.legs[legsN - 2].at(-1)!, corner = P0.bonnRoad[0]
+  ok(free(s4b.x, s4b.z) && Math.hypot(s4b.x - corner.x, s4b.z - corner.z) < Math.hypot(s4.x - corner.x, s4.z - corner.z), 'walk-4 stop on the rails slides back toward her road corner, onto clear ground')
+  ok(plan.stops.map(s => s.id).join() === base.stops.map(s => s.id).join(), 'same stops in the same order')
+  const hb = plan.legs[legsN - 1].at(-1)!
+  ok(Math.abs(Math.hypot(hb.x - P0.bonn.x, hb.z - P0.bonn.z) - 2.6) < 0.01, 'the handoff spot (clear) stays 2.6 m off Bonn')
+  ok(JSON.stringify(walkPlan(gregWalkPlaces(undefined, () => true))) === JSON.stringify(base), 'all clear = the plan as built')
+  // the helpers
+  const wall = (x: number, z: number) => !(x > -1 && x < 1 && z > -1 && z < 1)
+  const q = nearestFree(wall, { x: 0, z: 0 }); ok(wall(q.x, q.z) && Math.hypot(q.x, q.z) <= 1.5, `nearestFree: out of a 2 m box by its nearest side (${q.x.toFixed(2)},${q.z.toFixed(2)})`)
+  ok(nearestFree(wall, { x: 5, z: 5 }).x === 5, 'nearestFree: a clear point stays')
+  const sl = slideFree(wall, { x: 0, z: 0 }, { x: 0, z: -10 }); ok(sl.x === 0 && sl.z <= -1 && sl.z > -1.3, 'slideFree: slides straight back toward `back`')
 }
 console.log(fails ? `${fails}/${n} FAILED` : `ALL PASS (${n})`)
 if (fails) process.exit(1)

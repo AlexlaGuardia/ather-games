@@ -182,7 +182,7 @@ import { useLedger } from '../trade-ui'
 import { loadSpot, saveSpot, clearSpot, makeSpot, resumeFrom, gateHopLoad } from './last-spot'   // where you were (a reload in the Wilds resumes there)
 import { GladeGreg, type GregTourState, type GregLive, type GregEscort } from './glade-greg'
 import { walkPlan, gladeTalkPick } from './greg-walk'   // BETA M554: Greg walks the newborn to Bonn (s7: + who E talks to round Bonn)
-import { gregWalkPlaces } from './greg-walk-places'
+import { gregWalkPlaces, walkFree, nearestFree } from './greg-walk-places'
 import { WALK_LINES, WALK_SPEAKER, type WalkTrigger } from './greg-walk-lines'
 import { biomeGround } from './hollow-goop'   // M34: what a Hollow's sheen borrows
 import { tourStops, giveGloveWord, TABLE_STOP, TABLE_KEEPER, GLOVE_GIVE, TOUR_NEXT, TOUR_SKIP, TOUR_DONE } from './greg-tour'
@@ -773,6 +773,10 @@ function AtherSliceGame() {
   const gladeDoors = useMemo(() => (gladeLayer.zones ?? []).flatMap(z => { const u = zoneUse(z); return u ? [{ id: z.id, ...zoneDoor(z), u }] : [] }), [gladeLayer])
   const gladeDoorsRef = useRef(gladeDoors); gladeDoorsRef.current = gladeDoors
   const gladeShape = useMemo(() => withZoneParts(withPieces({ ...plotShape(GLADE_OWNED, [...mistWalls(GLADE_OWNED), ...mateWalls(GLADE_FRAME)]), ground: gladeLand }, undefined, true), [...zonePartBoxes(gladeParts), ...sceneryBoxes(gladeScenery)]), [gladeLand, gladeParts, gladeScenery]), gladeWorld = useMemo(() => terrainWorld(gladeShape), [gladeShape])   // M67 s1a; s1b-2: the pond's bowl + Greg's home, lots, jetty
+  // M554 (walk 8 N7/N8): clear Glade ground for a body (the walker's solids, r 0.35) and, for Greg's way into Bonn's garden, off her fence
+  const gladeBodyFree = useCallback((x: number, z: number) => !bodyBlocked((x0, z0, x1, z1) => gladeShape.solids(x0, -50, z0, x1, 90, z1), x, gladeShape.ground(x, z), z, 0.35), [gladeShape])
+  const gregWalkFreeRef = useRef(gladeBodyFree); gregWalkFreeRef.current = useMemo(() => walkFree(gladeScenery.filter(p => p.k === 'piece:fence'), gladeBodyFree), [gladeScenery, gladeBodyFree])
+  const gladeBodyFreeRef = useRef(gladeBodyFree); gladeBodyFreeRef.current = gladeBodyFree
   const momoBlocked = useCallback((x: number, z: number) => bodyBlocked((x0, z0, x1, z1) => gladeShape.solids(x0, -50, z0, x1, 90, z1), x, gladeShape.ground(x, z), z, 0.2), [gladeShape])   // M155 s2
   const updateGarden = useCallback((g: Garden) => { setGarden(g); saveGarden(g) }, [])
 
@@ -1882,7 +1886,7 @@ function AtherSliceGame() {
       seepRoll: (u: number | null) => _forceSeepRoll(u),   // CHECK-ONLY (m281-seep-drops-check): force the large-seep rare roll
       keepstoneRoll: (u: number | null) => _forceKeepstoneRoll(u),   // CHECK-ONLY (m547-keepstone-trophy-check): force the Keepstone find roll
       // CHECK-ONLY (glade-cluster-check): set the keeper down somewhere in the closed Glade (only while in it), to walk the last steps to the gate
-      gladeAt: (x: number, z: number, yaw: number) => { if (zone.kind === 'glade') arrive({ kind: 'glade' }, { x, z, yaw }) },
+      gladeAt: (x: number, z: number, yaw: number) => { if (zone.kind === 'glade') { const c = nearestFree(gladeBodyFreeRef.current, { x, z }); arrive({ kind: 'glade' }, { x: c.x, z: c.z, yaw }) } },   // M554 N7: never inside a solid (a set-down skips the walker's walls)
       // CHECK-ONLY (BETA M402 s6 m402s6-fold-check): set the keeper down on her own plot (only while on it), and where the planning table stands
       plotAt: (x: number, z: number, yaw: number) => { if (zone.kind === 'plot') arrive({ kind: 'plot' }, { x, z, yaw }) }, tableSpot: () => tableAt(currentWorks()),
       placeAt: (item: string, x: number, z: number) => { if (zone.kind !== 'plot') return false; const inv = take(getInv(), item, 1); if (!inv) return false; setInv(inv); const w = currentWorks(); setWorks({ ...w, pieces: [...w.pieces, { id: `chk-${item}-${Date.now()}`, item, x, z, q: 0, placedAt: Date.now() }] }); return true },   // CHECK-ONLY (M402 s6): stand a bag piece
@@ -2638,11 +2642,11 @@ function AtherSliceGame() {
         const g = gregLive.current, k = poseRef.current
         if (Math.hypot(g.x - k.x, g.z - k.z) < 40) {
           L.started = true
-          setGwalk({ plan: walkPlan(gregWalkPlaces({ x: g.x, z: g.z })), onSay: gwalkSay, onDone: () => setGwalk(null) })
+          setGwalk({ plan: walkPlan(gregWalkPlaces({ x: g.x, z: g.z }, gregWalkFreeRef.current)), onSay: gwalkSay, onDone: () => setGwalk(null) })
         }
       }
       // checks: read the walk; again() = a second walk from where Greg stands (the check's run-ahead leg, without a second newborn)
-      W.__gwalk = { ...L, on: !!gwalkRef.current, again: () => { L.started = false; L.armed = true; L.said = []; setGwalk(null) } }
+      W.__gwalk = { ...L, on: !!gwalkRef.current, route: gwalkRef.current?.plan.route ?? null, again: () => { L.started = false; L.armed = true; L.said = []; setGwalk(null) } }
     }
     tick(); const id = setInterval(tick, 400)
     return () => { clearInterval(id); delete W.__gwalk }
@@ -3241,7 +3245,7 @@ function AtherSliceGame() {
           ...(wmWhy && !panel && !fade ? [{ text: wmWhy, tone: 'warn' as const, data: { 'waymark-why': '' } }] : []),
           ...(edgeCall && !panel ? [{ text: edgeCall.text, tone: 'warn' as const, data: { 'edge-call': edgeCall.broke ? 'broke' : 'warn' } }] : []),   // M417
         ]} />
-      <SpineQuestLine spine={spine} zone={zone.kind === 'plot' ? 'ather' : zone.kind} pose={poseRef} hidden={!questUp} alt={tourQuest} />   {/* BETA M536: the spine's quest line on this page too */}
+      <SpineQuestLine spine={spine} zone={zone.kind === 'plot' ? 'ather' : zone.kind} pose={poseRef} hidden={!questUp || walkStep !== null} alt={tourQuest} />   {/* BETA M536: the spine's quest line on this page too; M554 (walk 8): never beside a walkthrough card (W6 'Click the glowing dial' sat under 'Visit Hazel's Woodwork Pad': two asks at once), back when the card closes */}
       {zone.kind === 'wilds' && chud && <MorelBubble feed={chudRef} />}
       {zone.kind === 'wilds' && chud && (() => {
         const now = performance.now() / 1000, hurt = Math.max(0, 1 - (now - chud.hurtAt) / 0.6), hit = now - chud.hitAt < 0.12
