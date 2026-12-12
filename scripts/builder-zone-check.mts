@@ -10,14 +10,19 @@
 //   3. Save; the O overlay shows the zone marker 'Home: Gregory' in the tile view and the overview
 //   4. RELOAD: the zone, its tag and the flat ground come back from the draft
 //   5. a click inside the zone re-opens the popup; Delete -> every sampled height is back to what it was before the zone
-//   ALWAYS (finally): the Glade draft is put back exactly as it was, the live Glade layer never moves; 0 page errors.
+//   ALWAYS (finally): the REAL Glade store + its live route never move; 0 page errors.
+// ★ M446 tail (world-M446tail 12-12, SANDBOXED like builder-glade): the editor pages run on scripts/lib/mock-builder-store.mts,
+//   seeded by ONE read-only real GET of 'glade' (+ the seed zone). Save lands in the mock; nothing real is written, no put-back.
+//   --mut-draft-no-zones: the mock drops the check's zone from every saved draft (a Save that loses zones): 4 RELOAD goes red.
 // SETUP: OWNER_KEY from .env or env (run on the BOX inside `coord.sh browser run`).
-//   npx tsx scripts/builder-zone-check.mts [--url https://ather.games]
+//   npx tsx scripts/builder-zone-check.mts [--url https://ather.games] [--mut-draft-no-zones]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, existsSync } from 'node:fs'
 import { GLADE_SIZE } from '../src/app/shimmer/world/glade-builder'
 import { ZONE_KINDS } from '../src/app/shimmer/world/builder-zones'
 import { SEED_ZONE, withSeedZone, pickZoneTool, notSeed } from './lib/old-zone.mts'
+import { MockBuilderStore, closeSafely, realGet, storeHash, type Snap as MSnap } from './lib/mock-builder-store.mts'
+const MUT = process.argv.includes('--mut-draft-no-zones')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
@@ -34,14 +39,20 @@ await op.evaluateOnNewDocument('window.__name = (f) => f')
 await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
 await op.goto(`${url}/shimmer/open/glade-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
 type Snap = { draft: Record<string, unknown>; live: Record<string, unknown>; index: { live: number | null; versions: unknown[] } }
-const bget = () => op.evaluate(async () => { for (let i = 0; i < 6; i++) { const r = await fetch('/shimmer/save-builder?map=glade', { cache: 'no-store' }); if (r.ok) return r.json(); await new Promise(z => setTimeout(z, 1500)) } return null }) as Promise<Snap | null>
-const bpost = (body: Record<string, unknown>) => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: 'glade', ...b }) }); return r.ok ? r.json() : null }, body) as Promise<Snap | null>
-const start = await bget()
-ok(!!start, 'owner: the Glade builder draft answers')
-if (!start) { await br.close(); process.exit(1) }
-const startDraft = JSON.stringify(start.draft), liveStart = JSON.stringify({ live: start.live, v: start.index.live, n: start.index.versions.length })
-const seeded = await bpost({ action: 'draft', layer: withSeedZone(start.draft) })
-ok(!!seeded && ((seeded.draft as { zones?: { id: string }[] }).zones ?? []).some(z => z.id === SEED_ZONE.id), 'seed: an old zone in the draft (the Old zone tool is offered only then)')
+const realRaw = async (path: string) => { const r = await fetch(`${url}${path}`, { cache: 'no-store' }); if (!r.ok) throw new Error(`${path} ${r.status}`); return r.text() }
+// READ ONLY: the one real GET that seeds the mock and pins the before-hash
+const real0 = await realGet(op, 'glade') as MSnap | null
+ok(!!real0, `owner: the Glade builder answers (READ ONLY; live v${real0?.index.live ?? '-'})`)
+if (!real0) { await br.close(); process.exit(1) }
+const hG0 = storeHash(real0), rawG0 = await realRaw('/shimmer/open/glade-edits')
+console.log(`  real glade store before: ${hG0}; real glade-edits ${rawG0.length} B`)
+// the mock starts from the real Glade with the seed zone in its draft (the Old zone tool is offered only then)
+const store = new MockBuilderStore([{ ...real0, map: 'glade', draft: withSeedZone(real0.draft as unknown as Record<string, unknown>) } as unknown as MSnap],
+  MUT ? { onDraft: l => ({ ...l, zones: ((l as { zones?: { id: string }[] }).zones ?? []).filter(z => z.id === SEED_ZONE.id) }) as typeof l } : {})
+if (MUT) console.log('  MUTATION --mut-draft-no-zones: every saved draft loses the check\'s zone')
+const bget = async () => (store.maps.has('glade') ? store.snapshot('glade') : null) as unknown as Snap | null
+const start = (await bget())!
+ok(((start.draft as { zones?: { id: string }[] }).zones ?? []).some(z => z.id === SEED_ZONE.id), 'seed: an old zone in the (mock) draft')
 
 async function openEditor(): Promise<Page> {
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 900 })
@@ -49,6 +60,7 @@ async function openEditor(): Promise<Page> {
   p.on('dialog', d => d.accept())
   p.on('response', r => { if (r.url().includes('/shimmer/save-builder') && r.request().method() === 'POST' && !r.ok()) void r.text().then(t => console.log(`     (save-builder POST ${r.status()}: ${t.slice(0, 160)})`)).catch(() => null) })   // M446 s17: why a Save said no
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await store.attach(p)   // ★ before the first goto: every store write of this page lands in the mock
   const r = await p.goto(`${url}/shimmer/dev?view=2d&mode=creative&map=glade`, { waitUntil: 'load', timeout: 240000 })
   ok(r?.status() === 200, `?mode=creative answers ${r?.status()}`)
   await p.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "glade"', { timeout: 240000, polling: 500 })
@@ -107,7 +119,7 @@ try {
   ok((await ovNames(p, 'ov-overview')).includes('Home: Gregory'), 'overlay (overview): the zone marker is there too')
 
   // 4. reload
-  await p.close(); p = await openEditor()
+  await closeSafely(p); p = await openEditor()
   const z2 = notSeed(await zonesOf(p))
   ok(z2.length === 1 && z2[0].tag?.kind === 'home' && z2[0].tag?.name === 'Gregory', `RELOAD: the zone + its tag came back (${JSON.stringify(z2[0]?.tag)})`)
   const flat2 = await Promise.all(SAMPLES.map(q => H(p, q)))
@@ -124,13 +136,18 @@ try {
   const back = await Promise.all([...SAMPLES, FAR].map(q => H(p, q)))
   ok(notSeed(await zonesOf(p)).length === 0 && back.every((h, i) => Math.abs(h - before[i]) < 0.01), `Delete: zone gone, ground restored (${back.map(h => h.toFixed(2)).join(' ')})`)
   await p.evaluate('window.__terrain.save()')
-  await p.close()
+  await closeSafely(p)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 finally {
-  await bpost({ action: 'draft', layer: start.draft })
-  const end = await bget()
-  ok(!!end && JSON.stringify(end.draft) === startDraft, 'the Glade draft is back exactly as it was')
-  ok(!!end && JSON.stringify({ live: end.live, v: end.index.live, n: end.index.versions.length }) === liveStart, 'the live Glade layer + versions never moved')
+  // nothing to put back: the REAL Glade store + its live route must be exactly as before
+  try {
+    await new Promise(r => setTimeout(r, 1000))
+    ok(store.violations.length === 0, `GUARD: no request tried to write a real store (${store.violations.length}${store.violations.length ? ': ' + store.violations.slice(0, 3).join(' | ') : ''})`)
+    ok(store.posts.includes('glade:draft'), `the editor's Save went to the mock store (${store.posts.length}: ${[...new Set(store.posts)].join(', ')})`)
+    const hG1 = storeHash(await realGet(op, 'glade'))
+    ok(hG1 === hG0, `the REAL glade store is untouched (${hG1})`)
+    ok((await realRaw('/shimmer/open/glade-edits')) === rawG0, `the REAL glade-edits live route is byte-identical (${rawG0.length} B)`)
+  } catch (e) { ok(false, `REAL-STORE READ FAILED: ${String(e)}`) }
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
   await br.close()
   console.log(fails ? `\n${fails} FAILED` : '\nPASS')

@@ -15,7 +15,12 @@ export async function pickZoneTool(p: Page): Promise<string> {
   await p.keyboard.press('9')
   await p.waitForFunction('window.__terrain?.brush === "borders"', { timeout: 10000, polling: 100 }).catch(() => null)
   const b = await p.waitForSelector('[data-testid="borders-old-zone-tool"]', { timeout: 10000 }).catch(() => null)
-  if (b) { await b.click(); await p.waitForFunction('window.__terrain?.brush === "zone"', { timeout: 10000, polling: 100 }).catch(() => null) }
+  // M446 tail: since M563 s2 (b6c953a11, 12-11) Save/Publish stick to the panel's foot and can sit over this button (box probe: the
+  // centre hit DIV.stale-draft). Scroll it to the middle of the panel first, as an owner would, then click it where it shows.
+  if (b) {
+    const hit = await b.evaluate(el => { el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e === el || el.contains(e) ? '' : `${e?.tagName}.${e?.getAttribute('data-testid') ?? ''}` })
+    if (hit) { console.log(`     (Old zone tool still under ${hit} after scrolling: DOM click)`); await b.evaluate(el => (el as HTMLElement).click()) } else await b.click()
+    await p.waitForFunction('window.__terrain?.brush === "zone"', { timeout: 10000, polling: 100 }).catch(() => null) }
   return await p.evaluate('window.__terrain?.brush') as string
 }
 
