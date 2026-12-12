@@ -27,13 +27,13 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { passBirthKit } from './lib/birth-kit.mts'
-import { installGameClock, waitFor } from './lib/game-time.mts'
+import { installGameClock, waitFor, gameStopwatch } from './lib/game-time.mts'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { GO_ON } from '../src/app/shimmer/open/ather/spine-greg'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { gladeGateHopSpot, gladeKeepers } from '../src/app/shimmer/open/ather/glade-cluster'
 import { WALK_LINES, WALK_SPEAKER } from '../src/app/shimmer/open/ather/greg-walk-lines'
-import { STOP_R, walkPlan, routeArc, HANDOFF_AFTER } from '../src/app/shimmer/open/ather/greg-walk'
+import { STOP_R, walkPlan, routeArc, HANDOFF_AFTER, LINE_PAUSE } from '../src/app/shimmer/open/ather/greg-walk'
 import { DIAL_SETTLE_S } from '../src/app/shimmer/open/ather/walkthrough'
 import { questTurn } from '../src/app/shimmer/open/shared/quest-line'
 import { gregWalkPlaces, walkFree, FENCE_CLEAR } from '../src/app/shimmer/open/ather/greg-walk-places'
@@ -254,7 +254,11 @@ try {
       if (!midShot && w.said.includes('walk-1') && !w.said.includes('walk-2')) { midShot = true; await shot('c1b-walking-with-greg.png') }
       return w
     }
-    const fin = await waitFor(clk, async () => { const w = await follow(); return !w.on && w.said.includes('walk-handoff') }, { gameS: 260, capRealS: 2700, pollMs: 1500 })
+    // smalls 12-12b: past the handoff the walk stays ON (Greg at her shoulder until she is heard), so its end = the handoff said and
+    // its line's pause run out on GAME time (run 1212-172129 waited on !on and hit the 45 min cap)
+    let hsw: ReturnType<typeof gameStopwatch> | null = null
+    const fin = await waitFor(clk, async () => { const w = await follow(); if (!w.said.includes('walk-handoff')) return false; if (!w.on) return true
+      if (!hsw) { hsw = gameStopwatch(clk); await hsw.start() }; return (await hsw.read()).gameS >= LINE_PAUSE + 1.5 }, { gameS: 260, capRealS: 2700, pollMs: 1500 })
     const said = (await GW()).said
     const stops = said.filter(x => !x.startsWith('walk-wait') && x !== 'walk-setoff')   // walk-setoff = lark 12-12e set-off cue (66936d70b), not a stop
     { const r = await S7(), gap = (r.t['walk-handoff'] ?? NaN) - (r.t['walk-4'] ?? NaN)
