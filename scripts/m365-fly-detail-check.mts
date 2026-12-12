@@ -7,7 +7,7 @@
 //   C. NEW: the same vertex drawn at stride 1 shows the dab; a second 4 m dab moves the drawn ground by its height
 //   D. only the touched tile rebuilt its heights on the dab (the 8 neighbours: 0)
 //   E. frame rate near-on vs near-off, same session (report; the done-check wants on >= off - 2 fps) + calls/tris
-//   F. ALWAYS: the owner's draft is put back exactly as it was. 0 page errors.
+//   F. ALWAYS: the owner's draft (map 'ather2') is unchanged: editor writes aborted (M446 s48). 0 page errors.
 // SETUP: owner-only (OWNER_KEY in .env), runs on the BOX under the browser lock. npx tsx scripts/m365-fly-detail-check.mts [--url] [--tile] [--out]
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
@@ -23,11 +23,12 @@ interface Detail { near: boolean; tiles: { name: string; stride: number; verts: 
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = []
+let blocked = 0
 const owner = await br.createBrowserContext()
 const op = await owner.newPage()
 await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
 await op.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-const bget = () => op.evaluate(async () => { const r = await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store' }); return r.ok ? r.json() : null }) as Promise<{ draft: unknown } | null>
+const bget = () => op.evaluate(async () => { const r = await fetch('/shimmer/save-builder?map=ather2', { cache: 'no-store' }); return r.ok ? r.json() : null }) as Promise<{ draft: unknown } | null>
 const bpost = (body: Record<string, unknown>) => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: 'wilds', ...b }) }); return r.ok }, body)
 const start = await bget()
 ok(!!start, 'owner: GET save-builder answers')
@@ -36,8 +37,11 @@ if (!start) { await br.close(); console.log('FAIL (no builder)'); process.exit(1
 try {
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  // M446 s48: READ ONLY on the live v2 map (the editor with no ?map= opens 'ather2' since M396 s2, while this check restored the v1
+  // 'wilds' store: wrong map). Every non-GET to save-builder from the editor is ABORTED; F reads the ather2 draft back unchanged.
+  await p.setRequestInterception(true); p.on('request', rq => { if (rq.method() !== 'GET' && rq.url().includes('/shimmer/save-builder')) { blocked++; rq.abort().catch(() => {}); return } rq.continue().catch(() => {}) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.goto(`${url}/shimmer/dev?mode=terrain`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/dev?mode=terrain&map=ather2`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForSelector('select', { timeout: 120000 })
   await p.waitForFunction('window.__terrain?.ready === true', { timeout: 240000, polling: 500 })
   await p.select('select', TILE)
@@ -96,9 +100,8 @@ try {
 finally {
   try {
     await sleep(1000)
-    const r = await bpost({ action: 'draft', layer: start.draft })
     const now = await bget()
-    ok(!!r && !!now && JSON.stringify(now.draft) === JSON.stringify(start.draft), "F the owner's draft is back exactly as it was")
+    ok(!!now && JSON.stringify(now.draft) === JSON.stringify(start.draft), `F the owner's draft is exactly as it was (read only: ${blocked} editor writes aborted, nothing put back)`)
   } catch (e) { ok(false, `RESTORE FAILED: ${String(e)}`) }
   await br.close()
 }
