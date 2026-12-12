@@ -20,14 +20,14 @@
 //      and fires (a drawn round from a suit), they wake one by one (not all at once)
 //   p1 WEAPONS: the Three + the suits carry the player's guns (RANGE_GUNS ids), sigils none; a suit's round is grey, the Three's amber
 //   f1 HIT FLAKE: my keeper's REAL rounds (aimed + mouse) on Seren flake her colour toward grey (the material's flake uniform) + chips
-//   shots -> docs/looks/m493-s14-<date>/ (OPEN them): w-suit-waking, w2-suit-awake, g-guard-fires-close, s-three-stance, f-hit-flake + the s13/s13c set
+//   shots -> docs/looks/m493-s14-<date>/ (OPEN them): s14b + s-close-<id>, w-wake-1..5 (the clip mid-motion), w-suit-waking, w2-suit-awake, g-guard-fires-close, s-three-stance, f-hit-flake + the s13/s13c set
 //   npx tsx scripts/m493-throne-check.mts [--url https://ather.games] [--out docs/looks/m493-s13-2026-12-12] [--gl d3d12]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
 import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 import { installGameClock, waitFor, waitGameSeconds, walkUntilNoProgress } from './lib/game-time.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m493-s14-${new Date().toISOString().slice(0, 10)}`)
+const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m493-s14b-${new Date().toISOString().slice(0, 10)}`)
 const GL = flag('--gl', 'swiftshader')
 const glArgs = GL === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = GL === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
@@ -121,6 +121,18 @@ const seren = t0.guards.find((g: any) => g.id === 'seren')
 ok(t0.drawn === 3 && t0.guards.map((g: any) => g.name).join() === 'Cade,Seren,Wren' && t0.guards.every((g: any) => g.y > TY + 0.5) && t0.mode === 'hold',
   `g1. three guards drawn on their plinths: ${t0.guards.map((g: any) => `${g.name} y${(g.y - TY).toFixed(1)}`).join(', ')}, mode ${t0.mode}`)
 ok(t0.guards.every((g: any) => g.tris >= 100) && new Set(t0.guards.map((g: any) => g.tris)).size === 3, `g1. the Three are three distinct figures (not capsules): tris ${t0.guards.map((g: any) => g.tris).join(' / ')}`)
+// s14b g1b: the figures ARE the sprites lane's glbs (not s14's placeholder boxes): loaded from public/open/guards/, the scene's guards carry the
+// glb's 'hand-r' node with a player gun hung on it, the hall's suits are the suit glb baked per gun, the wake clip merged whole
+{ const want = ['seren', 'cade', 'wren', 'suit'].map(id => `/open/guards/${id}.glb`), m = t0.models
+  ok(!!m && m.loaded && want.every(u => m.urls.includes(u)) && m.sceneGuards.length === 3 && m.sceneGuards.every(Boolean) && !m.placeholders,
+    `g1b. the Three + the suits are the glbs: ${m?.urls.join(' ')}; hand-r in scene ${m?.sceneGuards}; placeholder suits ${m?.placeholders}`)
+  ok(t0.guards.every((g: any) => g.node === `m493-guard-${g.id}` && /^gun:/.test(g.gunProp ?? '') && g.tris > 1000),
+    `g1b. each guard holds its gun on the glb's hand: ${t0.guards.map((g: any) => `${g.name} ${g.gunProp} ${g.tris} tris`).join(', ')}`)
+  ok(m.suitMeshes.reduce((a: number, q: any) => a + q.count, 0) === 14 && m.suitMeshes.every((q: any) => q.tris > 1000) && m.wakeClip?.name === 'wake' && m.wakeClip.duration > 1,
+    `g1b. the suits: ${m.suitMeshes.map((q: any) => `${q.gun} x${q.count} (${q.tris} tris)`).join(', ')}; wake clip ${m.wakeClip?.name} ${m.wakeClip?.duration?.toFixed(2)} s`)
+  // the Three are IN COLOUR (never grey: the brief): each figure's garment reads saturated
+  const satOf = (h: string) => { const c = hexRgb(h)!; const mx = Math.max(...c), mn = Math.min(...c); return mx === 0 ? 0 : (mx - mn) / mx }
+  ok(t0.cols.figures.length === 3 && t0.cols.figures.every((h: string) => satOf(h) > 0.2), `g1b. the Three in colour (not grey): ${t0.cols.figures.map((h: string) => `${h} sat ${satOf(h).toFixed(2)}`).join(', ')}`) }
 ok(t0.suits.length === 14 && t0.suitsDrawn === 14 && t0.suits.every((u: any) => u.phase === 'asleep') && t0.suits.filter((u: any) => u.wakeIn !== null).length >= 2,
   `g1. ${t0.suits.length} suits of grey armour on their stands, all asleep while the guards hold (${t0.suits.filter((u: any) => u.wakeIn !== null).length} will wake)`)
 // p1 WEAPONS: the player's guns, no sigils
@@ -182,22 +194,28 @@ await p.evaluate(() => { const w = window as any; clearInterval(w.__heal); w.__h
 // s14 g-guard-fires-close + s-three-stance: a foe in front of Seren's plinth, the camera 11 m off her: a Guard firing up close
 { const pvc = await p.evaluate(() => (window as any).__crucibleSquads.pvp()) as any
   const fc = pvc.bodies.find((b: any) => b.squad !== mySq && !b.down && b.id !== foe.id)
-  if (fc) await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id); s.place(id, x, y, z) }, fc.id, seren.post.x + 1, TY, seren.post.z + 5)
-  const cx = seren.post.x + 8, cz = seren.post.z + 8
-  await p.evaluate((x: number, y: number, z: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.pin(true); a.look(yw, -0.12) }, cx, TY + 2.4, cz, yawTo(cx, cz, seren.post.x, seren.post.z + 2))
+  if (fc) await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id); s.place(id, x, y, z) }, fc.id, seren.post.x + 1, TY, seren.post.z + 8)
+  // s14b (review s14: the 11 m tracer barely read): the camera 6.7 m off Seren's side, the foe 8 m in front of her: the whole round is in frame
+  const cx = seren.post.x + 6, cz = seren.post.z + 3
+  await p.evaluate((x: number, y: number, z: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.pin(true); a.look(yw, -0.12) }, cx, TY + 2.4, cz, yawTo(cx, cz, seren.post.x + 0.5, seren.post.z + 4))
   await tough(); await waitGameSeconds(clk, 1.5); await hideCard(p)
-  // only a round fired by a Guard within 15 m of the camera (run 1: Cade's Roar from 23 m was caught first)
+  // only a round fired by a Guard within 10 m of the camera that LANDED (flash, tracer and impact all drawn; run 1: Cade's Roar from 23 m was caught first)
   const live = await waitFor(clk, () => p.evaluate((cx: number, cz: number) => { const s = (window as any).__crucibleSquads, t = s.throne(), f = t.fx[t.fx.length - 1]
-    if ((t.drawnShots ?? 0) > 0 && f && f.gi >= 0 && t.now - f.at < 0.4 && Math.hypot(t.guards[f.gi].x - cx, t.guards[f.gi].z - cz) < 15) { s.fxFreeze(true); return true } return false }, cx, cz), { gameS: 60, minRealS: 10, capRealS: 500 })
+    if ((t.drawnShots ?? 0) > 0 && f && f.gi >= 0 && f.hit && t.now - f.at < 0.25 && Math.hypot(t.guards[f.gi].x - cx, t.guards[f.gi].z - cz) < 10) { s.fxFreeze(true); return true } return false }, cx, cz), { gameS: 90, minRealS: 10, capRealS: 600 })
   await sleep(1500)
   const t = await sq(p), last = t.fx[t.fx.length - 1], g = last && last.gi >= 0 ? t.guards[last.gi] : null
   const d = g ? Math.hypot(g.x - cx, g.z - cz) : -1
   if (live.ok) { await p.screenshot({ path: `${out}/g-guard-fires-close.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot g-guard-fires-close.jpg (${g?.name} ${g?.gun} at ${d.toFixed(1)} m)`) }
-  ok(live.ok && d > 0 && d < 15, `p1. a Guard's round drawn at < 15 m from the camera (${g?.name ?? '-'} with the ${g?.gun ?? '-'}, ${d.toFixed(1)} m)`)
+  ok(live.ok && d > 0 && d < 10 && !!last?.hit, `p1. a Guard's round (landed: ${last?.hit}) drawn at < 10 m from the camera (${g?.name ?? '-'} with the ${g?.gun ?? '-'}, ${d.toFixed(1)} m)`)
   await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
   if (fc) await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), fc.id) }
 await tough()
 await shot(seren.post.x + 3, TY + 2.2, seren.post.z + 12, yawTo(seren.post.x + 3, seren.post.z + 12, seren.post.x, seren.post.z), -0.05, 's-three-stance.jpg')
+// s14b: each of the Three close (4.5 m in front of its plinth, a little to the side), the glb in its stance
+for (const g of (await sq(p)).guards as any[]) {
+  const gx = g.post.x + 1.2, gz = g.post.z + 4.3
+  await shot(gx, g.y + 1.5, gz, yawTo(gx, gz, g.post.x, g.post.z), -0.1, `s-close-${g.id}.jpg`)
+}
 // f1 THE HIT FLAKE: my keeper's REAL rounds (the drawn gun, aimed, mouse held) on Seren on her plinth: her colour flakes toward grey
 { const fx = seren.post.x, fz = seren.post.z + 8, yw = yawTo(fx, fz, seren.post.x, seren.post.z)
   await p.evaluate((x: number, z: number, y: number, w: number) => { const a = (window as any).__ather; a.tp(x, z, w, y); a.pin(true) }, fx, fz, TY + 0.3, yw)
@@ -216,8 +234,9 @@ await shot(seren.post.x + 3, TY + 2.2, seren.post.z + 12, yawTo(seren.post.x + 3
   if (pitchHit !== null) { await p.mouse.down(); await waitGameSeconds(clk, 3); await p.mouse.up() }   // a few more rounds: the flake builds
   // the side view of her, and the chips of the next hit frozen in the air
   const t = await sq(p), sr = t.guards.find((g: any) => g.id === 'seren')
-  ok(pitchHit !== null && sr.hitsTaken > 0 && sr.flake > 0 && Math.abs(sr.shown - sr.flake) < 1e-6 && t.struck > s0,
-    `f1. my keeper's real rounds on Seren (pitch ${pitchHit}): ${sr.hitsTaken} hits, her colour flaked ${(sr.flake * 100).toFixed(0)}% to grey (material ${(sr.shown * 100).toFixed(0)}%), stance ${st0}`)
+  // s14b: the figure's grey is now WOUNDS where the rounds landed (sprites s3 addHit), so the material reads coverage, one wound per hit
+  ok(pitchHit !== null && sr.hitsTaken > 0 && sr.flake > 0 && sr.wounds === sr.hitsTaken && sr.shown > 0 && t.struck > s0,
+    `f1. my keeper's real rounds on Seren (pitch ${pitchHit}): ${sr.hitsTaken} hits, ${sr.wounds} wounds grown on the glb, ${(sr.shown * 100).toFixed(1)}% of her surface grey, stance ${st0}`)
   const cx = seren.post.x + 5, cz = seren.post.z + 6
   await p.evaluate((x: number, y: number, z: number, w: number) => { const a = (window as any).__ather; a.tp(x, z, w, y); a.look(w, -0.1) }, cx, TY + 2.2, cz, yawTo(cx, cz, seren.post.x, seren.post.z))
   await waitGameSeconds(clk, 1)
@@ -251,7 +270,7 @@ await waitGameSeconds(clk, 1)
   ok(t.cue && cue === 'the guards turn' && /Pyramid Zero · Throne · the guards turn/.test(st), `t1. the turn's cue: screen "${cue}", status "${st.slice(0, 60)}"`)
   const cueCss = await p.evaluate(() => { const d = document.querySelector('[data-cru-cue="turn"]') as HTMLElement | null; if (!d) return null; const c = getComputedStyle(d); return [c.color, c.backgroundColor, c.outlineColor] }) as string[] | null
   const all: [string, number[] | null][] = [...(cueCss ?? []).map(c => ['cue ' + c, cssRgb(c)] as [string, number[] | null]),
-    ...[t.cols.suit, t.cols.stand, t.cols.chip, t.cols.roundSuit, t.cols.roundThree, ...t.cols.figures].map(h => [h, hexRgb(h)] as [string, number[] | null])]
+    ...[t.cols.suit, t.cols.stand, t.cols.chip, t.cols.roundSuit, t.cols.roundThree].map(h => [h, hexRgb(h)] as [string, number[] | null])]
   const red = all.filter(([, v]) => isRed(v))
   ok(!!cueCss && red.length === 0 && t.guards.every((g: any) => g.flake === 0 || g.flake > 0), `t1. NO RED anywhere at the turn (${all.length} colours read${red.length ? ': RED ' + red.map(r => r[0]).join(', ') : ''})`)
   ok(t.suits.every((u: any) => u.wokeAt === null), `w1. at the turn itself no suit has woken yet`) }
@@ -264,11 +283,13 @@ await waitGameSeconds(clk, 1)
   if (!u0) ok(false, `w1. a suit still to wake (${since.toFixed(1)} s after the turn: ${t.suits.filter((u: any) => u.wokeAt !== null).length} woke)`)
   else {
     const toC = Math.sign(seren.post.x - u0.stand.x) || 1   // the suit faces the hall's centre line: stand on that side of it
-    const fx2 = u0.stand.x + toC * 7, fz2 = u0.stand.z + 3
+    const fx2 = u0.stand.x + toC * 5, fz2 = u0.stand.z + 2.5
     await p.evaluate((x: number, y: number, z: number, w: number) => { const a = (window as any).__ather; a.tp(x, z, w, y); a.pin(true); a.look(w, -0.08) }, fx2, TY + 2.0, fz2, yawTo(fx2, fz2, u0.stand.x, u0.stand.z))
     await hideCard(p)
     const r = await waitFor(clk, () => p.evaluate((i: number) => { const s = (window as any).__crucibleSquads, u = s.throne().suits[i]; return u.phase !== 'asleep' }, u0.i), { gameS: 120, minRealS: 10, capRealS: 900 })   // the match clock steps dt <= 0.1 a frame: at the edesk's fps it runs slower than the game clock
-    await p.screenshot({ path: `${out}/w-suit-waking.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot w-suit-waking.jpg (suit ${u0.i} ${u0.gun})`)
+    const wk = (await sq(p)).models.waking
+    await p.screenshot({ path: `${out}/w-suit-waking.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot w-suit-waking.jpg (suit ${u0.i} ${u0.gun}, live clip ${JSON.stringify(wk)})`)
+    ok(wk.some((w: any) => w.suit === u0.i && w.clipT >= 0), `w1. the waking suit plays the glb's own wake clip (${JSON.stringify(wk)})`)
     const t1 = await sq(p), woke = t1.suits.filter((u: any) => u.wokeAt !== null)
     ok(r.ok && woke.length >= 1 && woke.every((u: any) => u.wokeAt - t1.turnedAt >= 1.4), `w1. the suits wake AFTER the final round starts: ${woke.map((u: any) => '+' + (u.wokeAt - t1.turnedAt).toFixed(1)).join(' ')} s (suit ${u0.i} phase ${t1.suits[u0.i].phase})`)
     ok(woke.length < t1.suits.filter((u: any) => u.wakeIn !== null).length && t1.suits.some((u: any) => u.phase === 'asleep'), `w1. at random, one by one: ${woke.length} awake of ${t1.suits.length}, the rest still on their stands`)
@@ -280,6 +301,18 @@ await waitGameSeconds(clk, 1)
     ok(r2.ok, `w1. a woken suit steps off its stand (${Math.hypot(u2.x - u2.stand.x, u2.z - u2.stand.z).toFixed(1)} m off, ${u2.phase})`)
     ok(t2.fxSi.some((si: number) => si >= 0), `p1. a woken suit fires its (sigil-free) gun: a drawn grey round (${t2.fxSi.filter((si: number) => si >= 0).length} suit rounds kept; frozen for the shot ${rf.ok})`)
     await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
+    // s14b: the wake MID-MOTION, frame by frame: the same suit held at k of its clip (wakeShow, automation only), the camera where it watched
+    await p.evaluate((x: number, y: number, z: number, w: number) => { const a = (window as any).__ather; a.tp(x, z, w, y); a.pin(true); a.look(w, -0.08) }, fx2, TY + 2.0, fz2, yawTo(fx2, fz2, u0.stand.x, u0.stand.z))
+    const seen: number[] = []
+    for (const [n, k] of [[1, 0.3], [2, 0.5], [3, 0.65], [4, 0.8], [5, 0.95]] as const) {
+      await p.evaluate((i: number, k: number) => (window as any).__crucibleSquads.wakeShow(i, k), u0.i, k); await waitGameSeconds(clk, 0.5); await sleep(1500); await hideCard(p)
+      const ws = (await sq(p)).models.waking.find((w: any) => w.suit === u0.i)
+      if (ws) seen.push(ws.clipT)
+      await p.screenshot({ path: `${out}/w-wake-${n}.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot w-wake-${n}.jpg (k ${k}, clip t ${ws?.clipT})`)
+    }
+    await p.evaluate(() => (window as any).__crucibleSquads.wakeShow(null))
+    ok(seen.length === 5 && seen.every((t, j) => j === 0 || t > seen[j - 1]), `w1. the wake shot mid-motion: clip times ${seen.join(' / ')} s`)
+    await p.evaluate(() => (window as any).__ather.pin(false))
   }
   await p.evaluate(() => clearInterval((window as any).__heal)); void heal }
 const hT = await hpOf(p)

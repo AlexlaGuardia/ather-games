@@ -55,6 +55,7 @@ export const WAKE_S = 1.5         // game s a suit takes to wake (lift, turn, st
 export const SUIT_HP = 40         // a woken suit's health (keeper scale): a keeper can put one down; the Three are never put down
 export const SUIT_SPEED = 3.0
 export const FLAKE_STEP = 0.12, FLAKE_MAX = 0.9   // each hit flakes this much of a Guard's colour to grey (cumulative, capped)
+export const WOUND_KEEP = 64                       // s14b: the most hit points a Guard keeps (each one a wound on the figure)
 export const CHIP_S = 0.8, CHIP_KEEP = 16         // game s a hit's grey chips fly; the most kept for drawing
 /** the round colours (s14; Magii 7d5f1de puppet-guards.md): a suit's round trails NO colour (dead grey); the Three's soul-frequency is
  *  unpinned, so their rounds use the AMBER of their walls as the placeholder. (Barriers stay the Guards' magic; guns are ADDED.) */
@@ -74,7 +75,9 @@ export interface Suit { i: number; stand: { x: number; y: number; z: number }; s
 export interface Chip { x: number; y: number; z: number; at: number; three: boolean }
 
 export type GuardMode = 'hold' | 'turned' | 'stood'
-export interface Guard { id: GuardId; name: string; x: number; y: number; z: number; post: { x: number; z: number }; floorY: number; yaw: number; cd: number; body: CrucibleBot; gun: ConstructGun; flake: number; hitsTaken: number }
+export interface Guard { id: GuardId; name: string; x: number; y: number; z: number; post: { x: number; z: number }; floorY: number; yaw: number; cd: number; body: CrucibleBot; gun: ConstructGun; flake: number; hitsTaken: number
+  /** s14b: where each hit landed (world, newest last, the last WOUND_KEEP): the view grows a grey wound there (puppet-guards addHit) */
+  wounds: { x: number; y: number; z: number }[] }
 /** s13c: one of a guard's rounds, for the view (from the guard's gun to the body it fired on; hit = it landed on a body this client holds) */
 export interface GuardShot { gi: number; si: number; gun: string; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; at: number; hit: boolean }
 export interface Throne { guards: Guard[]; suits: Suit[]; mode: GuardMode; winner: number; doorOpen: boolean; most: number; shots: number; hits: number; turnedAt: number | null; now: number; fx: GuardShot[]; chips: Chip[]; struck: number }
@@ -102,7 +105,7 @@ export function newThrone(c: Pick<Crucible, 'parts' | 'floors'> & { seed?: strin
   const guards = guardPosts(c).map(p => {
     const g = GUARDS.find(s => s.id === p.id)!
     return { id: p.id, name: g.name, x: p.x, y: p.y, z: p.z, post: { x: p.x, z: p.z }, floorY, yaw: Math.PI, cd: GUARD_COOLDOWN * 0.5, body: guardBody(p.id, g.name, p.x, p.y, p.z),
-      gun: constructGun(THREE_GUNS[p.id]), flake: 0, hitsTaken: 0 }
+      gun: constructGun(THREE_GUNS[p.id]), flake: 0, hitsTaken: 0, wounds: [] }
   })
   return { guards, suits: newSuits(c), mode: 'hold', winner: -1, doorOpen: false, most: 0, shots: 0, hits: 0, turnedAt: null, now: 0, fx: [], chips: [], struck: 0 }
 }
@@ -267,7 +270,7 @@ export function constructHit(t: Throne, ax: number, ay: number, az: number, bx: 
   if (!best) return null
   const hx = ax + dx * best.t, hy = ay + dy * best.t, hz = az + dz * best.t
   t.struck++
-  if (best.g) { best.g.hitsTaken++; best.g.flake = Math.min(FLAKE_MAX, best.g.flake + FLAKE_STEP); t.chips.push({ x: hx, y: hy, z: hz, at: t.now, three: true }) }
+  if (best.g) { best.g.hitsTaken++; best.g.flake = Math.min(FLAKE_MAX, best.g.flake + FLAKE_STEP); best.g.wounds.push({ x: hx, y: hy, z: hz }); if (best.g.wounds.length > WOUND_KEEP) best.g.wounds.shift(); t.chips.push({ x: hx, y: hy, z: hz, at: t.now, three: true }) }
   else if (best.u) {
     t.chips.push({ x: hx, y: hy, z: hz, at: t.now, three: false })
     if (best.u.phase !== 'asleep') { best.u.hp -= dmg; if (best.u.hp <= 0) { best.u.hp = 0; best.u.phase = 'down' } }
@@ -276,7 +279,7 @@ export function constructHit(t: Throne, ax: number, ay: number, az: number, bx: 
   return best.t
 }
 /** m: a suit's stand (it sits on it while asleep) */
-export const SUIT_STAND_H = 0.35
+export const SUIT_STAND_H = 0.22   // s14b: the suit glb's stand (public/open/guards/suit.glb, the suit node at 0.22)
 /** the chips still flying at match time `now` */
 export const liveChips = (t: Throne, now = t.now) => t.chips.filter(ch => now - ch.at >= 0 && now - ch.at < CHIP_S)
 
