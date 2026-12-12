@@ -119,7 +119,7 @@ import { InteriorPause } from '../shared/interior-pause'   // M520 s2b: the worl
 import { CrucibleQueue } from './crucible-queue-view'   // BETA M493 s7: ?crucibleq=1 the queue panel (every keeper)
 import { matchCode, matchParty, matchSearch } from './crucible-match'   // BETA M493 s6: the match room
 import { crucibleSquads } from './crucible-squads'
-import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, cityTowerSites, towersKeepOut, siteRect, CITY_TOWERS, type CityTowerSite, paintedLots, buildLotCity, onLot, lotCityFromUrl, LOT_CITY_SETTLEMENT_R, LOT_CITY_CHAMP_R, type City, type LotGrid } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
+import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, cityTowerSites, towersKeepOut, siteRect, CITY_TOWERS, type CityTowerSite, paintedLots, buildLotCity, releaseCity, onLot, lotCityFromUrl, LOT_CITY_SETTLEMENT_R, LOT_CITY_CHAMP_R, type City, type LotGrid } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
 import { pathKeepOut } from './ground-paint'   // M525: no Wilds tree on (or within 1.5 m of) a painted path
 import { paintMarks, markGrid, markTowerSites, gateOffSquares, rectOnSquare, marksFromUrl, fillSquares, sqFillFromUrl, plazaRect, clearsOffPlazas, type PaintMarks } from './city-marks'   // BETA M360 s14: ?tower=1 = towers on Alex's square marks, buildings on his round spots
 import { CityView } from './city-view'
@@ -1475,6 +1475,10 @@ function AtherSliceGame() {
     const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
     return buildCity(tower.seed, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
   }, [tower, ww, towerOn, lotGrid.current ? wrev : 0, zone.kind, lotGrid.current ? net : null, wildsZones, lotGrid.current ? wildsParts : null, lotGrid.current ? wildsSceneryBoxes : null])   // eslint-disable-line react-hooks/exhaustive-deps
+  // BETA M446 s45: the city a memo moved on from is emptied (releaseCity: an old render's closures keep the object, ~25 MB at home).
+  // The previous one, not a cleanup: a StrictMode re-run of a cleanup would empty the LIVE city.
+  const prevCity = useRef<City | null>(null)
+  useEffect(() => { const old = prevCity.current; if (old && old !== city) releaseCity(old); prevCity.current = city }, [city])
   // BETA M360 s14: the marks plan's probe (?tower=1, v2): Alex's squares / rounds, the towers standing, and every NON-tower thing on a
   // square (a building or its wing, a gate): the check wants that last list empty
   useEffect(() => {

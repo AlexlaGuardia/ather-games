@@ -568,6 +568,14 @@ export function onLot(g: LotGrid, x: number, z: number): boolean {
   return i >= 0 && j >= 0 && i < g.nx && j < g.nz && g.cells[i + j * g.nx] === 'lot'
 }
 /** the city on a lot grid: busy / clear / unloaded lots become yards, then one building per lot (M360's loop) */
+/** BETA M446 s45 (M9 on v2): give a replaced City's data back. The page's city memo is captured by every closure of the render that
+ *  built it (one V8 context per render), and a memoised closure or a window probe from a Wilds render outlives the trip home: edesk
+ *  m9-heap-paths 1212-010938 found Brightstead's lot city (8341 buildings, 30075 parts, ~25 MB) held at home that way. Emptying the
+ *  old City when the memo moves on frees it whatever still holds the object. Never call it on a City still drawn or walked. */
+export function releaseCity(c: City): void {
+  c.buildings.length = 0; c.parts.length = 0; c.cells.length = 0; c.gates.length = 0; c.route.length = 0; c.visit = null
+  c.solids = () => []; c.at = undefined; c.reserved = undefined; c.liveSolids = undefined; c.liveHits = undefined
+}
 export function buildLotCity(seed: string, g: LotGrid, ground: (x: number, z: number) => number, opts: { busy?: (x: number, z: number, r: number) => number; busyRect?: (x0: number, z0: number, x1: number, z1: number) => boolean; clear?: { x: number; z: number; r: number }[]; rects?: Rect[] } = {}): City {
   const C = CITY_CELL, { nx, nz, x0: X0, z0: Z0 } = g, cells = g.cells.slice()
   for (let k = 0; k < cells.length; k++) {

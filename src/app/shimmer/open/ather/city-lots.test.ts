@@ -1,6 +1,6 @@
 // BETA M502 s1: the city on PAINTED lots (city.ts paintedLots / buildLotCity / lotCityFromUrl), by numbers.
 // Run: npx tsx src/app/shimmer/open/ather/city-lots.test.ts
-import { paintedLots, buildLotCity, onLot, lotCityFromUrl, buildingAt, fitLots, reservedHit, LOT_MIN_BLOCK, CITY_CELL, SIDEWALK } from './city'
+import { paintedLots, buildLotCity, releaseCity, onLot, lotCityFromUrl, buildingAt, fitLots, reservedHit, LOT_MIN_BLOCK, CITY_CELL, SIDEWALK } from './city'
 import { GP_CELL, gpKey, pathOf, type GroundPaint } from './ground-paint'
 import { bottomlessBox, chunkLod, cityTuneOf, shadedBox, CITY_RECV_R, CITY_SHADOW_R, CITY_NEAR_M } from './city-view'
 import { SUN_SHADOW } from '../shared/sun-shadow'
@@ -148,6 +148,14 @@ ok(lotCityFromUrl('') && lotCityFromUrl('?spine=0&hour=11'), 'M502 s6: default u
 ok(!lotCityFromUrl('?city=0') && !lotCityFromUrl('?hour=11&city=0'), '?city=0 hides the painted city')
 ok(lotCityFromUrl('?city=1') && lotCityFromUrl('?hour=11&city=1'), '?city=1: the painted city')
 ok(!lotCityFromUrl('?tower=1&city=1'), '?tower=1 keeps its own maze city')
+
+// BETA M446 s45: a City the page's memo moved on from is emptied (an old render's closures keep the object itself)
+{ const r = buildLotCity('m502', g, flat), keep = buildLotCity('m502', g, flat), n = keep.parts.length
+  ok(r.parts.length > 0 && r.buildings.length > 0 && r.solids(-1e4, -1e3, -1e4, 1e4, 1e3, 1e4).length > 0, 'releaseCity: the city stands before')
+  releaseCity(r)
+  ok(r.parts.length === 0 && r.buildings.length === 0 && r.cells.length === 0 && r.at === undefined, 'releaseCity: parts, buildings, cells, at given back')
+  ok(r.solids(-1e4, -1e3, -1e4, 1e4, 1e3, 1e4).length === 0, 'releaseCity: its solids index answers nothing (its closure held every part)')
+  ok(keep.parts.length === n && keep.solids(-1e4, -1e3, -1e4, 1e4, 1e3, 1e4).length > 0, 'releaseCity: another build of the same seed is untouched') }
 
 for (const f of fails) console.log('  FAIL', f)
 console.log(`city-lots: ${pass} pass, ${fails.length} fail`)
