@@ -486,3 +486,5 @@
   - [walk 8] N6 S4: W6 dial card lands on Bonn's Hazel send (two asks at once). -> PLAY
   - [walk 8] N7 S4: camera inside Bonn's house wall at her welcome (half the screen brown; may be the stand-in spot). N8 S4 low: Greg's route along/through Bonn's fence. -> PLAY
   - [walk 8] fixed since walk 7: Greg prompt label (M553), chip tips after the talks, map pop not seen; still: CLICK TO RESUME pill, 'E to go in'.
+
+- 2026-12-12 05:1x (Alex, hands tuner): "the sliders displayed should be 1. a default set of sliders to control the hands in that tabs action.. 2. a set of sliders specific to that action/tab". Rinnstick tab duplicates Actions > Grip. Expected M563 to catch tool issues like this. -> M562 s3
