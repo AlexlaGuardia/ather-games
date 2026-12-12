@@ -82,8 +82,8 @@ try {
     // M560 s4: the emote row = the 8 approved spirits, strips only, no visible words
     const emotes = await p.$$eval('[data-chat-say^="em:"]', els => els.map(e => ({ id: e.getAttribute('data-chat-say'), aria: e.getAttribute('aria-label'), text: (e.textContent ?? '').trim(), bg: getComputedStyle(e.querySelector('[data-emote-art]')!).backgroundImage })))
     ok(emotes.map(e => e.id).join() === 'em:happy,em:laugh,em:sad,em:angry,em:wow,em:gg,em:thanks,em:oops', `tray holds the 8 spirit emotes (${emotes.map(e => e.id).join(' ')})`)
-    ok(emotes.every(e => e.text === '' && e.aria === e.id!.slice(3)), 'emotes show no words (aria-label only)')
-    ok(emotes.every(e => e.bg.includes(`/open/spirits/emotes/${e.id!.slice(3)}-80.png`)), 'each emote draws its own strip')
+    ok(emotes.length === 8 && emotes.every(e => e.text === '' && e.aria === e.id!.slice(3)), 'emotes show no words (aria-label only)')
+    ok(emotes.length === 8 && emotes.every(e => e.bg.includes(`/open/spirits/emotes/${e.id!.slice(3)}-80.png`)), 'each emote draws its own strip')
     ok(await poll(async () => ['happy', 'laugh', 'sad', 'angry', 'wow', 'gg', 'thanks', 'oops'].every(s => (p as unknown as { got: Map<string, number> }).got.get(`/open/spirits/emotes/${s}-80.png`) === 200), 8000), 'all 8 strips answer 200')
     ok((await p.$$('[data-chat-say^="e"]:not([data-chat-say^="em:"])')).length === 0, 'no phone emoji left')
     const [tray] = await rect(p, '[data-testid="m543-chat-tray"]')
