@@ -28,7 +28,7 @@ cellw = max(max(b.width for b in bb) for _, _, _, bb in blocks) + 64
 W = max(40 + 8 * cellw, max(c.width for _, _, c, _ in blocks) + 80)
 H = sum(60 + c.height + 40 + max(b.height for b in bb) + 70 for _, _, c, bb in blocks) + 50
 out = Image.new('RGB', (W, H), BG); dr = ImageDraw.Draw(out)
-dr.text((20, 14), 'M560 s5 spirit emotes: tray chips (peak frame + word) and all 8 bubbles at peak, on prod', fill=CREAM, font=F)
+dr.text((20, 14), 'M560 spirit emotes: tray chips (peak frame + word) and all 8 bubbles at peak (art only since s6), on prod; captions = slot + aria, not in-game', fill=CREAM, font=F)
 y = 50
 for leg, k, chips, bubs in blocks:
     dr.text((20, y), f'{leg} ({"390 px, 2x DPR" if leg == "phone" else "1280 px, shown 2x"}): tray chips, hover/press plays the loop', fill=(200, 190, 170), font=FS)

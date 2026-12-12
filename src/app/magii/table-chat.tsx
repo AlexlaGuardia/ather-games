@@ -184,13 +184,13 @@ export function TableChat({ mySeat, net, sendChat }: Props) {
           <div key={`${b.seat}:${b.key}`} data-testid="m543-chat-bubble" data-seat={b.seat} data-say={b.id} role="status" aria-label={em?.tip}
             className="fixed z-[55] pointer-events-none"
             style={{ left: cx, top, transform: 'translate(-50%, -100%)', opacity: fade, transition: 'opacity 150ms linear' }}>
-            <div className={`relative rounded-xl bg-[#f3e6c8] text-[#2a1d10] shadow-lg border border-[#d4a843]/60 ${em ? 'px-1.5 pt-1.5 pb-2.5' : 'px-3 py-1.5 text-[12px] font-display max-w-[180px] text-center leading-snug'}`}>
+            <div className={`relative rounded-xl bg-[#f3e6c8] text-[#2a1d10] shadow-lg border border-[#d4a843]/60 ${em ? 'p-1.5' : 'px-3 py-1.5 text-[12px] font-display max-w-[180px] text-center leading-snug'}`}>
               {em ? (
-                <span className="flex flex-col items-center gap-0.5" data-emote-bubble={em.slot}>
+                // s6 (Alex 12-12): the bubble is the spirit art only; the signed word stays on the tray chip + aria/title
+                <span className="flex flex-col items-center" data-emote-bubble={em.slot}>
                   <span className="block rounded-full p-0.5" style={{ background: EMOTE_DISC }} data-emote-disc>
                     <EmoteArt slot={em.slot} px={40} play rim />
                   </span>
-                  <span aria-hidden data-emote-word={em.slot} className="text-[10px] leading-none font-display text-[#5a3f22] whitespace-nowrap">{em.label}</span>
                 </span>
               ) : b.text}
               <span className="absolute left-1/2 -bottom-[6px] -translate-x-1/2 w-3 h-3 rotate-45 bg-[#f3e6c8] border-r border-b border-[#d4a843]/60" />

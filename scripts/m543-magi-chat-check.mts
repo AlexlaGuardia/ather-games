@@ -12,13 +12,15 @@
 //               bubble carries a tan backing disc + a soft dark rim (pale spirits off the cream) + the word. EVERY emote
 //               is sent once: its bubble shows at my seat and is shot at its peak frame (<leg>-bubble-<slot>.png),
 //               the tray row too (<leg>-chips.png) -> tools/art/magii/m560_s5_contact.py makes the one contact sheet.
+//   M560 s6 (Alex 12-12): the bubble is the spirit art ONLY (no word text in it); the chip keeps its signed word and
+//               the bubble keeps the ALT aria.
 //   0 page errors.   npx tsx scripts/m543-magi-chat-check.mts [--leg phone|desktop] [--part solo|table|both] [--url ..] [--out dir]
 // Signed-out guests in fresh contexts: nothing saved but those contexts' local purse; no Marks spent.
 import puppeteer, { type Page, type Browser } from 'puppeteer-core'
 import { mkdirSync, existsSync } from 'fs'
 import { skipMagiTutorial } from './lib/magi-tutorial.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m560-s5-2026-12-12')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m560-s6-2026-12-12')
 // lark 12-11n, signed by Alex (Magii e4a8bc0): slot -> [MAIN chip word, ALT tooltip/aria], and the s5 peak frame
 const EM: Record<string, [string, string, number]> = {
   happy: ['happy', 'Manalotl is happy', 3], laugh: ['haha', 'Croakling laughs', 3], sad: ['aw', 'Lepara is sad', 6],
@@ -149,8 +151,9 @@ try {
     ok(await poll(async () => !!(await p.$(art)), 3000), 'happy emote bubble at my seat, loop on')
     const anim = await p.$eval(art, e => { const c = getComputedStyle(e); return { name: c.animationName, w: e.getBoundingClientRect().width } }).catch(() => null)
     ok(anim?.name === 'm560-emote' && Math.round(anim.w) === 40, `bubble runs the strip loop at 40 px (${anim?.name}, ${anim?.w})`)
-    const look = await p.$eval('[data-testid="m543-chat-bubble"][data-say="em:happy"]', e => ({ aria: e.getAttribute('aria-label'), word: e.querySelector('[data-emote-word]')?.textContent, disc: !!e.querySelector('[data-emote-disc]') && getComputedStyle(e.querySelector('[data-emote-disc]')!).backgroundImage.includes('radial-gradient'), rim: getComputedStyle(e.querySelector('[data-emote-art]')!).filter }))
-    ok(look.aria === 'Manalotl is happy' && look.word === 'happy', `bubble names the feeling (aria "${look.aria}", word "${look.word}")`)
+    const look = await p.$eval('[data-testid="m543-chat-bubble"][data-say="em:happy"]', e => ({ aria: e.getAttribute('aria-label'), word: e.querySelector('[data-emote-word]')?.textContent ?? null, text: (e.textContent ?? '').trim(), disc: !!e.querySelector('[data-emote-disc]') && getComputedStyle(e.querySelector('[data-emote-disc]')!).backgroundImage.includes('radial-gradient'), rim: getComputedStyle(e.querySelector('[data-emote-art]')!).filter }))
+    ok(look.aria === 'Manalotl is happy', `bubble aria names the feeling ("${look.aria}")`)
+    ok(look.word === null && look.text === '', `s6: bubble carries NO word (word el ${look.word}, text "${look.text}")`)
     ok(look.disc && look.rim.includes('drop-shadow'), `bubble art sits on the tan disc with a soft rim (${look.rim.slice(0, 40)})`)
     const frames = new Set<string>()
     for (let i = 0; i < 8; i++) { frames.add(await p.$eval(art, e => getComputedStyle(e).backgroundPosition).catch(() => '')); await sleep(110) }
@@ -180,8 +183,8 @@ try {
       await tap(p, `[data-chat-say="em:${slot}"]`)
       const sel = `[data-testid="m543-chat-bubble"][data-say="em:${slot}"]`
       const up = await poll(async () => !!(await p.$(`${sel} [data-emote-art="${slot}"][data-playing]`)), 3000)
-      const w = up ? await p.$eval(sel, e => ({ word: e.querySelector('[data-emote-word]')?.textContent, aria: e.getAttribute('aria-label'), disc: !!e.querySelector('[data-emote-disc]') })) : null
-      ok(up && w?.word === EM[slot][0] && w?.aria === EM[slot][1] && w?.disc, `${slot} bubble at my seat: disc + "${w?.word}" / "${w?.aria}"`)
+      const w = up ? await p.$eval(sel, e => ({ word: e.querySelector('[data-emote-word]')?.textContent ?? null, text: (e.textContent ?? '').trim(), aria: e.getAttribute('aria-label'), disc: !!e.querySelector('[data-emote-disc]') })) : null
+      ok(up && w?.word === null && w?.text === '' && w?.aria === EM[slot][1] && w?.disc, `${slot} bubble at my seat: disc, no word (text "${w?.text}") / aria "${w?.aria}"`)
       if (!up) continue
       await p.$eval(`${sel} [data-emote-art]`, (e, f) => { const el = e as HTMLElement; el.style.animation = 'none'; el.style.backgroundPosition = `-${el.getBoundingClientRect().width * (f as number)}px 0` }, EM[slot][2])
       await p.$eval(sel, e => { (e as HTMLElement).style.transition = 'none'; (e as HTMLElement).style.opacity = '1' })
