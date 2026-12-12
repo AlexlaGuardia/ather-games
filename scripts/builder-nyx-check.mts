@@ -81,7 +81,7 @@ async function keeperAt(x: number, z: number, shot: string): Promise<{ layer: nu
   await kp.evaluate((a: number, b: number) => (window as any).__drive.footTp(a, b, 0, -0.3), x, z); await sleep(3000)
   const r = await kp.evaluate((a: number, b: number) => ({ layer: (window as any).__nyxLayer as number, ground: (window as any).__drive.ground(a, b) as number, feet: (window as any).__drive.foot()?.py as number }), x, z)
   await kp.screenshot({ path: `${out}/${shot}.png` })
-  await closeSafely(kp); await kc.close()
+  await kc.close()   // (not closeSafely: about:blank would run the birthRune init script and throw SecurityError)
   return r
 }
 

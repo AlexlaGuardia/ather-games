@@ -134,7 +134,7 @@ try {
     ok(Math.hypot(st.px - GREG.x, st.pz - GREG.z) < 1.5 && Math.abs(st.py - gy) < 0.3, `the keeper stands ON the hill (feet ${st.py?.toFixed(2)} m at ${st.px?.toFixed(1)}, ${st.pz?.toFixed(1)})`)
     await A('look', Math.PI, -0.25); await new Promise(r => setTimeout(r, 1500))
     await kp.screenshot({ path: `${out}/game-on-hill.png` })
-    await closeSafely(kp); await kc.close()
+    await kc.close()   // (not closeSafely: about:blank would run the birthRune init script and throw SecurityError)
   }
   const back = liveV0 ?? 1
   const rbOk = await p.evaluate(`window.__terrain.rollback(${back})`)
