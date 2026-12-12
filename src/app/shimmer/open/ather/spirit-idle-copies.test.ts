@@ -56,7 +56,7 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   const T = idle.duration, L = RIG.loops
   ok(Math.abs(vc.duration - L * T) < 1e-3, `idle_copies = ${L} idle loop(s) (${vc.duration.toFixed(3)} s vs idle ${T.toFixed(3)} s)`)
   for (const c of ['walk', 'run', 'idle', 'sit', 'lie']) ok(!g.animations.find(a => a.name === c)!.tracks.some(t => /^b_e\d_/.test(t.name)), `${c}: no copy track (the copies are an idle move only)`)
-  const lampM = new THREE.MeshBasicMaterial(), b = makeRigBody(g, look.rig!, { skin: m, glow: m, halo: m, eye: m, lamp: G?.lamp ? lampM : null, glowHalo: G?.ghost !== undefined ? null : undefined }   /* as spirit-model: a ghost has no outline */, look.glow!.part)
+  const lampM = new THREE.MeshBasicMaterial(), depthM = new THREE.MeshBasicMaterial({ colorWrite: false }), b = makeRigBody(g, look.rig!, { skin: m, glow: m, halo: m, eye: m, lamp: G?.lamp ? lampM : null, ghostDepth: G?.front ? depthM : null, glowHalo: G?.ghost !== undefined ? null : undefined }   /* as spirit-model: a ghost has no outline */, look.glow!.part)
   if (name === 'arcet') { // M314 s2 (12-12): her LAMP shares the aura after the copies; it is drawn as its own SOLID mesh, only the copies are the ghost
     const src = (() => { let r: THREE.Mesh | null = null; g.scene.traverse(o => { if (o.name === 'aura' && (o as THREE.Mesh).isMesh) r = o as THREE.Mesh }); return r as unknown as THREE.Mesh })()
     const gi = src.geometry.userData.ghostIndices as number, all = src.geometry.getIndex()!.count, lm = b.meshes.lamp, am = b.meshes.aura
@@ -65,6 +65,8 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
     ok(!!lm && lm.material === lampM && li.length === all - gi && Math.min(...li) >= NC * NV, `her lamp is its own mesh in its own (solid) material: ${li.length / 3} tris, every vertex after the copies (lowest ${Math.min(...li)} >= ${NC * NV})`)
     ok(ai.length === gi && Math.max(...ai) < NC * NV && am.material === m, `the ghost aura draws only the copies (${ai.length / 3} tris, highest vertex ${Math.max(...ai)} < ${NC * NV})`)
     ok(!!b.meshes.lampHull && !b.meshes.auraHull, 'her lamp keeps its outline; the ghost copies have none')
+    const dm = b.meshes.auraDepth
+    ok(!!G?.front && !!dm && dm.material === depthM && dm.renderOrder === 1 && dm.geometry === am.geometry, `a copy draws only its FRONT surface: a depth-only pass of the copies after her body (renderOrder ${dm?.renderOrder}), not the shards behind it`)
     ok(!!G?.lamp && G.lamp.emissive === '#dcf2ff' && G.lamp.lo === 0.35 && G.lamp.hi === 0.7 && G.lamp.hz === 0.35, `her lamp's glow = the one she had before the copies (${JSON.stringify(G?.lamp)})`)
     ok(meta.copy_tris >= 7000, `copies rebuilt at a budget that does not shard from behind (${meta.copy_tris} tris per copy, s1 had 3999)`)
   }

@@ -8,7 +8,9 @@ import { RIG_CLIPS, STAND, airCycles, fadeWeights, idleVariant, gaitCycles, stri
 
 export type RigMats = { skin: THREE.Material; glow: THREE.Material | null; halo: THREE.Material; eye: THREE.Material; /** M250: the glow part's outline (null = none: energy has no solid edge); default halo */ glowHalo?: THREE.Material | null
   /** M314 s2 (Arcet): her own LAMP, when her glow part holds ghost copies first and her lamp after them (glb primitive extras ghostIndices): drawn
-   *  as its own mesh 'lamp' (+ 'lampHull' in halo) with this solid material, so only the copies are see-through */ lamp?: THREE.Material | null }
+   *  as its own mesh 'lamp' (+ 'lampHull' in halo) with this solid material, so only the copies are see-through */ lamp?: THREE.Material | null
+  /** M314 s2 (Arcet): a depth-only pass of the ghost part, drawn after her opaque body ('<part>Depth', renderOrder 1), so each see-through copy shows
+   *  only its FRONT surface: without it the triangles behind it that draw first blend through as shards */ ghostDepth?: THREE.Material | null }
 /** BETA M250 (Alex 11-28): an element motif reads as ENERGY, not a solid prop. A glow look with `energy` draws its part see-through and
  *  additive (no depth write, no outline hull) and CRACKLES: a strike every few twelfths of a second over a low flicker, opacity with it.
  *  Without `energy` the part keeps the slow sine pulse every glow had. */
@@ -102,6 +104,7 @@ export function makeRigBody(gltf: RigGltf, rig: RigLook, mats: RigMats, glowPart
   }
   add('body', 'body', mats.skin); add('bodyHull', 'body', mats.halo)
   if (glowPart) { add(glowPart, glowPart, mats.glow); add(`${glowPart}Hull`, glowPart, mats.glowHalo === undefined ? mats.halo : mats.glowHalo) }
+  if (glowPart && mats.ghostDepth) { add(`${glowPart}Depth`, glowPart, mats.ghostDepth); if (meshes[`${glowPart}Depth`]) meshes[`${glowPart}Depth`].renderOrder = 1 }
   if (glowPart && mats.lamp) { add('lamp', `${glowPart}Lamp`, mats.lamp); add('lampHull', `${glowPart}Lamp`, mats.halo) }   // M314 s2: her own lamp, solid + outlined as before the copies
   add('eyes', 'eyes', mats.eye)
   const mixer = new THREE.AnimationMixer(root), act = {} as Record<RigClip, THREE.AnimationAction>

@@ -186,9 +186,10 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo
     if (glow && look.glow?.ghost !== undefined) ghostify(glow, look.glow.ghost)   // M314: her copies = a ghost of her (own colours, see-through)
     const L = look.glow?.lamp, lamp = L ? new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradTex(), emissive: L.emissive, emissiveIntensity: L.lo }) : null   // M314 s2: her own lamp stays solid
     if (lamp) rim(lamp)
-    const b = makeRigBody(gltf, rig, { skin, glow, halo, eye, glowHalo: look.glow?.energy || look.glow?.ghost !== undefined ? null : halo, lamp }, look.glow?.part, glbRig('spirit', look.url))
+    const depth = look.glow?.front ? new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) : null   // M314 s2: a copy draws only its front surface
+    const b = makeRigBody(gltf, rig, { skin, glow, halo, eye, glowHalo: look.glow?.energy || look.glow?.ghost !== undefined ? null : halo, lamp, ghostDepth: depth }, look.glow?.part, glbRig('spirit', look.url))
     bodyRef.current = b; glowRef.current = glow; lampRef.current = lamp; haloRef.current = halo; setBody(b)
-    return () => { bodyRef.current = null; glowRef.current = null; lampRef.current = null; haloRef.current = null; b.dispose(); for (const m of [skin, glow, halo, eye, lamp]) m?.dispose()
+    return () => { bodyRef.current = null; glowRef.current = null; lampRef.current = null; haloRef.current = null; b.dispose(); for (const m of [skin, glow, halo, eye, lamp, depth]) m?.dispose()
       // M213 fix: the gallery's one canvas outlives each spirit shown in it: free her GPU buffers as she goes (the geometry stays
       // cached and is uploaded again if she comes back)
       if (gallery) for (const m of Object.values(b.meshes)) m.geometry.dispose() }

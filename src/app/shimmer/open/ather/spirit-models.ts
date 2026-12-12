@@ -59,7 +59,8 @@ export type SpiritLook = {
   glow?: { part: string; emissive: string; lo: number; hi: number; hz: number; /** BETA M250: the part is ENERGY (lightning, storm): drawn see-through + additive, no outline, and it crackles (spirit-rig-body glowAt / energize; rigged looks) */ energy?: boolean
     /** BETA M314 (Alex 11-30 'her own colours, see-through'): the part is a GHOST of her (her idle copies): her own vertex colours + her body's emissive,
      *  drawn see-through at this opacity, normal blending (not additive), no outline, no pulse (spirit-rig-body ghostify; rigged looks) */ ghost?: number
-    /** M314 s2 (Arcet 12-12): her own LAMP shares the ghost part (after the copies, glb extras ghostIndices): it keeps her old solid glow (rigged looks) */ lamp?: { emissive: string; lo: number; hi: number; hz: number } }
+    /** M314 s2 (Arcet 12-12): her own LAMP shares the ghost part (after the copies, glb extras ghostIndices): it keeps her old solid glow (rigged looks) */ lamp?: { emissive: string; lo: number; hi: number; hz: number }
+    /** M314 s2: a ghost draws only its FRONT surface (a depth pre-pass): no shards of its far side blending through (rigged looks) */ front?: true }
   sway: SpiritSway
   /** the Vulnyx's ear-tip flick (top of the head, off the tail side) */
   ears?: boolean
@@ -442,7 +443,7 @@ export const CROAK_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 export const COPY_GHOST = 0.7, COPY_GHOST_LIGHT = 0.45   // 0.5 / her own 0.14 read dark mauve over the gallery floor (11-30b pixel check)
 const ghosted = (l: SpiritLook): SpiritLook => ({ ...l, glow: { part: 'aura', emissive: l.skin.emissive, lo: COPY_GHOST_LIGHT, hi: COPY_GHOST_LIGHT, hz: 0.35, ghost: COPY_GHOST } })
 /** M314 s2 (Arcet 12-12): ghosted, but her own lamp (in her aura after the copies) keeps the glow she had: solid, pulsing, outlined */
-const ghostedLamp = (l: SpiritLook): SpiritLook => { const g = ghosted(l), o = l.glow!; return { ...g, glow: { ...g.glow!, lamp: { emissive: o.emissive, lo: o.lo, hi: o.hi, hz: o.hz } } } }
+const ghostedLamp = (l: SpiritLook): SpiritLook => { const g = ghosted(l), o = l.glow!; return { ...g, glow: { ...g.glow!, front: true, lamp: { emissive: o.emissive, lo: o.lo, hi: o.hi, hz: o.hz } } } }
 export const CROAKARA_AW_DIAL: Readonly<Record<string, number>> = { croakgulp: 3.6, croakalys: 3.11, croakavis: 3.29, araeth: 3.38 }
 const croakaraAw = (name: string, aura: string, glbLen: number, hRig: number, rig?: RigLook): SpiritLook => {
   const b = croakForm('mana', 'croakara', '#b49cff', '#e8dcff', glbLen, hRig), base = BASE_PREVIEW.frog!, h = base.h * formAnchor('frog') * CROAKARA_AW_DIAL[name]

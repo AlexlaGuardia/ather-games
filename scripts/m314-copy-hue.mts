@@ -5,8 +5,10 @@
 //   OWNER_KEY=... npx tsx scripts/m314-copy-hue.mts [--url https://ather.games] [--row 53] [--out docs/looks/idle-props-2026-11-30/prod-hue]
 //   12-12 Croakavis leg (her own frog rig, ONE copy hopping round her, 8 s idle loop): --row 93
 //   12-12 Arcet leg (her own hover rig, TWO copies flying round her; her lamp shares the aura AFTER the copies: --lamp 282): --row 73
-//   M314 s2 12-12: 'not grey' is RELATIVE to her own body (she is pale: body median sat 0.12): copy median sat / body median sat in [0.75, 1.33]
-//   (a 0.7 ghost over the pale floor keeps most of her chroma; above 1/0.75 the copy is a colour she is not). --mutate-grey paints the copies grey
+//   M314 s2 12-12: 'not grey' is RELATIVE to her own body (she is pale: body median sat 0.12): copy median sat / body median sat in [0.65, 1.33]
+//   (derived: a ghost pixel = 0.7 x her + 0.3 x the floor, a grey floor adds no chroma: ~0.7 of her saturation, less a little noise: 0.65;
+//   measured 0.77 on prod 12-12. Above 1.33 the copy is a colour she is not. A GREY copy still reads ~0.57 (the rim light is gold): --mutate-grey
+//   proves it fails. Her body's pixels are only those no copy covers (a copy in front of her would grey her own reading). --mutate-grey paints the copies grey
 //   in the page before the shot: that run MUST fail. Arcet also: her lamp is SOLID (its own mesh, not see-through), and the bounds leg: every
 //   copy vertex inside her culling box + ball over a sampled loop (s1: the copies flew out of it and popped at a screen edge).
 import puppeteer from 'puppeteer-core'
@@ -64,7 +66,9 @@ try {
   await sharp(png).jpeg({ quality: 85 }).toFile(`${out}/${row}-copies-frozen.jpg`)
   const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true })
   const px = (q: number[]) => { const x = Math.min(info.width - 1, Math.round((q[0] + 1) / 2 * (cb.w - 1))), y = Math.min(info.height - 1, Math.round((1 - q[1]) / 2 * (cb.h - 1))), o = (y * info.width + x) * info.channels; return [data[o], data[o + 1], data[o + 2]] }
-  const cs = (pts?.copy ?? []).map(px).map(c => hsv(c[0], c[1], c[2])), bs = (pts?.body ?? []).map(px).map(c => hsv(c[0], c[1], c[2]))
+  const toPx = (q: number[]) => [(q[0] + 1) / 2 * cb.w, (1 - q[1]) / 2 * cb.h], cP = (pts?.copy ?? []).map(toPx)   // M314 s2: her body = only where no copy covers her (8 px)
+  const bodyFree = (pts?.body ?? []).filter(q => { const [x, y] = toPx(q); return !cP.some(([a, b]) => Math.abs(a - x) < 8 && Math.abs(b - y) < 8) })
+  const cs = (pts?.copy ?? []).map(px).map(c => hsv(c[0], c[1], c[2])), bs = bodyFree.map(px).map(c => hsv(c[0], c[1], c[2]))
   const coloured = (a: { s: number; v: number }[]) => a.filter(x => x.s > 0.12 && x.v > 0.12)
   const cc = coloured(cs), bc = coloured(bs), hist = (a: { h: number }[]) => { const h = new Array(12).fill(0); for (const x of a) h[Math.floor(x.h / 30) % 12]++; return h.map(n => +(n / Math.max(1, a.length)).toFixed(2)) }
   const hb = hist(bc), hc = hist(cc), band = new Set(hb.map((f, i) => [f, i]).filter(([f]) => f >= 0.05).map(([, i]) => i))
@@ -73,13 +77,13 @@ try {
   ok(cc.length > 40 && inBand > 0.8, `the copies are HER colours: ${(inBand * 100).toFixed(0)}% of ${cc.length} coloured copy pixels in her body's hue band (bins ${[...band].map(i => i * 30)} deg)`)
   const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0
   const cm = med(cs.map(x => x.s)), bm = med(bs.map(x => x.s)), ratio = cm / Math.max(1e-6, bm)
-  ok(bm > 0.05 && ratio >= 0.75 && ratio <= 1 / 0.75, `the copies are not grey / taupe, nor a colour she is not: median copy saturation ${cm.toFixed(3)} = ${ratio.toFixed(2)} x her body's ${bm.toFixed(3)} (in [0.75, 1.33])${MUT_GREY ? ' [MUTATION grey copies: must FAIL]' : ''}`)
+  ok(bm > 0.05 && ratio >= 0.65 && ratio <= 1.33, `the copies are not grey / taupe, nor a colour she is not: median copy saturation ${cm.toFixed(3)} = ${ratio.toFixed(2)} x her body's ${bm.toFixed(3)} (in [0.65, 1.33])${MUT_GREY ? ' [MUTATION grey copies: must FAIL]' : ''}`)
   await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('gallery')?.body; if (r) r.mixer.timeScale = 1 })
   if (row === '73') { // M314 s2: her lamp SOLID, the copies the ghost; bounds: every copy vertex inside her culling box + ball, sampled over the loop
     const lm = await p.evaluate(() => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body, l = b?.meshes?.lamp?.material, a = b?.meshes?.aura?.material
-      return { lamp: l ? { tr: !!l.transparent, op: l.opacity as number, dw: !!l.depthWrite, vis: !!b.meshes.lamp.visible, tris: (b.meshes.lamp.geometry.getIndex()?.count ?? 0) / 3, hull: !!b.meshes.lampHull } : null, aura: a ? { tr: !!a.transparent, op: a.opacity as number } : null } })
+      return { lamp: l ? { tr: !!l.transparent, op: l.opacity as number, dw: !!l.depthWrite, vis: !!b.meshes.lamp.visible, tris: (b.meshes.lamp.geometry.getIndex()?.count ?? 0) / 3, hull: !!b.meshes.lampHull } : null, aura: a ? { tr: !!a.transparent, op: a.opacity as number, front: !!b.meshes.auraDepth && b.meshes.auraDepth.material.colorWrite === false } : null } })
     ok(!!lm.lamp && !lm.lamp.tr && lm.lamp.op === 1 && lm.lamp.dw && lm.lamp.vis && lm.lamp.tris > 100 && lm.lamp.hull, `her LAMP is solid, not see-through: transparent ${lm.lamp?.tr}, opacity ${lm.lamp?.op}, depth write ${lm.lamp?.dw}, ${lm.lamp?.tris} tris, outlined ${lm.lamp?.hull}`)
-    ok(!!lm.aura && lm.aura.tr && lm.aura.op < 0.9, `only the copies are the ghost: aura transparent ${lm.aura?.tr} opacity ${lm.aura?.op}`)
+    ok(!!lm.aura && lm.aura.tr && lm.aura.op < 0.9 && lm.aura.front, `only the copies are the ghost: aura transparent ${lm.aura?.tr} opacity ${lm.aura?.op}, front surface only (depth pre-pass) ${lm.aura?.front}`)
     const bd = await p.evaluate(async () => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body, m = b?.meshes?.aura; if (!m) return null
       const V = b.root.position.constructor, v = new V(), inv = m.matrixWorld.clone(), n = m.geometry.getAttribute('position').count; let out = 0, tot = 0, far = 0, frames = 0
       for (let f = 0; f < 300 && frames < 24; f++) { await new Promise(res => setTimeout(res, 120)); if (b.state().idle !== 'idle_copies') continue; frames++; m.updateMatrixWorld(true); inv.copy(m.matrixWorld).invert()
