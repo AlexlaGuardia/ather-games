@@ -66,16 +66,31 @@ async function sitSolo(p: Page) {
   if (await p.$('[data-stake="0"]')) await p.click('[data-stake="0"]')
   const play = await p.$('[data-home-play]')
   if (play) { await play.evaluate(e => e.scrollIntoView({ block: 'center' })); phone ? await play.tap() : await play.click() }
-  return poll(async () => !!(await p.$('[data-testid="m543-chat"]')) && !!(await p.$('[data-testid="magii-hand-card"]')), 30000)
+  return poll(async () => !!(await p.$('[data-testid="m543-chat"]')) && !!(await p.$('[data-testid="magii-hand-card"]')), 30000) && anchored(p)
 }
+// The chat button follows the table's corner on a 200 ms tick (table-chat.tsx), so right after a (re)load it can still sit
+// where the table WAS while the layout settles: a tap aimed there lands on empty table (the 1-in-2 phone flake after the
+// reload, 12-12). Seated = the draw pile is live AND the button sits at the table's corner on two ticks running.
+const anchored = (p: Page) => p.waitForFunction(() => {
+  const w = window as unknown as { __m543a?: string }
+  const d = document.querySelector('[data-testid="magii-draw"]') as HTMLButtonElement | null
+  const b = document.querySelector('[data-testid="m543-chat"]'), t = document.querySelector('.magii-table')
+  if (!d || d.disabled || !b || !t) { w.__m543a = ''; return false }
+  const br = b.getBoundingClientRect(), tr = t.getBoundingClientRect(), ph = innerWidth < 768
+  const at = Math.abs(br.left - (tr.right - (ph ? 100 : 54))) < 1 && Math.abs(br.top - (tr.top + (ph ? 12 : 14))) < 1
+  const k = at ? `${Math.round(br.left)},${Math.round(br.top)}` : ''
+  const same = !!k && w.__m543a === k
+  w.__m543a = k
+  return same
+}, { timeout: 90000, polling: 250 }).then(() => true, () => false)
+// open the tray and wait for it (the tap's render is not synchronous with the tap's promise)
+const openTray = async (p: Page) => { await tap(p, '[data-testid="m543-chat"]'); return p.waitForSelector('[data-testid="m543-chat-tray"]', { visible: true, timeout: 5000 }).then(() => true, () => false) }
 
 try {
   if (part !== 'table') {
     console.log(`── ${leg} solo`)
     const { ctx, p } = await open('solo')
     ok(await sitSolo(p), 'seated at a solo table, chat button up')
-    await p.waitForFunction(() => { const b = document.querySelector('[data-testid="magii-draw"]') as HTMLButtonElement | null; return !!b && !b.disabled }, { timeout: 90000 }).catch(() => {})
-    await sleep(800)
     // the button does not cover the hand or the draw pile
     const [btn] = await rect(p, '[data-testid="m543-chat"]')
     const hand = await rect(p, '[data-testid="magii-hand-card"]'), deck = await rect(p, '[data-testid="magii-draw"]')
@@ -85,8 +100,7 @@ try {
     const menu = await rect(p, '[data-testid="m376-menu"]')
     if (phone) ok(btn && menu[0] && !overlap(btn, menu[0]), 'chat button clear of the menu button')
 
-    await tap(p, '[data-testid="m543-chat"]')
-    ok(await p.waitForSelector('[data-testid="m543-chat-tray"]', { visible: true, timeout: 5000 }).then(() => true, () => false), 'tray opens')
+    ok(await openTray(p), 'tray opens')
     const phrases = await p.$$eval('[data-chat-say^="G"]', els => els.map(e => e.textContent))
     ok(phrases.length === 10 && phrases[0] === 'Evening. Deal me in.' && phrases[9] === "Thanks for the game. I'll go now.", `tray holds the 10 signed phrases (${phrases.length})`)
     // M560 s4: the emote row = the 8 approved spirits; s5: each shows its signed word + its peak frame
@@ -176,7 +190,7 @@ try {
     ok(shotN === 8, `all 8 bubbles shot at peak (${shotN})`)
 
     // mute persists across a reload
-    await tap(p, '[data-testid="m543-chat"]')
+    ok(await openTray(p), 'tray opens for the mute')
     await tap(p, '[data-testid="m543-chat-mute"]')
     ok(await p.$eval('[data-testid="m543-chat-mute"]', e => e.getAttribute('aria-pressed')) === 'true', 'mute on')
     const note = await p.$eval('[data-testid="m543-chat-muted-note"]', e => e.textContent).catch(() => '')
@@ -185,7 +199,7 @@ try {
     await shot(p, 'd-muted-toggle')
     ok(await sitSolo(p), 'reloaded and seated again')
     ok(await poll(async () => (await chat(p))?.muted === true, 5000), 'still muted after the reload')
-    await tap(p, '[data-testid="m543-chat"]')
+    ok(await openTray(p), 'tray opens after the reload')
     ok(await p.$eval('[data-testid="m543-chat-mute"]', e => e.getAttribute('aria-pressed')) === 'true', 'toggle shows muted after the reload')
     await tap(p, '[data-chat-say="G4"]')
     ok(await poll(async () => !!(await p.$('[data-testid="m543-chat-bubble"][data-say="G4"]')), 3000), 'muted: your OWN bubble still shows')
