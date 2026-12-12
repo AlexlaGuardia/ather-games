@@ -154,10 +154,16 @@ for (const [tab, k] of [['jump', 'JUMP_PITCH'], ['cast', 'CAST_PITCH']]) { await
 const vals = JSON.parse(await p.$eval('[data-values]', el => el.textContent ?? '{}')) as Record<string, number>
 const shipped = JSON.parse(readFileSync('docs/handoff/hands-tune-2026-12-11.json', 'utf8')) as Record<string, number>
 check('(j) defaults unchanged: the 12-11 tune + REST_YAW 0 in Copy values', vals.REST_YAW === 0 && Object.entries(shipped).every(([k, v]) => Math.abs(vals[k] - v) < 1e-4), `REST_YAW=${vals.REST_YAW}`)
-await click('[data-preview="rest"]'); await waitGameSeconds(clk, 1)
-const q0 = await qR()
-await setRange('[data-knob="REST_YAW"]', 0.3); await waitGameSeconds(clk, 1.5)
-const q1 = await qR(), ax = axisOf(q0, q1)
+/** the glove's attitude once it stops moving (the rig eases every output): read until two reads 1/4 game-s apart agree */
+const qSettled = async () => { let a = await qR(); for (let i = 0; i < 40; i++) { await waitGameSeconds(clk, 0.25, { minRealS: 0.2 }); const b = await qR(); if (Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]) > 1 - 1e-9) return b; a = b } return a }
+await click('[data-preview="rest"]'); await sleep(200)
+// (g) left the global Pause ON (Rest freezes, as it should): let go of it first
+if ((await p.$eval('[data-act="pause-all"]', el => el.textContent)) === 'Paused') await click('[data-act="pause-all"]')
+await waitGameSeconds(clk, 1)
+const q0 = await qSettled()
+await setRange('[data-knob="REST_YAW"]', 0.3)
+const q1 = await qSettled(), ax = axisOf(q0, q1)
+console.log(`     (j) q0 ${q0.map(v => v.toFixed(4))} q1 ${q1.map(v => v.toFixed(4))}`)
 check('(j) REST_YAW rolls the right glove about the view\'s forward axis; the other two stay put', Math.abs(ax[2]) > 0.99 && Math.abs(ax[0]) < 0.02 && Math.abs(ax[1]) < 0.12, ax.map(v => v.toFixed(3)).join(','))
 check('(j) REST_YAW saves in the one tune', (await tune())?.REST_YAW === 0.3, String((await tune())?.REST_YAW))
 await click('[data-preview="actions"]'); await sleep(300); await click('[data-action="rinstick.cast"]'); await sleep(300); await click('[data-key="0"]'); await sleep(200)
