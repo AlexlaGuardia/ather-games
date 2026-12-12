@@ -33,9 +33,25 @@ if (typeof window !== 'undefined') (window as unknown as { __keeperClips?: unkno
   /** BETA M565 s1: a figure's mitts as they stand: the hand group's turn (rad), the clip's curls, and each joint bone's turn away
    *  from the bake's pose (deg, off the bone matrices the GPU skins with; null = not a skinned mitt) */
   hands: (key = 'me') => { const g = HAND_PROBE.get(key); if (!g) return null
-    return Object.fromEntries((['hand-l', 'hand-r'] as const).map(n => { const o = g.getObjectByName(n); return [n, o ? { r: [o.rotation.x, o.rotation.y, o.rotation.z], c: o.userData.clipCurl ?? null, bones: handBoneDeg(o) } : null] })) },
+    return Object.fromEntries((['hand-l', 'hand-r'] as const).map(n => { const o = g.getObjectByName(n); return [n, o ? { r: [o.rotation.x, o.rotation.y, o.rotation.z], c: o.userData.clipCurl ?? null, bones: handBoneDeg(o), ...handReach(g, o) } : null] })) },
 }
 const SWAPPED = new Map<ClipId, KeeperClip>()
+/** BETA M565 s1b (the world check's regression probe): how far the mitt's drawn (skinned) vertices reach from the hand's own origin
+ *  (m, world: an exploded or flung mitt reads large), how many it drew, and for hand-r the held gun prop's distance to it */
+const HV = new THREE.Vector3(), HO = new THREE.Vector3(), HP = new THREE.Vector3()
+function handReach(g: THREE.Object3D, o: THREE.Object3D): { reach: number; verts: number; gun?: number } {
+  g.updateMatrixWorld(true); o.getWorldPosition(HO)
+  let reach = 0, verts = 0
+  o.traverse(x => { const m = x as THREE.SkinnedMesh; if (!m.isMesh || !m.visible) return
+    const pos = m.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 64))
+    for (let i = 0; i < pos.count; i += step) { HV.fromBufferAttribute(pos, i); if (m.isSkinnedMesh) m.applyBoneTransform(i, HV); HV.applyMatrix4(m.matrixWorld); reach = Math.max(reach, HV.distanceTo(HO)); verts++ } })
+  const out: { reach: number; verts: number; gun?: number } = { reach: Math.round(reach * 1e3) / 1e3, verts }
+  if (o.name === 'hand-r') { const p = g.children.find(c => c.name.startsWith('gun:')); if (p) out.gun = Math.round(p.getWorldPosition(HP).distanceTo(HO) * 1e3) / 1e3 }
+  return out
+}
+/** BETA M565 s1b: ?handrig=0 builds the figures WITHOUT the skinned mitts (the s1 rigid mitt: hand keys turn it but never curl it).
+ *  Read once at load (pages drop their query as they go): the world check's before / after frame cost, and a rollback lever. */
+const HAND_RIG = typeof location === 'undefined' || (() => { try { return new URLSearchParams(location.search).get('handrig') !== '0' } catch { return true } })()
 /** BETA M565 s1: probe key -> the figure's body group (read on demand by __keeperClips.hands) */
 export const HAND_PROBE = new Map<string, THREE.Object3D>()
 /** Seat every mover at rest + the clip's offset, and the whole figure at the root's (re-seated each frame: nothing accumulates). */
@@ -73,10 +89,10 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
   // M154 follow-up: merged after sizing (keeper-merge.ts), so the dials still drive everything and a new look / shape re-merges
   const grip = !!gun && handsModelOn()   // BETA M513 s3: a held gun closes the modelled right mitt round it
   // M565 s1: handRig = skinned mitts, so the clips' hand keys turn + curl them per frame
-  const bodyNear = useMemo(() => mergeKeeper(buildKeeper(look, shape ?? proportionsFor(look), { ...(sculpt ? { sculpt } : {}), ...(grip ? { grip } : {}), handRig: true })), [look, shape, sculpt, grip])
+  const bodyNear = useMemo(() => mergeKeeper(buildKeeper(look, shape ?? proportionsFor(look), { ...(sculpt ? { sculpt } : {}), ...(grip ? { grip } : {}), handRig: HAND_RIG })), [look, shape, sculpt, grip])
   const body = bodyNear
   // M302: the owner's FAR body (his baked FAR pieces), shown instead of the near one beyond FAR_M from the camera (one figure, two LODs)
-  const farBody = useMemo(() => (sculpt?.far ? mergeKeeper(buildKeeper(look, shape ?? proportionsFor(look), { sculpt: sculpt.far, handRig: true })) : null), [look, shape, sculpt])
+  const farBody = useMemo(() => (sculpt?.far ? mergeKeeper(buildKeeper(look, shape ?? proportionsFor(look), { sculpt: sculpt.far, handRig: HAND_RIG })) : null), [look, shape, sculpt])
   useEffect(() => () => { if (farBody) { disposeMergedKeeper(farBody.group); farBody.group.clear() } }, [farBody])
   const lod = useRef<{ far: boolean; dist: number }>({ far: false, dist: 0 })
   useEffect(() => {   // M301 s2: which pieces the local keeper wears, for the checks (null = the shape's own torso)
