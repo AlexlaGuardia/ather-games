@@ -131,7 +131,13 @@ try {
   for (let i = 0; i < 800 && ((s?.t ?? 0) - t0) < 2 && !(s && s.reach !== null && s.gap > s.reach + 10); i++) s = await step()
   console.log(`  .. after-shot ${((s?.t ?? 0) - t0).toFixed(2)} sim s after the tear: body gap ${s?.gap.toFixed(0)} u, reach ${s?.reach?.toFixed(0)}`)
   ok(!!s && s.otherAlive === true && s.reach !== null && s.gap > s.reach + 10, `b: the two whole bodies come apart, both alive (gap ${s?.gap.toFixed(0)} u > reach ${s?.reach?.toFixed(0)} + 10)`)
-  await shot(p, 'c-after-apart'); await hold(p, false)
+  await shot(p, 'c-after-apart')
+  // s5c (12-11): the thrown-off rival lives right beside you, and the regrow leg runs the sim free ~5 s with no skin, so
+  // steering home could put your head back through its body (box, build d216325cb: dead ~2 s after the tear, chip gone,
+  // red 3 of 4 runs; which way it went hung on frame timing). Lay its body 1500 u ahead (cruise 96 u/s: out of reach of
+  // the leg), still held, then steer home.
+  ok((await call(p, '__vxRival', 1500)) === true && ((await skin(p))?.sep ?? 0) > 1000, `r: the rival laid 1500 u ahead, out of the regrow leg's way (probe, head ${(await skin(p))?.sep.toFixed(0)} u from it)`)
+  await hold(p, false)
   await call(p, '__vxHome') // steer back for the centre for the regrow leg
 
   // ---- r: regrow ----
@@ -145,6 +151,7 @@ try {
   await sleep(250)
   const c2 = await text(p, '[data-vx-skin]')
   const n2 = Number(/^skin (\d+) s$/.exec(c2)?.[1] ?? NaN)
+  ok((await skin(p))?.alive === true, 'r: you live through the countdown')
   ok(n2 < n1, `r: it counts down (${c1} -> ${c2})`)
   ok((await call(p, '__vxSkinSoon', 1.5)) === true, 'r: regrow pulled to 1.5 s (probe)')
   const r = await waitFor(clk, async () => (await skin(p))?.up === true, { gameS: 6 })
