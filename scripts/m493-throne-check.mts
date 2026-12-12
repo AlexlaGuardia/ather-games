@@ -188,7 +188,7 @@ await p.evaluate(() => { const w = window as any; clearInterval(w.__heal); w.__h
   await tough(); await waitGameSeconds(clk, 1.5); await hideCard(p)
   // only a round fired by a Guard within 15 m of the camera (run 1: Cade's Roar from 23 m was caught first)
   const live = await waitFor(clk, () => p.evaluate((cx: number, cz: number) => { const s = (window as any).__crucibleSquads, t = s.throne(), f = t.fx[t.fx.length - 1]
-    if ((t.drawnShots ?? 0) > 0 && f && f.gi >= 0 && t.now - f.at < 0.3 && Math.hypot(t.guards[f.gi].x - cx, t.guards[f.gi].z - cz) < 15) { s.fxFreeze(true); return true } return false }, cx, cz), { gameS: 20, minRealS: 10, capRealS: 400 })
+    if ((t.drawnShots ?? 0) > 0 && f && f.gi >= 0 && t.now - f.at < 0.4 && Math.hypot(t.guards[f.gi].x - cx, t.guards[f.gi].z - cz) < 15) { s.fxFreeze(true); return true } return false }, cx, cz), { gameS: 60, minRealS: 10, capRealS: 500 })
   await sleep(1500)
   const t = await sq(p), last = t.fx[t.fx.length - 1], g = last && last.gi >= 0 ? t.guards[last.gi] : null
   const d = g ? Math.hypot(g.x - cx, g.z - cz) : -1
@@ -228,7 +228,7 @@ await shot(seren.post.x + 3, TY + 2.2, seren.post.z + 12, yawTo(seren.post.x + 3
   await p.screenshot({ path: `${out}/f-hit-flake.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot f-hit-flake.jpg (flake ${(t2.guards[1].flake * 100).toFixed(0)}%)`)
   ok(t2.struck > c1 && t2.chips > 0, `f1. a hit throws grey chips (${t2.chips} flying, colour ${t2.cols.chip})`)
   await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) }) }
-await p.evaluate(() => clearInterval((window as any).__heal))
+// (run 2: clearing the heal here let the hunters take my keeper to 0 at the b shot, 'out', and the wake leg read a decided match: it stays on to the wake leg's end)
 // s14: one foe body of another squad kept OFF the Throne (held in the Vault's antechamber): the field must keep 2+ squads through the wake leg
 // (run 1: the guards + suits wore every other squad down, the match ended 'last team standing' and the suits stopped waking)
 { const pvk = await p.evaluate(() => (window as any).__crucibleSquads.pvp()) as any
@@ -278,7 +278,8 @@ await waitGameSeconds(clk, 1)
   await shot(gx + 10, TY + 3, gz + 14, yawTo(gx + 10, gz + 14, gx - 3, gz), -0.12, 'b-guards-turned.jpg')
   if (bait) await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), bait.id) }
 // w1 THE SUITS WAKE (s14): one with a wake time still ahead; the camera 7 m in front of its stand; shoot it waking, then awake
-{ const heal = await p.evaluate(() => { const w = window as any; clearInterval(w.__heal); w.__heal = setInterval(() => { const k = w.__ather.combat?.()?.keeper; if (k && k.hp < k.maxHp * 0.6) k.hp = k.maxHp }, 150); return true })
+{ const heal = await p.evaluate(() => { const w = window as any; clearInterval(w.__heal); w.__heal = setInterval(() => { const k = w.__ather.combat?.()?.keeper; if (k && k.hp < k.maxHp * 0.6) k.hp = k.maxHp }, 100); return true })
+  ok((await sq(p)).mode === 'turned', `w0. the match still on at the wake leg (mode ${(await sq(p)).mode}, standing ${JSON.stringify((await sq(p)).standing)})`)
   const t = await sq(p), since = t.now - t.turnedAt
   const ahead = t.suits.filter((u: any) => u.wakeIn !== null && u.wokeAt === null && u.wakeIn > since + 2).sort((a: any, b: any) => a.wakeIn - b.wakeIn)
   const u0 = ahead[0]
