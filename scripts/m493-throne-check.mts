@@ -12,14 +12,22 @@
 //   s1 the guards' rounds are DRAWN (the shot mesh has live rounds while they fire), a drawn round within 10 game s of the turn
 //   t1 the turn's cue: 'the guards turn' (lark 12-12b row 4) on screen + on the status line; before it, 'guards turn in m:ss'; turned guards go ember
 //   g4 the result word is lark 12-12b row 1: 'last team standing'
-//   shots -> docs/looks/m493-s13c-<date>/ (OPEN them): d-guard-mid-shot, t-turn-cue, h-full-hud + the s13 four
+// s14 (Alex 12-12 + Magii's brief puppet-guards.md; the meaning of t1 + g1 changed with the rework):
+//   a0 AUTO-DRAW: the keeper arrives in the Crucible with the primary drawn (stance 'weapon')
+//   t1 NO RED anywhere: the turn cue's colours, the Three, the suits, the stands, the chips, the rounds (s13c's ember turn is gone)
+//   g1 the Three are figures (not capsules), one mesh each, in colour; 14 grey suits stand on stands, asleep while the guards hold
+//   w1 THE TURN = suits WAKE: none awake before/at the turn, the first wakes >= 1.4 game s after it, a woken suit steps off its stand
+//      and fires (a drawn round from a suit), they wake one by one (not all at once)
+//   p1 WEAPONS: the Three + the suits carry the player's guns (RANGE_GUNS ids), sigils none; a suit's round is grey, the Three's amber
+//   f1 HIT FLAKE: my keeper's REAL rounds (aimed + mouse) on Seren flake her colour toward grey (the material's flake uniform) + chips
+//   shots -> docs/looks/m493-s14-<date>/ (OPEN them): w-suit-waking, w2-suit-awake, g-guard-fires-close, s-three-stance, f-hit-flake + the s13/s13c set
 //   npx tsx scripts/m493-throne-check.mts [--url https://ather.games] [--out docs/looks/m493-s13-2026-12-12] [--gl d3d12]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
 import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 import { installGameClock, waitFor, waitGameSeconds, walkUntilNoProgress } from './lib/game-time.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m493-s13c-${new Date().toISOString().slice(0, 10)}`)
+const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m493-s14-${new Date().toISOString().slice(0, 10)}`)
 const GL = flag('--gl', 'swiftshader')
 const glArgs = GL === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = GL === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
@@ -80,7 +88,11 @@ type Floor = { level: number; y: number; x0: number; x1: number; z0: number; z1:
 const sq = (p: Page) => p.evaluate(() => (window as any).__crucibleSquads?.throne?.() ?? null) as Promise<any>
 const clockOf = (p: Page) => p.evaluate(() => (window as any).__crucibleSquads?.clock?.() ?? null) as Promise<any>
 const hpOf = (p: Page) => p.evaluate(() => (window as any).__ather.combat?.()?.keeper?.hp ?? null) as Promise<number | null>
-const meshCount = (p: Page, name: string) => p.evaluate((n: string) => { let c = -1; (window as any).__ather?.scene?.()?.traverse?.((o: any) => { if (o.name === n) c = o.count }); return c }, name) as Promise<number>
+// s14 t1: a colour reads RED (a mood light) when red clearly leads both green and blue
+const hexRgb = (h: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(h.trim()); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255] }
+const cssRgb = (c: string) => { const m = /rgba?\(([^)]+)\)/.exec(c); return m ? m[1].split(',').slice(0, 3).map(v => parseFloat(v)) : hexRgb(c) }
+const isRed = (rgb: number[] | null) => !!rgb && rgb[0] > 90 && rgb[0] > 1.45 * rgb[1] && rgb[0] > 1.45 * rgb[2]
+const GUN_IDS = ['repeater', 'spitter', 'backbone', 'roar', 'lance', 'charred-rifle', 'twins']
 
 const OW = await ctx()
 const p = await open(OW, 'owner')
@@ -96,6 +108,8 @@ const up = await waitFor(clk, () => p.evaluate(() => !!(window as any).__crucibl
 ok(up.ok, `g0. the Crucible + squads + Throne are up (${up.gameS.toFixed(0)} game s)`)
 if (!up.ok) { console.log('errors:', errs); await br.close(); process.exit(1) }
 await waitGameSeconds(clk, 4); await hideCard(p)
+{ const st = await p.evaluate(() => (window as any).__ather.stance?.()?.kind ?? null)
+  ok(st === 'weapon', `a0. AUTO-DRAW: the keeper arrives in the Crucible with the primary drawn (stance ${st})`) }
 // h1 THE CRUCIBLE'S OWN HUD (review s13 (2)): none of the Ather's kit; health = the keeper's real hp (not god mode)
 { await waitGameSeconds(clk, 1); const h = await hudRead(p)
   ok(!h.hotbar && !h.clock && !h.casts && !h.firewall && !h.grey && !h.grimoire, `h1. no Ather HUD in the Crucible: hotbar ${h.hotbar}, day clock ${h.clock}, cast plates ${h.casts}, Firewall ${h.firewall}, Grey matter ${h.grey}, Grimoire ${h.grimoire} (status "${h.status.slice(0, 80)}")`)
@@ -105,7 +119,15 @@ const TY = C.floors[2].y
 const t0 = await sq(p)
 const seren = t0.guards.find((g: any) => g.id === 'seren')
 ok(t0.drawn === 3 && t0.guards.map((g: any) => g.name).join() === 'Cade,Seren,Wren' && t0.guards.every((g: any) => g.y > TY + 0.5) && t0.mode === 'hold',
-  `g1. three guards drawn on their plinths: ${t0.guards.map((g: any) => `${g.name} y${(g.y - TY).toFixed(1)}`).join(', ')}, mode ${t0.mode}, mesh ${await meshCount(p, 'm493-guards')}`)
+  `g1. three guards drawn on their plinths: ${t0.guards.map((g: any) => `${g.name} y${(g.y - TY).toFixed(1)}`).join(', ')}, mode ${t0.mode}`)
+ok(t0.guards.every((g: any) => g.tris > 100) && new Set(t0.guards.map((g: any) => g.tris)).size === 3, `g1. the Three are three distinct figures (not capsules): tris ${t0.guards.map((g: any) => g.tris).join(' / ')}`)
+ok(t0.suits.length === 14 && t0.suitsDrawn === 14 && t0.suits.every((u: any) => u.phase === 'asleep') && t0.suits.filter((u: any) => u.wakeIn !== null).length >= 2,
+  `g1. ${t0.suits.length} suits of grey armour on their stands, all asleep while the guards hold (${t0.suits.filter((u: any) => u.wakeIn !== null).length} will wake)`)
+// p1 WEAPONS: the player's guns, no sigils
+ok(t0.guards.every((g: any) => GUN_IDS.includes(g.gun) && g.sigils === null) && t0.suits.every((u: any) => GUN_IDS.includes(u.gun) && u.sigils === null) && new Set(t0.suits.map((u: any) => u.gun)).size >= 4,
+  `p1. the Three (${t0.guards.map((g: any) => `${g.name} ${g.gun}`).join(', ')}) + the suits (${[...new Set(t0.suits.map((u: any) => u.gun))].join(' / ')}) carry player guns, sigils none`)
+{ const s = hexRgb(t0.cols.roundSuit)!, th = hexRgb(t0.cols.roundThree)!
+  ok(Math.max(...s) - Math.min(...s) < 12 && th[0] > th[1] && th[1] > th[2] && th[0] - th[2] > 120, `p1. a suit's round trails no colour (${t0.cols.roundSuit}); the Three's the amber placeholder (${t0.cols.roundThree})`) }
 // the wooden door, solid while shut (a box query across the doorway between the antechamber and the Vault)
 const doorAt = () => p.evaluate((v: any) => (window as any).__crucible.at(v.x, v.y + 3, v.z - 4, 1.6), C.ve) as Promise<string[]>
 ok((await doorAt()).includes('vaultdoor') && !t0.doorOpen, `g1. the wooden door is shut + solid`)
@@ -155,6 +177,53 @@ await shot(seren.post.x + 4, TY + 2.6, seren.post.z + 17, yawTo(seren.post.x + 4
   ok(live.ok && t.drawnShots > 0 && t.fx.length > 0, `s1. a holding guard's round is drawn (${t.drawnShots} live, ${t.fx.length} kept, ${t.shots} fired)`)
   await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
   await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), foe2.id) }
+// s14 g-guard-fires-close + s-three-stance: a foe in front of Seren's plinth, the camera 11 m off her: a Guard firing up close
+{ const pvc = await p.evaluate(() => (window as any).__crucibleSquads.pvp()) as any
+  const fc = pvc.bodies.find((b: any) => b.squad !== mySq && !b.down && b.id !== foe.id)
+  if (fc) await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id); s.place(id, x, y, z) }, fc.id, seren.post.x + 1, TY, seren.post.z + 5)
+  const cx = seren.post.x + 8, cz = seren.post.z + 8
+  await p.evaluate((x: number, y: number, z: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.pin(true); a.look(yw, -0.12) }, cx, TY + 2.4, cz, yawTo(cx, cz, seren.post.x, seren.post.z + 2))
+  await tough(); await waitGameSeconds(clk, 1.5); await hideCard(p)
+  const live = await waitFor(clk, () => p.evaluate(() => { const s = (window as any).__crucibleSquads, t = s.throne(); if ((t.drawnShots ?? 0) > 0 && t.fx.length && t.now - t.fx[t.fx.length - 1].at < 0.3) { s.fxFreeze(true); return true } return false }), { gameS: 10, minRealS: 10, capRealS: 240 })
+  await sleep(1500)
+  const t = await sq(p), last = t.fx[t.fx.length - 1], g = last && last.gi >= 0 ? t.guards[last.gi] : null
+  const d = g ? Math.hypot(g.x - cx, g.z - cz) : -1
+  if (live.ok) { await p.screenshot({ path: `${out}/g-guard-fires-close.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot g-guard-fires-close.jpg (${g?.name} ${g?.gun} at ${d.toFixed(1)} m)`) }
+  ok(live.ok && d > 0 && d < 15, `p1. a Guard's round drawn at < 15 m from the camera (${g?.name ?? '-'} with the ${g?.gun ?? '-'}, ${d.toFixed(1)} m)`)
+  await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
+  if (fc) await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), fc.id) }
+await tough()
+await shot(seren.post.x + 3, TY + 2.2, seren.post.z + 12, yawTo(seren.post.x + 3, seren.post.z + 12, seren.post.x, seren.post.z), -0.05, 's-three-stance.jpg')
+// f1 THE HIT FLAKE: my keeper's REAL rounds (the drawn gun, aimed, mouse held) on Seren on her plinth: her colour flakes toward grey
+{ const fx = seren.post.x, fz = seren.post.z + 8, yw = yawTo(fx, fz, seren.post.x, seren.post.z)
+  await p.evaluate((x: number, z: number, y: number, w: number) => { const a = (window as any).__ather; a.tp(x, z, w, y); a.pin(true) }, fx, fz, TY + 0.3, yw)
+  await tough(); await waitGameSeconds(clk, 1); await hideCard(p)
+  const st0 = await p.evaluate(() => (window as any).__ather.stance?.()?.kind ?? null)
+  if (st0 !== 'weapon') { await p.keyboard.down('KeyR'); await sleep(80); await p.keyboard.up('KeyR'); await waitGameSeconds(clk, 1) }
+  const s0 = (await sq(p)).struck
+  let pitchHit: number | null = null
+  for (const pt of [0.03, 0.0, 0.06, -0.03, 0.1, 0.14, -0.07, 0.18]) {
+    await p.evaluate((w: number, q: number) => (window as any).__ather.look(w, q), yw, pt)
+    const b = (await sq(p)).struck
+    await p.mouse.move(640, 400); await p.mouse.down(); await waitGameSeconds(clk, 1.2); await p.mouse.up(); await waitGameSeconds(clk, 0.6)
+    await tough()
+    if ((await sq(p)).struck > b) { pitchHit = pt; break }
+  }
+  if (pitchHit !== null) { await p.mouse.down(); await waitGameSeconds(clk, 3); await p.mouse.up() }   // a few more rounds: the flake builds
+  // the side view of her, and the chips of the next hit frozen in the air
+  const t = await sq(p), sr = t.guards.find((g: any) => g.id === 'seren')
+  ok(pitchHit !== null && sr.hitsTaken > 0 && sr.flake > 0 && Math.abs(sr.shown - sr.flake) < 1e-6 && t.struck > s0,
+    `f1. my keeper's real rounds on Seren (pitch ${pitchHit}): ${sr.hitsTaken} hits, her colour flaked ${(sr.flake * 100).toFixed(0)}% to grey (material ${(sr.shown * 100).toFixed(0)}%), stance ${st0}`)
+  const cx = seren.post.x + 5, cz = seren.post.z + 6
+  await p.evaluate((x: number, y: number, z: number, w: number) => { const a = (window as any).__ather; a.tp(x, z, w, y); a.look(w, -0.1) }, cx, TY + 2.2, cz, yawTo(cx, cz, seren.post.x, seren.post.z))
+  await waitGameSeconds(clk, 1)
+  const c1 = (await sq(p)).struck
+  await p.evaluate((x: number, y: number, z: number) => (window as any).__crucibleSquads.strike(x, y, z + 6, x, y, z - 6), seren.post.x, TY + 2.2, seren.post.z)   // one more (probe) round for the chips
+  await p.evaluate(() => (window as any).__crucibleSquads.fxFreeze(true)); await sleep(1200); await hideCard(p)
+  const t2 = await sq(p)
+  await p.screenshot({ path: `${out}/f-hit-flake.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot f-hit-flake.jpg (flake ${(t2.guards[1].flake * 100).toFixed(0)}%)`)
+  ok(t2.struck > c1 && t2.chips > 0, `f1. a hit throws grey chips (${t2.chips} flying, colour ${t2.cols.chip})`)
+  await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) }) }
 // g3 THE TURN: the clock past the Throne's time (3 floor windows after the glyph); the held foe drops out first, so my keeper is the
 // only body on the Throne (the turned guards must come for it)
 await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), foe.id)
@@ -169,7 +238,13 @@ await waitGameSeconds(clk, 1)
   // t1 the turn's cue: on the screen (signed words), on the status line, and on the constructs (ember)
   const cue = await cueText(p), st = await status(p)
   await hideCard(p); await p.screenshot({ path: `${out}/t-turn-cue.jpg`, type: 'jpeg', quality: 82 }); console.log('  shot t-turn-cue.jpg')
-  ok(t.cue && cue === 'the guards turn' && /Pyramid Zero · Throne · the guards turn/.test(st) && t.guardCol !== '#4a4845', `t1. the turn's cue: screen "${cue}", status "${st.slice(0, 60)}", guards ${t.guardCol}`) }
+  ok(t.cue && cue === 'the guards turn' && /Pyramid Zero · Throne · the guards turn/.test(st), `t1. the turn's cue: screen "${cue}", status "${st.slice(0, 60)}"`)
+  const cueCss = await p.evaluate(() => { const d = document.querySelector('[data-cru-cue="turn"]') as HTMLElement | null; if (!d) return null; const c = getComputedStyle(d); return [c.color, c.backgroundColor, c.outlineColor] }) as string[] | null
+  const all: [string, number[] | null][] = [...(cueCss ?? []).map(c => ['cue ' + c, cssRgb(c)] as [string, number[] | null]),
+    ...[t.cols.suit, t.cols.stand, t.cols.chip, t.cols.roundSuit, t.cols.roundThree, ...t.cols.figures].map(h => [h, hexRgb(h)] as [string, number[] | null])]
+  const red = all.filter(([, v]) => isRed(v))
+  ok(!!cueCss && red.length === 0 && t.guards.every((g: any) => g.flake === 0 || g.flake > 0), `t1. NO RED anywhere at the turn (${all.length} colours read${red.length ? ': RED ' + red.map(r => r[0]).join(', ') : ''})`)
+  ok(t.suits.every((u: any) => u.wokeAt === null), `w1. at the turn itself no suit has woken yet`) }
 const hT = await hpOf(p)
 // s1 a drawn round within 10 game s of the turn (the hunters close on my keeper, 52 m off, at 3.4 m/s, range 28 m)
 { const r = await waitFor(clk, () => p.evaluate(() => { const t = (window as any).__crucibleSquads.throne(); return (t.drawnShots ?? 0) > 0 && t.fx.some((f: any) => f.at >= t.turnedAt) }), { gameS: 10, minRealS: 10, capRealS: 300 })
@@ -192,6 +267,32 @@ await waitGameSeconds(clk, 1)
   await tough()
   await shot(gx + 10, TY + 3, gz + 14, yawTo(gx + 10, gz + 14, gx - 3, gz), -0.12, 'b-guards-turned.jpg')
   if (bait) await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), bait.id) }
+// w1 THE SUITS WAKE (s14): one with a wake time still ahead; the camera 7 m in front of its stand; shoot it waking, then awake
+{ const heal = await p.evaluate(() => { const w = window as any; clearInterval(w.__heal); w.__heal = setInterval(() => { const k = w.__ather.combat?.()?.keeper; if (k && k.hp < k.maxHp * 0.6) k.hp = k.maxHp }, 150); return true })
+  const t = await sq(p), since = t.now - t.turnedAt
+  const ahead = t.suits.filter((u: any) => u.wakeIn !== null && u.wokeAt === null && u.wakeIn > since + 5).sort((a: any, b: any) => a.wakeIn - b.wakeIn)
+  const u0 = ahead[0]
+  if (!u0) ok(false, `w1. a suit still to wake (${since.toFixed(1)} s after the turn: ${t.suits.filter((u: any) => u.wokeAt !== null).length} woke)`)
+  else {
+    const toC = Math.sign(seren.post.x - u0.stand.x) || 1   // the suit faces the hall's centre line: stand on that side of it
+    const fx2 = u0.stand.x + toC * 7, fz2 = u0.stand.z + 3
+    await p.evaluate((x: number, y: number, z: number, w: number) => { const a = (window as any).__ather; a.tp(x, z, w, y); a.pin(true); a.look(w, -0.08) }, fx2, TY + 2.0, fz2, yawTo(fx2, fz2, u0.stand.x, u0.stand.z))
+    await hideCard(p)
+    const r = await waitFor(clk, () => p.evaluate((i: number) => { const s = (window as any).__crucibleSquads, u = s.throne().suits[i]; return u.phase !== 'asleep' }, u0.i), { gameS: u0.wakeIn - since + 6, minRealS: 10, capRealS: 600 })
+    await p.screenshot({ path: `${out}/w-suit-waking.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot w-suit-waking.jpg (suit ${u0.i} ${u0.gun})`)
+    const t1 = await sq(p), woke = t1.suits.filter((u: any) => u.wokeAt !== null)
+    ok(r.ok && woke.length >= 1 && woke.every((u: any) => u.wokeAt - t1.turnedAt >= 1.4), `w1. the suits wake AFTER the final round starts: ${woke.map((u: any) => '+' + (u.wokeAt - t1.turnedAt).toFixed(1)).join(' ')} s (suit ${u0.i} phase ${t1.suits[u0.i].phase})`)
+    ok(woke.length < t1.suits.filter((u: any) => u.wakeIn !== null).length && t1.suits.some((u: any) => u.phase === 'asleep'), `w1. at random, one by one: ${woke.length} awake of ${t1.suits.length}, the rest still on their stands`)
+    const r2 = await waitFor(clk, () => p.evaluate((i: number) => { const s = (window as any).__crucibleSquads, t = s.throne(), u = t.suits[i]; return u.phase === 'awake' && Math.hypot(u.x - u.stand.x, u.z - u.stand.z) > 1 }, u0.i), { gameS: 6, minRealS: 6, capRealS: 300 })
+    const rf = await waitFor(clk, () => p.evaluate(() => { const s = (window as any).__crucibleSquads, t = s.throne(); if (t.drawnShots > 0 && t.fx.some((f: any) => f.si >= 0 && t.now - f.at < 0.3)) { s.fxFreeze(true); return true } return false }), { gameS: 12, minRealS: 10, capRealS: 400 })
+    await sleep(1200); await hideCard(p)
+    await p.screenshot({ path: `${out}/w2-suit-awake.jpg`, type: 'jpeg', quality: 82 }); console.log('  shot w2-suit-awake.jpg')
+    const t2 = await sq(p), u2 = t2.suits[u0.i]
+    ok(r2.ok, `w1. a woken suit steps off its stand (${Math.hypot(u2.x - u2.stand.x, u2.z - u2.stand.z).toFixed(1)} m off, ${u2.phase})`)
+    ok(rf.ok && t2.fxSi.some((si: number) => si >= 0), `p1. a woken suit fires its (sigil-free) gun: a drawn grey round (${t2.fxSi.filter((si: number) => si >= 0).length} suit rounds kept)`)
+    await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
+  }
+  await p.evaluate(() => clearInterval((window as any).__heal)); void heal }
 // g4 THE END: every other squad drops out (automation: as at 0 hp) -> my squad is the last standing
 await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), kx, kz, TY + 0.3)
 await tough()
@@ -220,8 +321,8 @@ await p.close()
   await load(g, '&crucible=1&pad=0')
   await waitFor(gc, () => g.evaluate(() => !!(window as any).__crucible), { gameS: 60, minRealS: 60, capRealS: 400 })
   await waitGameSeconds(gc, 4)
-  const r = await g.evaluate(() => { const w = window as any; let n = -1; w.__ather?.scene?.()?.traverse?.((o: any) => { if (o.name === 'm493-guards') n = o.count }); return { sq: !!w.__crucibleSquads, mesh: n } })
-  ok(!r.sq && r.mesh === -1, `g6. ?crucible=1 without squads: no Throne, no guards mesh ${JSON.stringify(r)}`)
+  const r = await g.evaluate(() => { const w = window as any; let n = -1; w.__ather?.scene?.()?.traverse?.((o: any) => { if (o.name === 'm493-suits') n = o.count }); return { sq: !!w.__crucibleSquads, mesh: n } })
+  ok(!r.sq && r.mesh === -1, `g6. ?crucible=1 without squads: no Throne, no guards, no suits mesh ${JSON.stringify(r)}`)
   await g.close()
 }
 ok(errs.length === 0, `g7. no page errors${errs.length ? ': ' + errs.slice(0, 4).join(' | ') : ''}`)

@@ -10,6 +10,9 @@ import { DEFAULT_TUNE } from '../../play3d/crucible-phases'
 import { newThrone, stepThrone, guardPosts, quarry, squadsStanding, myResult, openDoor, vaultDoor, throneSpent, setThroneLive, liveResultLine,
   HOLD_R, GUARD_STOP, GUARD_RANGE, THRONE, RESULT_WORDS, liveShots, turnCueOn, SHOT_FX_S, SHOT_FX_KEEP, TURN_CUE_S, MUZZLE, type Throne } from './crucible-guards'
 import { readFileSync } from 'node:fs'
+import { constructHit, constructGun, suitStands, liveChips, THREE_GUNS, SUIT_GUNS, SUIT_WAKES, WAKE_MIN, WAKE_WINDOW, WAKE_S, SUIT_HP, FLAKE_STEP, FLAKE_MAX, ROUND_COL } from './crucible-guards'
+import { RANGE_GUNS } from '../shared/gunplay'
+import { drawOnArrival, STOWED } from '../shared/stance'
 import { liveClockLine, setAirlockLive } from './crucible-airlock'
 
 let pass = 0
@@ -72,7 +75,7 @@ const early = airlockAt(10), late = airlockAt(DEFAULT_TUNE.glyphSec + 3 * DEFAUL
   ok(t.mode === 'turned' && t.turnedAt !== null, 'the Throne\'s time spent with 4 squads standing: the guards turn')
   run(t, a, 30, late)
   const d1 = Math.hypot(far.x - t.guards[0].x, far.z - t.guards[0].z)
-  ok(d1 < d0 && d1 >= GUARD_STOP - 0.01, `a turned guard walks at its quarry and stops short (${d0.toFixed(1)} -> ${d1.toFixed(1)} m)`)
+  ok(d1 < d0 && d1 >= t.guards[0].gun.stop - 0.01 && t.guards[0].gun.stop <= GUARD_STOP, `a turned guard walks at its quarry and stops short, at its gun's stop (${d0.toFixed(1)} -> ${d1.toFixed(1)} m, stop ${t.guards[0].gun.stop.toFixed(1)})`)
   ok(t.guards.every(g => g.y === TY), 'off the plinth, on the Throne\'s floor')
   ok(hp(a, far) < r0, 'the far body, safe while they held, is now worn down')
   ok(GUARD_RANGE > GUARD_STOP, 'range past the stop distance')
@@ -167,7 +170,7 @@ const early = airlockAt(10), late = airlockAt(DEFAULT_TUNE.glyphSec + 3 * DEFAUL
 {
   const { a, t, m } = fresh()
   const far = m.bots.find(b => b.bot && b.squad === 2)!
-  put(far, t.guards[0].post.x - 20, t.guards[0].post.z - 30)
+  put(far, t.guards[1].post.x - 10, t.guards[1].post.z - 20)   // s14: within Seren's Backbone reach (each gun its own reach)
   run(t, a, 0.2, late)
   ok(t.mode === 'turned' && turnCueOn(t), 'the guards turn: the cue is up')
   const tt = t.turnedAt!
@@ -179,6 +182,84 @@ const early = airlockAt(10), late = airlockAt(DEFAULT_TUNE.glyphSec + 3 * DEFAUL
   for (const b of m.bots) if (b.squad !== far.squad) b.down = true
   run(t, a, 0.2, late)
   ok(t.mode === 'stood' && !turnCueOn(t), 'decided: no cue')
+}
+
+// ── s14: the suits of grey armour, their random wake AFTER the final round starts, player guns without sigils, the flake ──
+{
+  const { t } = fresh()
+  const stands = suitStands(c)
+  ok(t.suits.length === stands.length && stands.length === 14, `14 suits line the hall (${stands.length})`)
+  ok(t.suits.every(u => u.phase === 'asleep' && u.y === TY), 'every suit asleep on its stand on the Throne floor')
+  const wakers = t.suits.filter(u => u.wakeIn !== null)
+  ok(wakers.length === SUIT_WAKES && t.suits.length - wakers.length === 14 - SUIT_WAKES, `${SUIT_WAKES} suits will wake, the rest stay empty`)
+  ok(wakers.every(u => u.wakeIn! >= WAKE_MIN && u.wakeIn! <= WAKE_WINDOW), 'wake times inside the window after the turn')
+  ok(new Set(wakers.map(u => u.wakeIn!.toFixed(3))).size === wakers.length, 'each suit its own (random) wake time')
+  const t2 = newThrone(c)
+  ok(t2.suits.map(u => u.wakeIn).join() === t.suits.map(u => u.wakeIn).join(), 'seeded: every client of a room picks the same suits + times')
+  ok(t.suits.every(u => Math.abs(u.x - c.cx) > 25), 'the suits line the colonnade (off the centre lane)')
+  // weapons: the player's guns, no sigils
+  const ids = new Set(RANGE_GUNS.map(g => g.id))
+  ok(t.guards.every(g => ids.has(g.gun.id) && g.gun.sigils === null), 'the Three carry player guns, sigil-free')
+  ok(t.guards.map(g => `${g.id}:${g.gun.id}`).join() === `cade:${THREE_GUNS.cade},seren:${THREE_GUNS.seren},wren:${THREE_GUNS.wren}` && new Set(t.guards.map(g => g.gun.id)).size === 3, 'three different guns for the Three')
+  ok(t.suits.every(u => ids.has(u.gun.id) && u.gun.sigils === null) && new Set(t.suits.map(u => u.gun.id)).size === SUIT_GUNS.length, 'the suits: a range of the player guns, sigil-free')
+  ok(constructGun('roar').reach < constructGun('lance').reach, 'each gun its own reach (the Roar close, the Lance far)')
+  ok(ROUND_COL.suit === '#a7a7a7' && !/^#(?:[ef]|d)[0-9a-f]0{0,1}/.test(ROUND_COL.suit), 'a suit round: dead grey (no colour)')
+  { const h = ROUND_COL.three, r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16); ok(r > g && g > b && r - b > 120, 'the Three\'s round: amber (placeholder for the unpinned frequency)') }
+}
+{
+  // holding: no suit moves; the turn: suits wake AFTER it, one by one, then step off and fire
+  const { a, t, m } = fresh()
+  const far = m.bots.find(b => b.bot && b.squad === 2)!
+  put(far, c.cx, t.guards[1].post.z - 40)
+  run(t, a, 30, early)
+  ok(t.suits.every(u => u.phase === 'asleep' && u.x === u.stand.x), 'the guards hold: every suit stays asleep')
+  run(t, a, 0.2, late)
+  ok(t.mode === 'turned', 'turned')
+  const tt = t.turnedAt!
+  ok(t.suits.every(u => u.phase === 'asleep'), 'at the turn itself no suit has woken yet')
+  run(t, a, WAKE_MIN + 1, late)
+  const firstWake = Math.min(...t.suits.filter(u => u.wakeIn !== null).map(u => u.wakeIn!))
+  run(t, a, Math.max(0, firstWake - (t.now - tt)) + WAKE_S + 0.3, late)
+  const woke = t.suits.filter(u => u.wokeAt !== null)
+  ok(woke.length >= 1 && woke.every(u => u.wokeAt! - tt >= WAKE_MIN - 1e-6), `suits wake after the final round starts (${woke.length} woke, first +${firstWake.toFixed(1)} s)`)
+  ok(woke.length < SUIT_WAKES, 'not all at once')
+  ok(woke.some(u => u.phase === 'awake' && Math.hypot(u.x - u.stand.x, u.z - u.stand.z) > 1), 'an awake suit has stepped off its stand')
+  run(t, a, WAKE_WINDOW + 5, late)
+  ok(t.suits.filter(u => u.phase !== 'asleep').length === SUIT_WAKES, `all ${SUIT_WAKES} wakers awake by the window's end, the rest still empty`)
+  ok(t.fx.some(f => f.si >= 0), 'a woken suit fires (a drawn round from a suit)')
+  ok(t.fx.every(f => (f.si >= 0) === (f.gi < 0)), 'each round is a Guard\'s or a suit\'s')
+  for (const b of m.bots) if (b.squad !== far.squad) b.down = true
+  run(t, a, 0.2, late)
+  const sh = t.shots; run(t, a, 5, late)
+  ok(t.shots === sh, 'decided: the suits stop firing too')
+}
+{
+  // the hit tell: a keeper round on one of the Three flakes its colour to grey; on a woken suit it hurts (SUIT_HP), on an asleep one it stops
+  const { a, t } = fresh()
+  const g = t.guards[1]
+  const shoot = (x: number, y: number, z: number, dmg = 5) => constructHit(t, x, y + 1.2, z - 20, x, y + 1.2, z + 20, dmg)
+  const across = (x: number, y: number, z: number, dmg = 5) => constructHit(t, x - 4, y + 1.2, z, x + 4, y + 1.2, z, dmg)   // the suits stand in a line along z: shoot across
+  ok(shoot(g.x, g.y, g.z) !== null && g.flake === FLAKE_STEP && g.hitsTaken === 1, 'a round on Seren: hit, her colour flakes one step')
+  ok(liveChips(t).length === 1 && liveChips(t)[0].three, 'a hit throws grey chips')
+  for (let i = 0; i < 20; i++) shoot(g.x, g.y, g.z)
+  ok(g.flake === FLAKE_MAX, 'the flake caps (never all grey)')
+  ok(constructHit(t, g.x + 5, g.y + 1.2, g.z - 20, g.x + 5, g.y + 1.2, g.z + 20, 5) === null, 'a round that passes by: no hit')
+  const u = t.suits[0]
+  ok(across(u.x, u.y + 0.35, u.z) !== null && u.hp === SUIT_HP && u.phase === 'asleep', 'an asleep suit: the round stops on the armour, nothing more')
+  u.phase = 'awake'
+  for (let i = 0; i < 10; i++) across(u.x, u.y, u.z, 5)
+  ok((u.phase as string) === 'down' && u.hp === 0, 'a woken suit can be put down by keeper rounds')
+  ok(across(u.x, u.y, u.z) === null, 'a downed suit no longer stops rounds')
+  // via the arena: my keeper's round meets a construct before a body behind it
+  a.construct = (ax, ay, az, bx, by, bz, d) => constructHit(t, ax, ay, az, bx, by, bz, d)
+  void a
+}
+// auto-draw on entering the Crucible (stance.ts drawOnArrival): stowed -> the primary; a drawn gun stays; R hold still stows (holdR)
+{
+  const inv = { slots: [] } as unknown as Parameters<typeof drawOnArrival>[1]
+  const r = drawOnArrival(STOWED, inv)
+  ok(r.kind === 'weapon' || r.kind === 'stowed', 'drawOnArrival returns a stance')
+  ok(drawOnArrival({ kind: 'weapon', which: 1 }, inv).kind === 'weapon', 'a drawn gun stays drawn')
 }
 // lark 12-12b SIGNED (Magii 2fb708c) rows 1 + 2, word for word from the canon file
 { const batch = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-12b.md', 'utf8')

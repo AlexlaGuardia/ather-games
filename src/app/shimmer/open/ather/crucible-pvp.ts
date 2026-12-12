@@ -56,6 +56,9 @@ export interface Arena {
   lastBy: string | null
   /** s12: the sealed floor's pressure on my keeper, waiting for combat-layer; bodies the pressure took down */
   keeperPressure: number; pressureDowns: number
+  /** BETA M493 s14: the Throne's constructs (the Three + the armour suits, crucible-guards constructHit): t along the step a -> b of the
+   *  first one my round meets (it stops there, flakes / hurts it), or null. undefined = none mounted */
+  construct?: (ax: number, ay: number, az: number, bx: number, by: number, bz: number, dmg: number) => number | null
 }
 /** BETA M493 s6: a blow on a body another client holds, as it travels on the relay (crucible-match.ts encodes it) */
 export interface NetHit { on: string; by: string; raw: number; src: BlowSrc }
@@ -142,6 +145,8 @@ export function bodyAlong(a: Arena, from: CrucibleBot, ax: number, ay: number, a
 export function arenaRound(a: Arena, ax: number, ay: number, az: number, bx: number, by: number, bz: number, dmg: number, crit: number, gun: string): boolean {
   if (!a.me || a.me.down) return false
   const hit = bodyAlong(a, a.me, ax, ay, az, bx, by, bz)
+  // s14: a construct nearer along the step than any body takes the round (the Three flake, a woken suit is hurt)
+  if (a.construct && a.construct(ax, ay, az, hit ? ax + (bx - ax) * hit.t : bx, hit ? ay + (by - ay) * hit.t : by, hit ? az + (bz - az) * hit.t : bz, dmg / M245_HOLLOW_SCALE) !== null) return true
   if (!hit) return false
   hurtBody(a, a.me, hit.b, (hit.head ? crit : dmg) / M245_HOLLOW_SCALE, { kind: 'gun', id: gun })
   return true
@@ -152,6 +157,7 @@ export function arenaRound(a: Arena, ax: number, ay: number, az: number, bx: num
 export function arenaBolt(a: Arena, ax: number, ay: number, az: number, bx: number, by: number, bz: number, damage: number, moveId: string): number | null {
   if (!a.me || a.me.down) return null
   const hit = bodyAlong(a, a.me, ax, ay, az, bx, by, bz)
+  if (a.construct) { const ct = a.construct(ax, ay, az, hit ? ax + (bx - ax) * hit.t : bx, hit ? ay + (by - ay) * hit.t : by, hit ? az + (bz - az) * hit.t : bz, damage); if (ct !== null) return hit ? ct * hit.t : ct }
   if (!hit) return null
   hurtBody(a, a.me, hit.b, damage, { kind: 'cast', id: moveId })
   return hit.t

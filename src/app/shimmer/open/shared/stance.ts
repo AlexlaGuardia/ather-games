@@ -42,6 +42,12 @@ export function tapR(st: Stance, inv: Inv): Stance {
   return w.length > 1 ? { kind: 'weapon', which: st.which === 0 ? 1 : 0 } : st
 }
 export const holdR = (_st: Stance): Stance => STOWED
+/** BETA M493 s14 (Alex 12-12: "auto-draw on entering the Crucible = YES"): a keeper ARRIVING in an arena comes with the primary drawn
+ *  (a gun already drawn stays as it is; no gun at all = the hands stay as they are). R still swaps / R hold still stows. */
+export function drawOnArrival(st: Stance, inv: Inv): Stance {
+  if (st.kind === 'weapon' || !weapons(inv).length) return st
+  return { kind: 'weapon', which: 0 }
+}
 
 export function selectSlot(st: Stance, slot: number, inv: Inv): Stance {
   if (st.kind === 'weapon') return st

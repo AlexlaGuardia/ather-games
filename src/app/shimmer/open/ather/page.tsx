@@ -322,7 +322,7 @@ import { useOpeningChain, useChain, chainDeath, chainGateOpen, chainFlip } from 
 import { flipPulse, runeHoldPulse } from '../shared/opening-chain'
 import { CloudReefs, CloudDeck, HorizonRing } from '../shared/cloud-edge'
 import { wildsReefPuffs, deckSquares } from './edge-clouds'
-import { STOWED, HOLD_MS, tapR, holdR, selectSlot, equipSlot, heldOf, litSlot, settle, weapons, type Stance } from '../shared/stance'
+import { STOWED, HOLD_MS, tapR, holdR, selectSlot, equipSlot, heldOf, litSlot, settle, weapons, drawOnArrival, type Stance } from '../shared/stance'
 import { heldGunMove, heldGunWalk } from '../shared/held-gun-move'   // M93 s5: a sigil's mobility while a gun is out; M369: its Handling in the sights
 import { runAtFor } from '../shared/run-pose'   // M369: the held gun's low ready while sprinting
 import { ensureBasicTools, type EquippedTools } from '../../engine/tools'
@@ -1391,6 +1391,8 @@ function AtherSliceGame() {
   const hz = hudZoneOf(zone.kind, !!crucible), wildsDraw = drawsWilds(hz)
   const crucibleRef = useRef<Crucible | null>(null); crucibleRef.current = crucible
   useEffect(() => { if (!crucible) return; setSayGate((_t, k) => sayAllowed('crucible', k)); return () => setSayGate(null) }, [crucible])
+  // BETA M493 s14 (Alex 12-12): a keeper entering the Crucible arrives with the primary DRAWN (stance.ts drawOnArrival; R still stows)
+  useEffect(() => { if (hz === 'crucible') setStance(st => drawOnArrival(st, getInv())) }, [hz])
   // BETA M402 s5 (?spine=1): once Greg has asked (act 5), BRIGHTSTEAD'S TOWER stands at this same site (reused, not a second one),
   // seeded per keeper (spine-champion.ts champTowerSeed); ?tower=1 keeps its own seed. No city with it (that is ?tower=1's look).
   const champOn = champTowerOn(useSpine())

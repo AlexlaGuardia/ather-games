@@ -12,7 +12,8 @@ import { matchCode, matchSearch, squadWish } from './crucible-match'   // BETA M
 import { newMatchNet, tickMatchNet, closeMatchNet, matchRead, matchStartMs } from './crucible-match-net'
 import { airlockTune, airlockAt, shutGates, setGates, stairOpen, setAirlockLive, airlockLive, clockLine, hatchTrim, HATCH_PLATE, TRIM_COL, type AirlockState } from './crucible-airlock'   // BETA M493 s12
 import { pressureStep } from './crucible-pvp'
-import { newThrone, stepThrone, openDoor, vaultDoor, setThroneLive, myResult, squadsStanding, liveResultLine, liveShots, turnCueOn, SHOT_FX_S, SHOT_FX_KEEP } from './crucible-guards'   // BETA M493 s13
+import { newThrone, stepThrone, openDoor, vaultDoor, setThroneLive, myResult, squadsStanding, liveResultLine, liveShots, turnCueOn, constructHit, liveChips, SHOT_FX_S, SHOT_FX_KEEP, ROUND_COL, WAKE_S, SUIT_STAND_H, CHIP_S, CHIP_KEEP } from './crucible-guards'   // BETA M493 s13
+import { figureGeometry, suitGeometry, guardMaterial, FLAKE_GREY } from './crucible-guard-figures'   // BETA M493 s14
 
 /** s13c: a guard's tracer stops this far short of the body it was fired at (m) */
 const TRACER_SHORT = 2.5
@@ -152,29 +153,67 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
   // BETA M493 s13: THE THRONE (crucible-guards.ts): the Three Puppet Guards on their plinths, their turn, the last squad, the door
   const throne = useMemo(() => newThrone(c), [c, match])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setThroneLive({ t: throne, me: () => arena.me }); return () => { setThroneLive(null); c.opened.clear() } }, [throne, arena, c])
-  const guardsRef = useRef<THREE.InstancedMesh>(null)
-  const guardGeo = useMemo(() => new THREE.CapsuleGeometry(0.6, 1.9, 2, 8), [])
-  // graybox: the constructs a dark dead grey (no colour: canon gives the Three none; dark so they read against the Throne's pale deck)
-  const guardMat = useMemo(() => new THREE.MeshLambertMaterial({ color: '#4a4845', emissive: '#151413', flatShading: true }), [])
-  useEffect(() => () => { guardGeo.dispose(); guardMat.dispose() }, [guardGeo, guardMat])
-  // s13c (review: the guards did not read as a threat): every round is DRAWN: a muzzle flash at the guard's gun, a tracer to the body it
-  // fired on, a flash where it lands. Unlit hot colours (no tone map) so they read on the pale Throne deck. ONE instanced draw (3 per round).
-  // Turned, the guards' dead grey goes ember (the turn reads on the constructs themselves, not only on the HUD).
+  useEffect(() => { arena.construct = (ax, ay, az, bx, by, bz, d) => constructHit(throne, ax, ay, az, bx, by, bz, d); return () => { arena.construct = undefined } }, [arena, throne])
+  // s14 (Alex 12-12 + Magii's brief): the Three are PLACEHOLDER human figures in three stances, IN COLOUR (crucible-guard-figures.ts; the
+  // sprites lane's models drop into the same slots); a hit flakes the colour toward the grey underneath (one material each: 3 draws).
+  // The hall's suits of grey armour stand on stands (one instanced draw for the suits, one for the stands); NO red anywhere (s13c's
+  // ember turn colour is gone: colour = soul frequency, never a mood light).
+  const guardRefs = useRef<(THREE.Mesh | null)[]>([])
+  const figGeos = useMemo(() => throne.guards.map(g => figureGeometry(g.id)), [throne])
+  const figMats = useMemo(() => throne.guards.map(() => guardMaterial()), [throne])
+  useEffect(() => () => { figGeos.forEach(g => g.dispose()); figMats.forEach(m => m.dispose()) }, [figGeos, figMats])
+  const suitsRef = useRef<THREE.InstancedMesh>(null), standsRef = useRef<THREE.InstancedMesh>(null), chipsRef = useRef<THREE.InstancedMesh>(null)
+  const suitGeo = useMemo(() => suitGeometry(), [])
+  const suitMat = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), [])
+  const standMat = useMemo(() => new THREE.MeshLambertMaterial({ color: '#5f5d59', flatShading: true }), [])
+  const chipMat = useMemo(() => new THREE.MeshLambertMaterial({ color: FLAKE_GREY, flatShading: true }), [])
+  useEffect(() => () => { suitGeo.dispose(); suitMat.dispose(); standMat.dispose(); chipMat.dispose() }, [suitGeo, suitMat, standMat, chipMat])
+  // s13c: every round is DRAWN: a muzzle flash at the gun, a tracer to the body it fired on, a flash where it lands. s14: per-instance
+  // colour: a suit's round trails NO colour (dead grey); the Three's the amber of their walls (placeholder: their frequency is unpinned).
   const fxRef = useRef<THREE.InstancedMesh>(null)
   const fxGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), [])
-  const fxMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffb347', toneMapped: false, transparent: true, opacity: 0.95, depthWrite: false }), [])
+  const fxMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, transparent: true, opacity: 0.95, depthWrite: false }), [])
   useEffect(() => () => { fxGeo.dispose(); fxMat.dispose() }, [fxGeo, fxMat])
   const fxShown = useRef(0), fxFreeze = useRef<number | null>(null)   // fxFreeze: automation only (a check's screenshot): draw the rounds of that moment
-  const HOLD_COL = useMemo(() => ({ c: new THREE.Color('#4a4845'), e: new THREE.Color('#151413') }), [])
-  const TURN_COL = useMemo(() => ({ c: new THREE.Color('#5a3129'), e: new THREE.Color('#8a240c') }), [])
+  const RCOL = useMemo(() => ({ suit: new THREE.Color(ROUND_COL.suit), three: new THREE.Color(ROUND_COL.three) }), [])
   const scene = useThree(t => t.scene)
   const mine = (b: CrucibleBot) => b === arena.me || (b.bot && (!arena.runs || arena.runs(b)))
   const drawGuards = () => {
-    const g = guardsRef.current; if (!g) return
-    throne.guards.forEach((q, i) => { o.position.set(q.x, q.y + 1.55, q.z); o.rotation.set(0, q.yaw, 0); o.scale.setScalar(1); o.updateMatrix(); g.setMatrixAt(i, o.matrix) })
-    g.instanceMatrix.needsUpdate = true; g.computeBoundingSphere()
-    const col = throne.mode === 'turned' ? TURN_COL : HOLD_COL
-    if (!guardMat.color.equals(col.c)) { guardMat.color.copy(col.c); guardMat.emissive.copy(col.e) }
+    const now0 = fxFreeze.current ?? throne.now
+    throne.guards.forEach((q, i) => {
+      const m = guardRefs.current[i]; if (!m) return
+      m.position.set(q.x, q.y, q.z); m.rotation.set(0, q.yaw, 0)
+      figMats[i].userData.flake.value = q.flake
+    })
+    const sm = suitsRef.current, sd = standsRef.current
+    if (sm && sd) {
+      throne.suits.forEach((u, i) => {
+        o.position.set(u.stand.x, u.stand.y + SUIT_STAND_H / 2, u.stand.z); o.rotation.set(0, 0, 0); o.scale.set(1.1, SUIT_STAND_H, 1.1); o.updateMatrix(); sd.setMatrixAt(i, o.matrix)
+        o.scale.setScalar(1)
+        if (u.phase === 'asleep') { o.position.set(u.x, u.y + SUIT_STAND_H, u.z); o.rotation.set(0, u.standYaw, 0) }
+        else if (u.phase === 'waking') {
+          // the wake: it lifts off the stand, tips forward, turns toward its quarry, then steps down (WAKE_S)
+          const k = Math.min(1, (throne.now - (u.wokeAt ?? throne.now)) / WAKE_S), lift = Math.sin(k * Math.PI) * 0.35
+          const fx = Math.sin(u.standYaw) * 1.4 * k, fz = Math.cos(u.standYaw) * 1.4 * k
+          o.position.set(u.stand.x + fx, u.y + SUIT_STAND_H * (1 - k) + lift, u.stand.z + fz)
+          o.rotation.set(Math.sin(k * Math.PI) * 0.25, u.standYaw + (u.yaw - u.standYaw) * k, 0, 'YXZ')
+        } else if (u.phase === 'awake') { o.position.set(u.x, u.y, u.z); o.rotation.set(0, u.yaw, 0) }
+        else { o.position.set(u.x, u.y + 0.2, u.z); o.rotation.set(-Math.PI / 2, u.yaw, 0, 'YXZ') }   // down: fallen on its back
+        o.updateMatrix(); sm.setMatrixAt(i, o.matrix); o.rotation.order = 'XYZ'
+      })
+      sm.instanceMatrix.needsUpdate = true; sd.instanceMatrix.needsUpdate = true; sm.computeBoundingSphere(); sd.computeBoundingSphere()
+    }
+    const ch = chipsRef.current
+    if (ch) {
+      let n = 0
+      for (const c0 of liveChips(throne, now0)) for (let j = 0; j < 5 && n < ch.count; j++) {
+        const k = (now0 - c0.at) / CHIP_S, a0 = j * 1.2566 + c0.at * 7
+        o.position.set(c0.x + Math.cos(a0) * k * 0.9, c0.y + k * 0.6 - k * k * 1.4, c0.z + Math.sin(a0) * k * 0.9); o.rotation.set(a0, a0 * 2, 0)
+        o.scale.setScalar(0.12 * (1 - k * 0.6)); o.updateMatrix(); ch.setMatrixAt(n++, o.matrix)
+      }
+      for (let i = n; i < ch.count; i++) { o.position.set(0, -1e4, 0); o.scale.setScalar(0); o.updateMatrix(); ch.setMatrixAt(i, o.matrix) }
+      ch.instanceMatrix.needsUpdate = true; ch.computeBoundingSphere()
+    }
     const f = fxRef.current; if (!f) return
     const now = fxFreeze.current ?? throne.now, live = liveShots(throne, now), dir = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1)
     let n = 0
@@ -188,13 +227,16 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       const q = new THREE.Quaternion().setFromUnitVectors(z, dir)
       // the tracer: a streak that stops SHORT of the body it was fired at (a round at my own keeper never draws across the camera)
       const a0 = 0, a1 = Math.max(0.5, len - TRACER_SHORT), m = (a0 + a1) / 2
+      const col = s.si >= 0 ? RCOL.suit : RCOL.three
+      for (let j = 0; j < 3; j++) f.setColorAt(n + j, col)
       put(s.x0 + dir.x * m, s.y0 + dir.y * m, s.z0 + dir.z * m, 0.09 * (0.5 + k), 0.09 * (0.5 + k), a1 - a0, q)
       put(s.x0, s.y0, s.z0, 0.9 * k + 0.2, 0.9 * k + 0.2, 0.9 * k + 0.2)                                     // the muzzle flash
       if (s.hit && len > TRACER_SHORT) put(s.x1, s.y1, s.z1, 0.7 * k + 0.2, 0.7 * k + 0.2, 0.7 * k + 0.2)      // where it lands (not on my own camera)
+      else put(0, -1e4, 0, 0, 0, 0)
     }
     fxShown.current = live.length
     for (let i = n; i < f.count; i++) { o.position.set(0, -1e4, 0); o.scale.setScalar(0); o.updateMatrix(); f.setMatrixAt(i, o.matrix) }
-    f.instanceMatrix.needsUpdate = true; f.computeBoundingSphere()
+    f.instanceMatrix.needsUpdate = true; if (f.instanceColor) f.instanceColor.needsUpdate = true; f.computeBoundingSphere()
   }
   /** the wooden door's instance in the floor mesh, scaled to nothing once it is open (its solid is gone from crucible-map's solids()) */
   const hideDoor = () => {
@@ -246,17 +288,27 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       jump: (s: number) => { skew.current += s; return skew.current },
       // s13 (scripts/m493-throne-check.mts): the Throne's state; down(id) / downSquad(sq) = automation only (a body drops out, as at 0 hp)
       throne: () => ({ mode: throne.mode, winner: throne.winner, doorOpen: throne.doorOpen, opened: c.opened.size, shots: throne.shots, hits: throne.hits, turnedAt: throne.turnedAt,
-        standing: squadsStanding(match.bots), result: myResult(throne, arena.me), line: liveResultLine(), drawn: guardsRef.current?.count ?? 0,
-        guards: throne.guards.map(g => ({ id: g.id, name: g.name, x: g.x, y: g.y, z: g.z, post: g.post })),
+        standing: squadsStanding(match.bots), result: myResult(throne, arena.me), line: liveResultLine(), drawn: guardRefs.current.filter(Boolean).length,
+        guards: throne.guards.map((g, i) => ({ id: g.id, name: g.name, x: g.x, y: g.y, z: g.z, post: g.post, gun: g.gun.id, sigils: g.gun.sigils, flake: g.flake, hitsTaken: g.hitsTaken,
+          shown: figMats[i].userData.flake.value, tris: (figGeos[i].attributes.position.count / 3) | 0 })),
+        // s14: the suits (phase, wake time after the turn, gun, sigils, where), the drawn suit count, chips flying, every material's colour
+        suits: throne.suits.map(u => ({ i: u.i, phase: u.phase, wakeIn: u.wakeIn, wokeAt: u.wokeAt, gun: u.gun.id, sigils: u.gun.sigils, hp: u.hp, x: u.x, y: u.y, z: u.z, stand: u.stand })),
+        suitsDrawn: suitsRef.current?.count ?? 0, chips: liveChips(throne).length, struck: throne.struck,
+        cols: { suit: '#' + suitMat.color.getHexString(), stand: '#' + standMat.color.getHexString(), chip: '#' + chipMat.color.getHexString(), roundSuit: ROUND_COL.suit, roundThree: ROUND_COL.three,
+          figures: throne.guards.map((_, i) => '#' + figMats[i].color.getHexString()) },
         // s13c: the rounds drawn right now (the fx mesh's live instances), the last rounds' times, the turn cue + the guards' colour
         now: throne.now, fx: throne.fx.map(f => ({ at: f.at, hit: f.hit, gi: f.gi })), drawnShots: fxShown.current, cue: turnCueOn(throne),
-        guardCol: '#' + guardMat.color.getHexString() }),
+        fxSi: throne.fx.map(f => f.si) }),
       // s13c automation only: hold the drawn rounds of this moment on screen (true) / let them run again (false), for a screenshot
       fxFreeze: (on: boolean) => { fxFreeze.current = on ? throne.now : null; return fxFreeze.current },
+      // s14 automation only: a keeper-style round from a -> b against the constructs (the same path arenaRound takes), for the flake check
+      strike: (ax: number, ay: number, az: number, bx: number, by: number, bz: number, d = 5) => constructHit(throne, ax, ay, az, bx, by, bz, d),
+      // s14 automation only: put a construct somewhere (a guard by index / a suit by -1 - i) so a check can frame it
+      putC: (gi: number, x: number, z: number, yaw?: number) => { const g = gi >= 0 ? throne.guards[gi] : throne.suits[-1 - gi]; if (!g) return false; g.x = x; g.z = z; if (yaw !== undefined) g.yaw = yaw; return true },
       down: (id: string) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.down = true; return true },
       downSquad: (sq: number) => match.bots.filter(b => b.bot && b.squad === sq).map(b => { b.down = true; return b.id }) }
     return () => { delete w.__crucibleSquads }
-  }, [match, gl, arena, net, c, tune, trim, gateMat, throne, guardMat])
+  }, [match, gl, arena, net, c, tune, trim, gateMat, throne, figMats, figGeos, suitMat, standMat, chipMat])
   useEffect(() => () => { gateMat.dispose(); trimMat.dispose() }, [gateMat, trimMat])
   useLayoutEffect(() => {
     const t = trimRef.current
@@ -267,8 +319,12 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     <instancedMesh ref={ref} args={[geo, mat, net ? match.bots.length : bots.length]} frustumCulled={false} name="m493-squads" />
     {/* s12: the airlocks, one box per stair, scaled to nothing while open (ONE draw call, the unit cube of the floor mesh) */}
     {tune.on && <instancedMesh ref={gatesRef} args={[gateGeo, gateMat, c.stairs.length]} frustumCulled={false} name="m493-airlocks" />}
-    {/* s13: the Three Puppet Guards (one capsule each, ONE draw call) */}
-    <instancedMesh ref={guardsRef} args={[guardGeo, guardMat, throne.guards.length]} frustumCulled={false} name="m493-guards" />
+    {/* s14: the Three Puppet Guards, placeholder figures in their stances (one mesh each: 3 draws); the hall's suits + their stands (2 draws) */}
+    {throne.guards.map((g, i) => <mesh key={g.id} ref={el => { guardRefs.current[i] = el }} geometry={figGeos[i]} material={figMats[i]} frustumCulled={false} name={`m493-guard-${g.id}`} />)}
+    <instancedMesh ref={suitsRef} args={[suitGeo, suitMat, throne.suits.length]} frustumCulled={false} name="m493-suits" />
+    <instancedMesh ref={standsRef} args={[fxGeo, standMat, throne.suits.length]} frustumCulled={false} name="m493-suit-stands" />
+    {/* s14: a hit's grey chips (the colour flaking to the grey underneath), ONE draw call */}
+    <instancedMesh ref={chipsRef} args={[fxGeo, chipMat, CHIP_KEEP * 5]} frustumCulled={false} name="m493-guard-chips" />
     {/* s13c: the guards' rounds (muzzle flash, tracer, landing flash), ONE draw call */}
     <instancedMesh ref={fxRef} args={[fxGeo, fxMat, SHOT_FX_KEEP * 3]} frustumCulled={false} name="m493-guard-shots" />
     {tune.on && <instancedMesh ref={trimRef} args={[gateGeo, trimMat, trim.length]} frustumCulled={false} name="m493-airlock-trim" />}

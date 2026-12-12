@@ -4,6 +4,8 @@
 //   w0 open world (no crucible): before R stowed (FP gun hidden), after R: stance weapon + __fpGun.shown() + a model in hand
 //   c0 the Crucible (?crucible=1&squads=4&pad=0): the same two readings, and the arena HUD's R still draws (s13c hid the hotbar)
 //   c1 R HOLD stows again in the Crucible     e0 no page errors
+// ★ s14 (Alex 12-12 AUTO-DRAW = YES; c0's MEANING CHANGED): in the Crucible the keeper ARRIVES WITH THE PRIMARY DRAWN (c0), R tap keeps
+//   a gun in hand (c1), R hold stows (c2), and a second R tap draws again (c3). The open world (w) is unchanged: arrives stowed.
 // PROD, OWNER (OWNER_KEY: env / .env; edesk owner.env). Saves stubbed. Shots -> --out (OPEN them).
 //   npx tsx scripts/m493-crucible-gun-check.mts [--url https://ather.games] [--out docs/looks/m565-s2-2026-12-12]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
@@ -59,7 +61,8 @@ async function leg(tag: string, q: string, shotBase: string, crucible: boolean) 
   if (crucible) { const up = await waitFor(clk, () => p.evaluate(() => !!(window as any).__crucibleSquads?.throne?.()), { gameS: 60, minRealS: 60, capRealS: 400 }); ok(up.ok, `${tag}. the Crucible + squads up (${up.gameS.toFixed(0)} game s)`) }
   await waitGameSeconds(clk, 4); await dismissStartCard(p); await p.click('canvas').catch(() => {}); await waitGameSeconds(clk, 1)
   const r0 = await read(p)
-  ok(r0.crucible === crucible && r0.stance === 'stowed' && r0.shown === false, `${tag}0. arrives stowed, no gun in the FP view: ${fmt(r0)}`)
+  if (crucible) ok(r0.crucible && r0.stance === 'weapon' && r0.shown === true && !!r0.held, `${tag}0. AUTO-DRAW: arrives in the Crucible with the primary drawn, the FP gun in hand: ${fmt(r0)}`)
+  else ok(!r0.crucible && r0.stance === 'stowed' && r0.shown === false, `${tag}0. arrives stowed, no gun in the FP view: ${fmt(r0)}`)
   await p.screenshot({ path: `${out}/${shotBase}-stowed.jpg`, type: 'jpeg', quality: 82 })
   await tapR(p); await waitGameSeconds(clk, 2); await sleep(1500)
   const r1 = await read(p)
@@ -68,6 +71,8 @@ async function leg(tag: string, q: string, shotBase: string, crucible: boolean) 
   await holdR(p); await waitGameSeconds(clk, 1)
   const r2 = await read(p)
   ok(r2.stance === 'stowed' && r2.shown === false, `${tag}2. R hold stows it again: ${fmt(r2)}`)
+  if (crucible) { await tapR(p); await waitGameSeconds(clk, 2); await sleep(1200); const r3 = await read(p)
+    ok(r3.stance === 'weapon' && r3.shown === true, `${tag}3. R tap draws again after the stow: ${fmt(r3)}`) }
   await p.close()
   return { r0, r1 }
 }
