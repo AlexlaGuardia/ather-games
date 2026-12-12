@@ -49,14 +49,14 @@ const toHome = async () => {
 type Census = Map<string, { n: number; inst: number }>
 const stats = async (label: string) => {
   for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await sleep(300) }
-  const M = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x => [x.name, x.value]))
+  const used = (await cdp.send('Runtime.getHeapUsage') as { usedSize: number }).usedSize   // s45: Performance.getMetrics needs Performance.enable (read null)
   const d = await cdp.send('Memory.getDOMCounters') as { nodes: number; jsEventListeners: number }
   const r = await p.evaluate(() => { const g = window as any
     const owners = (g.__programOwners?.() ?? []) as { path: string; inst: boolean; n?: number; geo?: string }[]
     const cen: Record<string, { n: number; inst: number }> = {}
     for (const o of owners) { const k = o.path.split('/').filter(Boolean).slice(0, 4).join('/') + ` [${o.geo ?? '?'}]`; const e = cen[k] ??= { n: 0, inst: 0 }; e.n++; if (o.inst) e.inst += o.n ?? 0 }
     return { gl: g.__glMemory?.() ?? null, tiles: (g.__ather?.wildsLoaded?.() ?? []).length, meshes: owners.length, cen } })
-  const row = { label, zone: await zone(), heapMB: +(M.JSHeapUsedSize / 1048576).toFixed(1), nodes: d.nodes, listeners: d.jsEventListeners, gl: r.gl, tiles: r.tiles, meshes: r.meshes }
+  const row = { label, zone: await zone(), heapMB: +(used / 1048576).toFixed(1), nodes: d.nodes, listeners: d.jsEventListeners, gl: r.gl, tiles: r.tiles, meshes: r.meshes }
   console.log(`STOP ${JSON.stringify(row)}`)
   return { ...row, cen: new Map(Object.entries(r.cen)) as Census }
 }
