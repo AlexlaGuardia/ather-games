@@ -6,6 +6,7 @@ import { isValidElement, type ReactElement } from 'react'
 import { FoldGate } from './plot-scene'
 import { GATE, GATE_FACE, GROUND_Y, STARTING_SQUARES, plotShape } from './plot'
 import { GLADE_GATE } from './glade-cluster'
+import { drawsWilds, hudZoneOf } from './crucible-zone'
 import { APEX, GATE_BASE, LIGHT, OPEN, PLINTH, gladeGateFigure, limb } from './glade-gate-figure'
 import { gladeLayerGround, parseGladeLayer } from './glade-layer'
 import { MOONWELL, shoreRadius } from './moonwell'
@@ -34,7 +35,13 @@ ok(off.some(([f, l]) => f === 'page.tsx' && l.split('gate={false}').length === 2
 ok(off.filter(([f]) => f !== 'page.tsx').every(([f, l]) => (f === 'plot-scene.tsx' && l.includes('gate={gate}')) || (f === 'cluster-scene.tsx' && l.includes('gate={false}'))) && off.length === 3, `PlotScene passes it on, a mate's island is always off (M219): ${JSON.stringify(off)}`)
 for (const [f, c] of [['plot-scene.tsx', 2], ['cluster-scene.tsx', 0]] as const) ok(at(f).split('gate = true').length - 1 === c, `${f}: the gold ring is the default`)
 ok(at('plot-scene.tsx').includes('{gate && <FoldGate />}'), 'an island draws its ring unless told not to')
-ok([...text].filter(([, t]) => /<GladeGate\b/.test(t)).map(([f]) => f.split('/').pop()).join() === 'glade-cluster-view.tsx', 'the grown gate is mounted by the Glade alone')
+// M399 s6 (66dc685be): the grown gate has exactly two homes, never both in one scene: the Glade's own (bare, where the gate
+// stood) and Brightstead's plaza gate in the Wilds (placed with at=, only for that one gate id). Every other gate stays the ring / graybox.
+const mounts = [...text].flatMap(([f, t]) => t.split('\n').filter(l => /<GladeGate\b/.test(l)).map(l => [f.split('/').pop()!, l.trim()] as const))
+ok(mounts.map(([f]) => f).sort().join() === 'glade-cluster-view.tsx,settlement-gate-view.tsx', `the grown gate is mounted once by the Glade and once by the settlement view: ${JSON.stringify(mounts)}`)
+ok(mounts.every(([f, l]) => f === 'glade-cluster-view.tsx' ? l === '<GladeGate />' : /<GladeGate at=\{/.test(l)), 'the Glade\'s stands where the gate stood, the settlement view\'s is placed (at=)')
+ok(/if \(g\.id === BRIGHTSTEAD_GATE_ID\) return \(\s*<group[^>]*>\s*<GladeGate at=/.test(at('settlement-gate-view.tsx')), 'the settlement view grows it for Brightstead\'s plaza gate alone')
+ok(at('page.tsx').split('\n').filter(l => /<SettlementGateView\b/.test(l)).every(l => l.trim().startsWith('{wildsDraw &&')) && !drawsWilds(hudZoneOf('glade', false)) && !drawsWilds(hudZoneOf('glade', true)), 'the settlement gates draw in the Wilds only, so the Glade never shows two')
 ok([...text].filter(([, t]) => /<GladeCluster\b/.test(t)).every(([f, t]) => f.endsWith('page.tsx') && t.split('\n').filter(l => /<GladeCluster\b/.test(l)).every(l => l.trim().startsWith("{zone.kind === 'glade' &&"))), 'and the Glade\'s folk only in the glade zone')
 
 // ── it stands where the gate stood, and the walker's box is untouched ──
