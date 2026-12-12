@@ -21,6 +21,7 @@ import { cutStationFor } from '../src/app/shimmer/open/continent/station-cut'
 import { installGameClock, waitGameSeconds, type Clock } from './lib/game-time.mts'
 import { ACT4_HOLLIS_ASK, ACT4_HOLLIS_TALK, ACT4_QUEST_GATE } from '../src/app/shimmer/open/shared/act4-hollis-lines'   // M523 s3
 import { SPLIT_MAIN, SPLIT_ASK, STAY_YES } from '../src/app/shimmer/open/shared/spine-gate-lines'   // walk 6: the split detour
+import { gladeKeepers } from '../src/app/shimmer/open/ather/glade-cluster'   // walk 8: Bonn's spot for the E after Greg's handoff
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m510-walk-2026-12-08')
@@ -166,6 +167,8 @@ const m523ok = (pass: boolean, what: string) => { m523.push({ what, pass }); log
 let capShot = false
 let clickTries = 0, gateTries = 0, gladeWatch = 0
 let splitN = 0, leadOnAt = -1, retalks = 0   // walk 6
+let gwalkSeen = false, follows = 0, followM = 0, bonnTries = 0, welcomeAt = -1   // walk 8
+const GW = () => ev<any>(`(function(){var w=window.__gwalk,g=window.__greg;return {started:!!(w&&w.started),on:!!(w&&w.on),said:((w&&w.said)||[]).map(function(x){return x.id}),greg:g?{x:g.x,z:g.z,action:g.action}:null}})()`).then(r => r ?? { started: false, on: false, said: [], greg: null })
 const cardLog: any[] = []
 const tried: Record<string, number> = {}
 while (Date.now() - T0 < MAX_MS) {
@@ -364,7 +367,32 @@ while (Date.now() - T0 < MAX_MS) {
     if (!(await watch(4, async () => !!(await snapNow())?.s?.talk))) { did('E opened no talk: stand-in __ather.open("greg") (as walking up to him)'); await ev('window.__ather && window.__ather.open("greg")'); await watch(3) }
     continue
   }
-  if (leadOnAt >= 0 && (await game()) - leadOnAt > 75) { stopWhy = `75 game s past Lead on. (act ${sp?.act}, target ${tgt}, quest "${s.objective}")`; await watch(5); break }
+  // walk 8 (M554 walk-along): after Back soon, Greg. he walks you through the Glade (4 stops) to Bonn. Follow him (a keeper walking after
+  // him, stood in by __ather.gladeAt 4 m behind him, facing him, whenever he is > 5 m off: logged); after his handoff stand on Bonn's path
+  // facing her (the far side from Greg, as m554 F), E -> her welcome; the talk handler above clicks it through; stop one beat after it
+  if (leadOnAt >= 0 && /\/shimmer\/open\/ather/.test(p.url())) {
+    const w = await GW()
+    if (w.started && !gwalkSeen) { gwalkSeen = true; did(`Greg's walk-along starts (quest "${s.objective}", greg ${JSON.stringify(w.greg)})`) }
+    if (w.on && w.greg) {
+      const k = await ev<any>('window.__lanceProbe && window.__lanceProbe.pose()')
+      if (k) { const dx = k.x - w.greg.x, dz = k.z - w.greg.z, d = Math.hypot(dx, dz) || 1
+        if (d > 5) { const x = w.greg.x + dx / d * 4, z = w.greg.z + dz / d * 4; follows++; followM += d - 4
+          if (follows % 5 === 1) log(`follow Greg #${follows}: ${d.toFixed(1)} m off, said ${JSON.stringify(w.said)}`)
+          await ev(`window.__ather.gladeAt(${x}, ${z}, ${Math.atan2(x - w.greg.x, z - w.greg.z)})`) } }
+      await watch(1.5); continue
+    }
+    if (!w.on && w.said.includes('walk-handoff') && !w.said.includes('bonn-welcome') && bonnTries < 3) {
+      bonnTries++; await watch(4)   // read the handoff line first, as a player does
+      const bonn = gladeKeepers().find(q => q.id === 'bonn')!, g = w.greg ?? bonn, ux = bonn.x - g.x, uz = bonn.z - g.z, ul = Math.hypot(ux, uz) || 1
+      const r = ((bonnTries % 2 ? 30 : -30) * Math.PI) / 180, x = bonn.x + ((ux * Math.cos(r) - uz * Math.sin(r)) / ul) * 2.8, z = bonn.z + ((ux * Math.sin(r) + uz * Math.cos(r)) / ul) * 2.8
+      const kk = await ev<any>('window.__lanceProbe && window.__lanceProbe.pose()'); walked.push({ what: 'to Bonn after the handoff', m: kk ? Math.round(Math.hypot(kk.x - x, kk.z - z)) : -1 })
+      did(`walk (stood in by gladeAt) to Bonn after the handoff, facing her`); await ev(`window.__ather.gladeAt(${x}, ${z}, ${Math.atan2(x - bonn.x, z - bonn.z)})`); await watch(4)
+      did(`press E at Bonn (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE'); await watch(3); continue
+    }
+    if (w.said.includes('bonn-welcome') && !s.talk) { if (welcomeAt < 0) { welcomeAt = await game(); did('Bonn\'s welcome closed: one more beat (10 game s) then stop') }
+      if ((await game()) - welcomeAt > 10) { stopWhy = `Bonn's welcome + 10 game s (said ${JSON.stringify(w.said)}, quest "${s.objective}")`; await watch(3); break } }
+  }
+  if (leadOnAt >= 0 && (await game()) - leadOnAt > 480) { stopWhy = `480 game s past Lead on. (act ${sp?.act}, target ${tgt}, quest "${s.objective}", gwalk ${JSON.stringify(await GW())})`; await watch(5); break }
   if (leadOnAt >= 0) { await watch(3); continue }
   if (/\/shimmer\/open\/ather/.test(p.url()) && gladeWatch < 4) { gladeWatch++; did(`the far side of the gate: read (target ${tgt}, act ${sp?.act})`); await watch(8); continue }
   if (sp?.act >= 4 || /\/shimmer\/open\/ather/.test(p.url())) { stopWhy = `reached act ${sp?.act} (target ${tgt}, ${p.url()}): the driver's map ends here`; await watch(10); break }
@@ -375,6 +403,7 @@ await pull(); await shot('end')
 log('M523:', m523.length && m523.every(m => m.pass) ? 'PASS' : 'FAIL', JSON.stringify(m523))
 log('STOP:', stopWhy || 'time box', '| walked:', JSON.stringify(walked), '| walk speed m/game-s:', speedMs.toFixed(2), '| talks:', talks, '| page errors:', errs.length, errs.slice(0, 3))
 log('M515 card:', JSON.stringify(cardLog))
+log('walk 8 Greg walk-along:', JSON.stringify({ gwalk: await GW(), follows, followM: Math.round(followM) }))
 writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs, walked, speedMs, stopWhy, m523, cardLog }, null, 1))
 await br.close()
 process.exit(m523.some(m => !m.pass) ? 1 : 0)
