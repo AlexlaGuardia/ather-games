@@ -8,9 +8,26 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  CHAT, CHAT_EMOJI, CHAT_MUTE, CHAT_PHRASES, bubbleVisible, chatText, freshBubbles, isEmojiId, readMuted, writeMuted,
-  type Bubble, type ChatStamp,
+  CHAT, CHAT_EMOTES, CHAT_MUTE, CHAT_PHRASES, EMOTE_STRIP, bubbleVisible, chatText, emoteOf, emoteSoundUrl, emoteStrip,
+  freshBubbles, readMuted, writeMuted, type Bubble, type ChatStamp, type EmoteSlot,
 } from './lib/table-chat'
+import { getMagiiAudio } from './lib/audio'
+
+// M560 s4: a spirit emote = one frame of its strip (the 80 px art drawn at `px`, crisp on a phone), or its loop playing
+function EmoteArt({ slot, px, play }: { slot: EmoteSlot; px: number; play?: boolean }) {
+  const { frames, fps } = EMOTE_STRIP
+  return (
+    <span aria-hidden data-emote-art={slot} data-playing={play ? '1' : undefined}
+      className="block shrink-0"
+      style={{
+        width: px, height: px, backgroundImage: `url(${emoteStrip(slot, 80)})`, backgroundRepeat: 'no-repeat',
+        backgroundSize: `${px * frames}px ${px}px`, backgroundPosition: '0 0',
+        ...(play ? { ['--emote-run' as string]: `-${px * frames}px`, animation: `m560-emote ${frames / fps}s steps(${frames}) 0s ${CHAT_EMOTE_LOOPS}` } : {}),
+      }} />
+  )
+}
+/** how many times the loop plays in a bubble (the bubble lasts CHAT.BUBBLE_MS) */
+const CHAT_EMOTE_LOOPS = 3
 
 interface Props {
   mySeat: number
@@ -40,12 +57,20 @@ export function TableChat({ mySeat, net, sendChat }: Props) {
   const [now, setNow] = useState(0)
   const [btn, setBtn] = useState<{ left: number; top: number; phone: boolean } | null>(null)
   const lastSent = useRef(0)
+  const sounds = useRef<string[]>([])
+  const view = useRef({ mySeat, muted })
+  view.current = { mySeat, muted }
 
   useEffect(() => { setMuted(readMuted(window.localStorage)) }, [])
 
   const raise = useCallback((bs: Bubble[]) => {
     if (!bs.length) return
     const t = performance.now()
+    // M560 s4: an emote that SHOWS plays its sound (the chat mute hides + silences others; the tavern mute silences all)
+    for (const b of bs) {
+      const em = emoteOf(b.id), url = em && emoteSoundUrl(em.slot)
+      if (url && bubbleVisible(b.seat, view.current.mySeat, view.current.muted) && getMagiiAudio().playUrl(url)) sounds.current = [...sounds.current, url].slice(-8)
+    }
     setLive(prev => [...prev.filter(p => !bs.some(b => b.seat === p.seat)), ...bs.map(b => ({ ...b, born: t }))])
   }, [])
 
@@ -86,7 +111,7 @@ export function TableChat({ mySeat, net, sendChat }: Props) {
   const shown = live.filter(b => bubbleVisible(b.seat, mySeat, muted))
   // a probe for the m543 chat check (what is on screen, and the mute), never saved
   useEffect(() => {
-    (window as unknown as { __magiChat?: unknown }).__magiChat = { muted, mySeat, shown: shown.map(b => ({ seat: b.seat, id: b.id })), live: live.map(b => ({ seat: b.seat, id: b.id })) }
+    (window as unknown as { __magiChat?: unknown }).__magiChat = { muted, mySeat, shown: shown.map(b => ({ seat: b.seat, id: b.id })), sounds: sounds.current, live: live.map(b => ({ seat: b.seat, id: b.id })) }
   })
 
   if (!btn) return null
@@ -94,6 +119,7 @@ export function TableChat({ mySeat, net, sendChat }: Props) {
 
   return (
     <>
+      <style>{'@keyframes m560-emote { from { background-position: 0 0 } to { background-position: var(--emote-run) 0 } }'}</style>
       <button type="button" onClick={() => setOpen(o => !o)} aria-label="Table chat" aria-expanded={open}
         data-testid="m543-chat" data-muted={muted ? '1' : undefined}
         className="fixed z-[60] w-10 h-10 rounded-md bg-black/40 border border-white/10 hover:border-gold/40 flex items-center justify-center"
@@ -116,11 +142,11 @@ export function TableChat({ mySeat, net, sendChat }: Props) {
               </button>
             ))}
           </div>
-          <div className="flex justify-between gap-1">
-            {CHAT_EMOJI.map(e => (
-              <button key={e.id} type="button" data-chat-say={e.id} disabled={cool} onClick={() => say(e.id)}
-                className="w-7 h-7 rounded bg-white/[0.04] hover:bg-white/[0.09] text-[16px] leading-none flex items-center justify-center disabled:opacity-40">
-                {e.text}
+          <div className="grid grid-cols-4 gap-1" data-testid="m560-emote-row">
+            {CHAT_EMOTES.map(e => (
+              <button key={e.id} type="button" data-chat-say={e.id} aria-label={e.slot} disabled={cool} onClick={() => say(e.id)}
+                className="h-11 rounded bg-[#f3e6c8]/[0.10] hover:bg-[#f3e6c8]/[0.18] flex items-center justify-center disabled:opacity-40">
+                <EmoteArt slot={e.slot} px={36} />
               </button>
             ))}
           </div>
@@ -145,12 +171,13 @@ export function TableChat({ mySeat, net, sendChat }: Props) {
         const fade = Math.max(0, Math.min(1, (CHAT.BUBBLE_MS - age) / CHAT.FADE_MS))
         const cx = Math.max(70, Math.min(window.innerWidth - 70, (box.left + box.right) / 2))
         const top = Math.max(6, box.top - 10)
+        const em = emoteOf(b.id)
         return (
-          <div key={`${b.seat}:${b.key}`} data-testid="m543-chat-bubble" data-seat={b.seat} data-say={b.id}
+          <div key={`${b.seat}:${b.key}`} data-testid="m543-chat-bubble" data-seat={b.seat} data-say={b.id} role="status" aria-label={em?.slot}
             className="fixed z-[55] pointer-events-none"
             style={{ left: cx, top, transform: 'translate(-50%, -100%)', opacity: fade, transition: 'opacity 150ms linear' }}>
-            <div className={`relative rounded-xl bg-[#f3e6c8] text-[#2a1d10] shadow-lg border border-[#d4a843]/60 ${isEmojiId(b.id) ? 'px-2.5 py-1 text-[22px] leading-none' : 'px-3 py-1.5 text-[12px] font-display max-w-[180px] text-center leading-snug'}`}>
-              {b.text}
+            <div className={`relative rounded-xl bg-[#f3e6c8] text-[#2a1d10] shadow-lg border border-[#d4a843]/60 ${em ? 'p-1' : 'px-3 py-1.5 text-[12px] font-display max-w-[180px] text-center leading-snug'}`}>
+              {em ? <EmoteArt slot={em.slot} px={40} play /> : b.text}
               <span className="absolute left-1/2 -bottom-[6px] -translate-x-1/2 w-3 h-3 rotate-45 bg-[#f3e6c8] border-r border-b border-[#d4a843]/60" />
             </div>
           </div>

@@ -2,16 +2,19 @@
 // A player at the card table sends a SET phrase (lark 12-10d sec G, signed) or an emoji; a bubble shows by their seat and
 // fades. Mute (per device) hides everyone else's bubbles and survives a reload. The regulars stay silent.
 //   SOLO leg:   chat button clear of the hand + draw pile · tray opens · phrase G1 -> bubble at MY seat (my discard), gone
-//               after the bubble time · emoji e6 -> bubble · mute -> localStorage + reload -> still muted
+//               after the bubble time · emoji em:happy -> bubble · mute -> localStorage + reload -> still muted
 //   TABLE leg:  two browser contexts quick-match to the SAME table; A says G4 -> B sees it at A's seat; B mutes; A sends
-//               e3 -> it reaches B (live) but B shows nothing; A still sees its own
+//               em:wow -> it reaches B (live) but B shows nothing; A still sees its own
+//   M560 s4 (12-12): the emoji row is now the 8 SPIRIT EMOTES (strips, no visible words); an emote bubble plays its
+//               loop (the strip's background-position moves) and Alex's picked sound (the levelled mp3 answers 200,
+//               the probe lists it); an unpicked slot (gg) shows silent; at a table, B muted hears nothing from A.
 //   0 page errors.   npx tsx scripts/m543-magi-chat-check.mts [--leg phone|desktop] [--part solo|table|both] [--url ..] [--out dir]
 // Signed-out guests in fresh contexts: nothing saved but those contexts' local purse; no Marks spent.
 import puppeteer, { type Page, type Browser } from 'puppeteer-core'
 import { mkdirSync, existsSync } from 'fs'
 import { skipMagiTutorial } from './lib/magi-tutorial.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m543-s2-2026-12-11')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m560-s4-2026-12-12')
 const leg = flag('--leg', 'phone'), phone = leg === 'phone', part = flag('--part', 'both')
 mkdirSync(out, { recursive: true })
 const UA_PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
@@ -24,7 +27,7 @@ const W = phone ? 390 : 1280, H = phone ? 844 : 800
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const poll = async (fn: () => Promise<unknown>, ms = 15000, step = 200) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(step) } return false }
 const shot = async (p: Page, n: string) => { const f = `${out}/${leg}-${n}.png`; await p.screenshot({ path: f }); console.log(`shot ${f}`) }
-type Chat = { muted: boolean; mySeat: number; shown: { seat: number; id: string }[]; live: { seat: number; id: string }[] }
+type Chat = { muted: boolean; mySeat: number; sounds: string[]; shown: { seat: number; id: string }[]; live: { seat: number; id: string }[] }
 const chat = (p: Page) => p.evaluate(() => (window as unknown as { __magiChat?: Chat }).__magiChat ?? null)
 const tap = async (p: Page, sel: string) => {
   const el = await p.waitForSelector(sel, { visible: true, timeout: 15000 })
@@ -38,6 +41,9 @@ async function open(tag: string) {
   const p = await ctx.newPage()
   await skipMagiTutorial(p)
   p.on('pageerror', e => errs.push(`${tag}: ${e}`))
+  const got = new Map<string, number>()
+  p.on('response', r => { const u = new URL(r.url()); if (u.pathname.startsWith('/open/spirits/emotes/')) got.set(u.pathname, r.status()) })
+  ;(p as unknown as { got: Map<string, number> }).got = got
   await p.evaluateOnNewDocument('self.__name = (f) => f')
   if (phone) { await p.setUserAgent(UA_PHONE); await p.setViewport({ width: W, height: H, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }) }
   else await p.setViewport({ width: W, height: H })
@@ -73,7 +79,13 @@ try {
     ok(await p.waitForSelector('[data-testid="m543-chat-tray"]', { visible: true, timeout: 5000 }).then(() => true, () => false), 'tray opens')
     const phrases = await p.$$eval('[data-chat-say^="G"]', els => els.map(e => e.textContent))
     ok(phrases.length === 10 && phrases[0] === 'Evening. Deal me in.' && phrases[9] === "Thanks for the game. I'll go now.", `tray holds the 10 signed phrases (${phrases.length})`)
-    ok((await p.$$('[data-chat-say^="e"]')).length >= 4, 'tray holds the emoji row')
+    // M560 s4: the emote row = the 8 approved spirits, strips only, no visible words
+    const emotes = await p.$$eval('[data-chat-say^="em:"]', els => els.map(e => ({ id: e.getAttribute('data-chat-say'), aria: e.getAttribute('aria-label'), text: (e.textContent ?? '').trim(), bg: getComputedStyle(e.querySelector('[data-emote-art]')!).backgroundImage })))
+    ok(emotes.map(e => e.id).join() === 'em:happy,em:laugh,em:sad,em:angry,em:wow,em:gg,em:thanks,em:oops', `tray holds the 8 spirit emotes (${emotes.map(e => e.id).join(' ')})`)
+    ok(emotes.every(e => e.text === '' && e.aria === e.id!.slice(3)), 'emotes show no words (aria-label only)')
+    ok(emotes.every(e => e.bg.includes(`/open/spirits/emotes/${e.id!.slice(3)}-80.png`)), 'each emote draws its own strip')
+    ok(await poll(async () => ['happy', 'laugh', 'sad', 'angry', 'wow', 'gg', 'thanks', 'oops'].every(s => (p as unknown as { got: Map<string, number> }).got.get(`/open/spirits/emotes/${s}-80.png`) === 200), 8000), 'all 8 strips answer 200')
+    ok((await p.$$('[data-chat-say^="e"]:not([data-chat-say^="em:"])')).length === 0, 'no phone emoji left')
     const [tray] = await rect(p, '[data-testid="m543-chat-tray"]')
     ok(tray && tray.l >= 0 && tray.r <= W && tray.b <= H, 'tray inside the screen')
     await shot(p, 'a-chat-open')
@@ -93,11 +105,28 @@ try {
     const life = (Date.now() - t0) / 1000 + 0.5
     ok(life >= 2 && life <= 6, `bubble lived ~${life.toFixed(1)} s`)
 
-    // emoji
+    // M560 s4 spirit emote: the loop plays in the bubble + the picked sound plays
     await tap(p, '[data-testid="m543-chat"]')
-    await tap(p, '[data-chat-say="e6"]')
-    ok(await poll(async () => !!(await p.$('[data-testid="m543-chat-bubble"][data-say="e6"]')), 3000), 'emoji e6 bubble at my seat')
-    await shot(p, 'c-emoji-at-seat')
+    await tap(p, '[data-chat-say="em:happy"]')
+    const art = '[data-testid="m543-chat-bubble"][data-say="em:happy"] [data-emote-art="happy"][data-playing]'
+    ok(await poll(async () => !!(await p.$(art)), 3000), 'happy emote bubble at my seat, loop on')
+    const anim = await p.$eval(art, e => { const c = getComputedStyle(e); return { name: c.animationName, w: e.getBoundingClientRect().width } }).catch(() => null)
+    ok(anim?.name === 'm560-emote' && Math.round(anim.w) === 40, `bubble runs the strip loop at 40 px (${anim?.name}, ${anim?.w})`)
+    const frames = new Set<string>()
+    for (let i = 0; i < 8; i++) { frames.add(await p.$eval(art, e => getComputedStyle(e).backgroundPosition).catch(() => '')); await sleep(110) }
+    ok(frames.size >= 3, `the loop advances frames (${frames.size} distinct positions)`)
+    const happyUrl = '/open/spirits/emotes/sfx/level/happy-2.mp3'
+    ok(await poll(async () => (await chat(p))?.sounds.includes(happyUrl), 3000), 'the picked sound played (happy-2, levelled)')
+    ok(await poll(async () => (p as unknown as { got: Map<string, number> }).got.get(happyUrl) === 200, 5000), `sound file answers 200 (${(p as unknown as { got: Map<string, number> }).got.get(happyUrl)})`)
+    await sleep(300)
+    await shot(p, 'c-emote-at-seat')
+    await sleep(1600)
+    const before = (await chat(p))?.sounds.length ?? 0
+    await tap(p, '[data-testid="m543-chat"]')
+    await tap(p, '[data-chat-say="em:gg"]')
+    ok(await poll(async () => !!(await p.$('[data-testid="m543-chat-bubble"][data-say="em:gg"] [data-emote-art="gg"][data-playing]')), 3000), 'gg emote bubble (not picked yet)')
+    await sleep(600)
+    ok(((await chat(p))?.sounds.length ?? 0) === before, 'unpicked gg plays silent')
     // the regulars stay silent: after a few of their moves, no bubble from any other seat ever raised
     await sleep(6000)
     const cs = await chat(p)
@@ -144,12 +173,14 @@ try {
     // B mutes; A speaks again; it reaches B but B shows nothing
     await tap(B.p, '[data-testid="m543-chat"]'); await tap(B.p, '[data-testid="m543-chat-mute"]'); await tap(B.p, '[data-testid="m543-chat"]')
     await sleep(1800)
-    await tap(A.p, '[data-testid="m543-chat"]'); await tap(A.p, '[data-chat-say="e3"]')
-    ok(await poll(async () => (await chat(B.p))?.live.some(b => b.seat === pa!.seat && b.id === 'e3'), 8000), "A's emoji reached B")
+    await tap(A.p, '[data-testid="m543-chat"]'); await tap(A.p, '[data-chat-say="em:wow"]')
+    ok(await poll(async () => (await chat(B.p))?.live.some(b => b.seat === pa!.seat && b.id === 'em:wow'), 8000), "A's emote reached B")
     const cb = await chat(B.p)
     ok(cb?.muted && !cb.shown.some(b => b.seat !== cb.mySeat) && !(await B.p.$(`[data-testid="m543-chat-bubble"][data-seat="${pa!.seat}"]`)), 'B muted: no bubble from A on screen')
     await shot(B.p, 'f-muted-other-hidden')
-    ok(await poll(async () => (await chat(A.p))?.shown.some(b => b.id === 'e3'), 3000), 'A (not muted) sees its emoji')
+    ok(await poll(async () => (await chat(A.p))?.shown.some(b => b.id === 'em:wow'), 3000), 'A (not muted) sees its emote')
+    ok(await poll(async () => (await chat(A.p))?.sounds.includes('/open/spirits/emotes/sfx/level/wow-2.mp3'), 3000), 'A hears its own wow')
+    ok(!((await chat(B.p))?.sounds ?? []).some(u => u.includes('wow')), 'B (muted) hears nothing from A')
     await A.ctx.close(); await B.ctx.close()
   }
 } catch (e) { ok(false, `threw: ${e}`) }

@@ -1,6 +1,7 @@
 // M543 s2 table chat. run: npx tsx src/app/magii/lib/table-chat.test.ts
 import { readFileSync } from 'node:fs'
-import { CHAT_PHRASES, CHAT_EMOJI, CHAT_MUTE, chatText, freshBubbles, bubbleVisible, readMuted, writeMuted, MUTE_KEY, isEmojiId } from './table-chat'
+import { existsSync } from 'node:fs'
+import { CHAT_PHRASES, CHAT_EMOTES, CHAT_MUTE, EMOTE_SOUND, EMOTE_SLOTS, chatText, emoteOf, emoteSoundUrl, emoteStrip, freshBubbles, bubbleVisible, readMuted, writeMuted, MUTE_KEY, isEmoteId } from './table-chat'
 
 let fail = 0
 const check = (m: string, c: boolean, d = '') => { if (!c) { fail++; console.log(`FAIL ${m} ${d}`) } }
@@ -29,13 +30,18 @@ check('mute sub-line verbatim', mute.get('sub-line') === CHAT_MUTE.sub, mute.get
 check('mute on-state verbatim', mute.get('state, on') === CHAT_MUTE.on, mute.get('state, on'))
 check('no em dash or semicolon in any line', [...CHAT_PHRASES, CHAT_MUTE.label, CHAT_MUTE.sub, CHAT_MUTE.on].every(l => !/[—;]/.test(typeof l === 'string' ? l : l.text)))
 
-// ── emoji: a small fixed set, no letters (no new words) ──
-check('emoji set small', CHAT_EMOJI.length >= 4 && CHAT_EMOJI.length <= 10)
-check('emoji carry no letters', CHAT_EMOJI.every(e => !/[A-Za-z]/.test(e.text)))
-check('emoji ids', CHAT_EMOJI.every(e => isEmojiId(e.id)) && !isEmojiId('G1') && !isEmojiId('e99'))
+// ── M560 s4 spirit emotes: the 8 approved slots, a strip each, Alex's picked sound (levelled copy) or silent ──
+check('eight emotes in the approved order', CHAT_EMOTES.map(e => e.slot).join() === 'happy,laugh,sad,angry,wow,gg,thanks,oops')
+check('emote ids', CHAT_EMOTES.every(e => isEmoteId(e.id) && e.id === `em:${e.slot}`) && !isEmoteId('G1') && !isEmoteId('e1') && !isEmoteId('em:hello'))
+check('emotes carry no words (names unsigned)', CHAT_EMOTES.every(e => chatText(e.id) === ''))
+for (const s of EMOTE_SLOTS) for (const px of [40, 80] as const) check(`strip ${s}-${px} on disk`, existsSync(`public${emoteStrip(s, px)}`))
+check('Alex picks wired (M561 12-11 night)', EMOTE_SOUND.happy === 'happy-2' && EMOTE_SOUND.laugh === 'laugh-1' && EMOTE_SOUND.sad === 'sad-3' && EMOTE_SOUND.angry === 'angry-1' && EMOTE_SOUND.wow === 'wow-2')
+check('unpicked slots silent', emoteSoundUrl('gg') === null && emoteSoundUrl('thanks') === null && emoteSoundUrl('oops') === null)
+for (const s of EMOTE_SLOTS) { const u = emoteSoundUrl(s); if (u) check(`${s} sound is a levelled copy on disk`, u.includes('/sfx/level/') && existsSync(`public${u}`), u) }
+check('emoteOf', emoteOf('em:wow')?.slot === 'wow' && emoteOf('G1') === null && emoteOf(7) === null)
 
 // ── the wire: only known ids show, never raw text ──
-check('known id', chatText('G4') === 'Good game.' && chatText('e6') === '👏')
+check('known id', chatText('G4') === 'Good game.' && chatText('em:gg') === '' && chatText('e6') === null)
 check('unknown id shows nothing', chatText('G99') === null && chatText('hello there') === null && chatText(3) === null && chatText(undefined) === null)
 
 // ── live vs history ──
@@ -43,7 +49,7 @@ const log = [
   { seq: 1, seat: 1, move: { kind: 'draw-deck' } },
   { seq: 2, seat: 1, move: { kind: 'chat', say: 'G1' } },
   { seq: 3, seat: 2, move: { kind: 'chat', say: 'free text injection' } },
-  { seq: 4, seat: 0, move: { kind: 'chat', say: 'e2' } },
+  { seq: 4, seat: 0, move: { kind: 'chat', say: 'em:happy' } },
   { seq: 5, seat: 1, move: { kind: 'chat', say: 'G4' } },
 ]
 const all = freshBubbles(log, 0)

@@ -110,6 +110,28 @@ class MagiiAudio {
     }
   }
 
+  // ── M560 s4: a recorded clip (the spirit-emote sounds), through the same SFX bus + mute ──
+  private clips = new Map<string, Promise<AudioBuffer | null>>()
+  /** Play a short recorded clip once. Silent when muted or before the tavern's audio is started (init). */
+  playUrl(url: string): boolean {
+    if (!this.ctx || !this.sfxGain || this._muted) return false
+    const ctx = this.ctx
+    if (ctx.state === 'suspended') ctx.resume()
+    let buf = this.clips.get(url)
+    if (!buf) {
+      buf = fetch(url).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(a => ctx.decodeAudioData(a)).catch(() => null)
+      this.clips.set(url, buf)
+    }
+    buf.then(b => {
+      if (!b || this.ctx !== ctx || !this.sfxGain || this._muted) return
+      const src = ctx.createBufferSource()
+      src.buffer = b
+      src.connect(this.sfxGain)
+      src.start()
+    })
+    return true
+  }
+
   // Card sliding off deck — quick filtered noise sweep
   private sCardDraw(t: number) {
     const ctx = this.ctx!

@@ -28,17 +28,40 @@ export const CHAT_PHRASES: readonly ChatLine[] = [
   { id: 'G10', text: "Thanks for the game. I'll go now." },
 ]
 
-/** A small fixed set for a warm tavern table: faces, a wave, a clap, a candle, a sparkle. No words. */
-export const CHAT_EMOJI: readonly ChatLine[] = [
-  { id: 'e1', text: '👋' },
-  { id: 'e2', text: '🙂' },
-  { id: 'e3', text: '😄' },
-  { id: 'e4', text: '😮' },
-  { id: 'e5', text: '😅' },
-  { id: 'e6', text: '👏' },
-  { id: 'e7', text: '✨' },
-  { id: 'e8', text: '🕯️' },
-]
+// ── M560 s4 SPIRIT EMOTES (Alex 12-11): the phone emoji row is replaced by our own spirits, one short loop each ──
+// Set ruled by Magii 6a55a98 + confirmed by Alex 8becf87; motions approved by Alex 12-11 (M560 s3, 2797f4a8).
+// Strips: public/open/spirits/emotes/<slot>-40.png / -80.png, 12 frames at 12 fps, square frames side by side.
+// The NAMES a player would read are not signed by lark yet, so the emotes carry NO visible text; `slot` is only an
+// id + an aria-label. The wire id is 'em:<slot>' (new ids: an older client holds none of them and shows nothing).
+export type EmoteSlot = 'happy' | 'laugh' | 'sad' | 'angry' | 'wow' | 'gg' | 'thanks' | 'oops'
+export interface ChatEmote { id: string; slot: EmoteSlot }
+export const EMOTE_SLOTS: readonly EmoteSlot[] = ['happy', 'laugh', 'sad', 'angry', 'wow', 'gg', 'thanks', 'oops']
+export const CHAT_EMOTES: readonly ChatEmote[] = EMOTE_SLOTS.map(slot => ({ id: `em:${slot}`, slot }))
+export const EMOTE_STRIP = { frames: 12, fps: 12 } as const
+export const emoteStrip = (slot: EmoteSlot, px: 40 | 80) => `/open/spirits/emotes/${slot}-${px}.png`
+
+/**
+ * The sound each emote plays: Alex's pick by ear (M561, 12-11 night), the LEVELLED copy (sfx/level/, -16 LUFS,
+ * tools/art/magii/m560_level_sfx.py levels every take). null = not picked yet, the emote plays silent.
+ * Dropping a pick in is this one line: every take already has its levelled copy.
+ */
+export const EMOTE_SOUND: Record<EmoteSlot, string | null> = {
+  happy: 'happy-2',
+  laugh: 'laugh-1',
+  sad: 'sad-3',
+  angry: 'angry-1',
+  wow: 'wow-2',
+  gg: null,
+  thanks: null,
+  oops: null,
+}
+export const emoteSoundUrl = (slot: EmoteSlot): string | null =>
+  EMOTE_SOUND[slot] ? `/open/spirits/emotes/sfx/level/${EMOTE_SOUND[slot]}.mp3` : null
+
+const EMOTE_BY_ID = new Map(CHAT_EMOTES.map(e => [e.id, e]))
+/** The emote for a wire id, or null. */
+export const emoteOf = (id: unknown): ChatEmote | null => typeof id === 'string' ? EMOTE_BY_ID.get(id) ?? null : null
+export const isEmoteId = (id: string) => EMOTE_BY_ID.has(id)
 
 /** The mute toggle (section G, MAIN). */
 export const CHAT_MUTE = {
@@ -47,13 +70,17 @@ export const CHAT_MUTE = {
   on: 'Chat muted.',
 } as const
 
-const BY_ID = new Map([...CHAT_PHRASES, ...CHAT_EMOJI].map(l => [l.id, l]))
+const BY_ID = new Map(CHAT_PHRASES.map(l => [l.id, l]))
 
-/** The text for a wire id, or null for anything this client does not hold (an old or a hostile client). */
+/**
+ * The text for a wire id, or null for anything this client does not hold (an old or a hostile client).
+ * An emote is known but carries no words: its text is ''.
+ */
 export function chatText(id: unknown): string | null {
-  return typeof id === 'string' ? BY_ID.get(id)?.text ?? null : null
+  if (typeof id !== 'string') return null
+  if (EMOTE_BY_ID.has(id)) return ''
+  return BY_ID.get(id)?.text ?? null
 }
-export const isEmojiId = (id: string) => /^e\d+$/.test(id) && BY_ID.has(id)
 
 export const CHAT = {
   /** how long a bubble stays up, the fade included */
