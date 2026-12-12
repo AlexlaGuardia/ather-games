@@ -94,6 +94,14 @@ export function hudSay(text: string, kind: SayKind = 'info', ttl = TTL[kind], at
   lines = next.slice(-MAX_LINES)
   emit()
 }
+/** M510 walk 9 N7: take a line back before its time (a transient hint whose reason is gone: the door 'E to go in' once the keeper
+ *  leaves the door or the talk it opened is up). Only lines of `kind` with exactly `text`; nothing else moves. */
+export function hudUnsay(text: string, kind: SayKind = 'item') {
+  const next = lines.filter(l => !(l.text === text && l.kind === kind))
+  if (next.length === lines.length) return
+  lines = next
+  emit()
+}
 /** BETA M402 s8: a line said while the page is still loading (an act's start, said at mount) is lost: it fades under the
  *  "Click to play" card before the keeper can read it. `hudSayHeld` keeps such a line up, its clock stopped, until the page is
  *  INTERACTIVE (the keeper's first click or key on it, `sayReady`); then it lives its usual ttl. Plain `hudSay` is unchanged. */

@@ -22,6 +22,7 @@ import { installGameClock, waitGameSeconds, type Clock } from './lib/game-time.m
 import { ACT4_HOLLIS_ASK, ACT4_HOLLIS_TALK, ACT4_QUEST_GATE } from '../src/app/shimmer/open/shared/act4-hollis-lines'   // M523 s3
 import { SPLIT_MAIN, SPLIT_ASK, STAY_YES } from '../src/app/shimmer/open/shared/spine-gate-lines'   // walk 6: the split detour
 import { gladeKeepers } from '../src/app/shimmer/open/ather/glade-cluster'   // walk 8: Bonn's spot for the E after Greg's handoff
+import { w9fixVerdict, type W9Beat } from './lib/m510-w9fix.mts'   // M510 w9fix (12-12)
 import { WALK_BLOCKS } from '../src/app/shimmer/open/ather/walkthrough'   // walk 8: the M351 walk cards (Press [I] ...) a player answers
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -53,6 +54,10 @@ const RECORDER = `(function () {
       clickCard: txt('[data-panel="click-to-play"]'),
       objective: txt('[data-hud="objective"]'), prompt: txt('[data-hud="prompt"]'), messages: txt('[data-hud="messages"]'),
       say: all('[data-say]'),
+      // M510 w9fix (12-12): the walk card up (W6 = Bonn's dial ask) and the Bag's TEXT STUBS (a slot with no icon draws its name's first
+      // 3 letters, walk 9 N6 'Cou' for the Courser keys): scripts/lib/m510-w9fix.mts reads both
+      walk: (function () { var e = document.querySelector('[data-walk-step]'); return e && vis(e) ? e.getAttribute('data-walk-step') + ': ' + (e.innerText || '').replace(/\\s+/g, ' ').trim() : '' })(),
+      bagStub: Array.prototype.slice.call(document.querySelectorAll('[data-slot]')).filter(function (b) { return vis(b) && !b.querySelector('img') }).map(function (b) { var t = Array.prototype.slice.call(b.querySelectorAll('span')).map(function (x) { return (x.textContent || '').trim() }).filter(function (x) { return /^[A-Za-z][A-Za-z ]{0,2}$/.test(x) }); return t[0] || '' }).filter(Boolean),
       talk: document.querySelector('[data-talk-bubble]') ? { name: txt('[data-talk-name]'), scene: txt('[data-talk-scene]'), bubble: txt('[data-talk-bubble]'), options: all('[data-talk-option]') } : null,
       panels: Array.prototype.slice.call(document.querySelectorAll('[data-panel]')).filter(vis).map(function (e) { return e.getAttribute('data-panel') }),
       overlay: Array.prototype.slice.call(document.querySelectorAll('div')).filter(function (d) { return d.children.length === 0 && /^(Click to play|Tap to start|Loading.*)$/i.test((d.textContent || '').trim()) && vis(d) }).map(function (d) { return d.textContent.trim() }).slice(0, 2)
@@ -427,6 +432,8 @@ log('M523:', m523.length && m523.every(m => m.pass) ? 'PASS' : 'FAIL', JSON.stri
 log('STOP:', stopWhy || 'time box', '| walked:', JSON.stringify(walked), '| walk speed m/game-s:', speedMs.toFixed(2), '| talks:', talks, '| page errors:', errs.length, errs.slice(0, 3))
 log('M515 card:', JSON.stringify(cardLog))
 log('walk 8 Greg walk-along:', JSON.stringify({ gwalk: await GW(), follows, followM: Math.round(followM) }))
-writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs, walked, speedMs, stopWhy, m523, cardLog }, null, 1))
+const w9fix = w9fixVerdict(beats as W9Beat[])   // M510 w9fix: N1 dial asked once, N6 keys icon, N7 door line gone in talks
+for (const v of w9fix) log(`W9FIX ${v.id} ${v.pass === null ? 'NOT MEASURED' : v.pass ? 'PASS' : 'FAIL'}: ${v.why}`)
+writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs, walked, speedMs, stopWhy, m523, cardLog, w9fix }, null, 1))
 await br.close()
 process.exit(m523.some(m => !m.pass) ? 1 : 0)

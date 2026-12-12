@@ -16,6 +16,11 @@ export function toolBeatFamily(t: Tut | null, tools: EquippedTools | null | unde
   return families.find(f => !!tools[f as keyof EquippedTools]) ?? null
 }
 
+/** M510 walk 9 N1: W6 (walkthrough.ts WALK_DIAL, Bonn's line) REPLACES this beat's line for a keeper it will run for: one who had the
+ *  pack walk (W1-W5) and holds Bonn's pruner, W6 not yet done. Then the line is held (the dial still glows) and the dial is asked
+ *  once, in W6's words; before, the line showed in the 4 s W6 settles and W6 then asked again in other words. Anyone else = said. */
+export const toolBeatSaid = (t: Tut | null): boolean => !(t && t.live && t.walk?.pack === 'done' && t.gifts.includes('pruner') && t.walk?.dial !== 'done')
+
 /** A tool panel opened: the beat is done (same object when nothing changes, so callers can skip the save). */
 export const clearToolBeat = (t: Tut): Tut => (t.dial === 'done' ? t : { ...t, dial: 'done' })
 

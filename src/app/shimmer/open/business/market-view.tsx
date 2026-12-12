@@ -17,6 +17,7 @@ import { ShopDoor } from '../towns/shop-door'
 import { stationCutOf } from '../continent/station-cut'   // M423: the walk-in Station's door stands open
 import { BIZ, MAX_OWNED, RESALE, rateOf, canBuy, type Owned, type Tycoon } from '../economy/tycoon'
 import { hudSay } from '../shared/game-hud'
+import { hudUnsay } from '../shared/hud-say'   // M510 w9 N7: the door line goes with the door
 import { HearthFrame, H, hearthDisplay, HearthButton } from '../../ui/hearth'
 import { aimPick } from '../shared/aim-pick'
 import { NyxFoundations } from './nyx-foundations-view'   // M448 s5: the stand-ins as foundations (pad + desk / counter / office)
@@ -47,6 +48,7 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
   // M448 s4: each town's own dress reach (its farthest lit door + a margin: Veradyn's outlying stand-ins stand 730 m and 2.2 km out)
   const towns = useMemo(() => R.meta.places.filter(p => doorsCached(R, p.id).length).map(p => ({ id: p.id, x: p.x, z: p.z, reach: dressReach(R, p.id) })), [R])
   const reach = useRef<Door | null>(null)
+  const said = useRef<string | null>(null)   // M510 w9 N7: the door line up now (taken back when the door is left / a talk opens)
   const acc = useRef(0)
   const enabledRef = useRef(enabled); enabledRef.current = enabled
   const ownedIds = useMemo(() => new Set(owned.map(o => o.lotId)), [owned])
@@ -93,7 +95,10 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
     if (hit !== reach.current) {
       reach.current = hit
       onReach?.(hit?.key ?? null)
-      if (hit) hudSay(hit.offer ? (ownedIds.has(hit.key) ? `${hit.name} · yours · E for the deed` : `${hit.name} · for sale · E to look`) : `${hit.name} · E to go in`, 'item')
+      // M510 walk 9 N7: a door line is a transient hint, not a log line: when the crosshair leaves the door, or a talk / panel opens
+      // (enabled false = no hit), it is taken back at once instead of riding the log through the talk it opened
+      if (said.current) { hudUnsay(said.current, 'item'); said.current = null }
+      if (hit) { said.current = hit.offer ? (ownedIds.has(hit.key) ? `${hit.name} · yours · E for the deed` : `${hit.name} · for sale · E to look`) : `${hit.name} · E to go in`; hudSay(said.current, 'item') }
     }
   })
 

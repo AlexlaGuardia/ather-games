@@ -12,7 +12,7 @@ import { KAEL_INVITE_NAME, KAEL_INVITE_BLURB } from './kael-invite-lines'
 import { CELL_HOUSING, GIFT_CELL_HOUSING } from './ship-repair'
 import { NYX_RINN } from '../continent/rinning-nyx'
 import { keeperKey } from '@/lib/keeper-local'
-import { MODELS } from '../business/courser-lot'   // BETA M422 fix: a bought courser's keys carry its name
+import { MODELS, modelById } from '../business/courser-lot'   // BETA M422 fix: a bought courser's keys carry its name
 import { FURNITURE, KEEPSTONES } from '../ather/furniture'
 import { ALBUMS, sorbzItem, sorbzLabel, sorbzBlurb } from './sorbz'   // BETA M333
 import { SEED_IDS, SEED_NAME, SEED_BLURB, seedIcon } from '../ather/seed-items'
@@ -44,7 +44,7 @@ export const OPEN_ITEMS: Record<string, ItemDef> = {
   // M402 s2: what Kael's mailbox holds. The rifle is a gun (owned via the loadout the moment it is taken: mailbox-store.ts; a bag
   // never keeps it, dropGuns); the keys are a plain bag item. Names = the signed T6 item lines (lark 12-03i); blurbs @lark.
   'charred-rifle': { name: 'Charred Rifle', blurb: "Kael's first gun, blistered and kept. One shot after a short charge, and it hits hard.", icon: '', stack: 1, kind: 'gun' },
-  courser_keys: { name: 'Courser keys', blurb: 'Keys to your own courser.', icon: '', stack: 1, kind: 'material' },
+  courser_keys: { name: 'Courser keys', blurb: 'Keys to your own courser.', icon: '', stack: 1, kind: 'material' },   // icon set below (keysIcon, M510 w9 N6)
   waymark: { name: 'Waymark Stone', blurb: 'Plant it on open ground in the Wilds and the fold map can take you back. Lift it to carry it again.', icon: '/open/icons/waymark.svg', stack: 12, kind: 'placeable' },
 }
 /** Which skill an item comes from: the garden bank's tabs (ather/garden-bank.ts). Filled beside each table below, so a
@@ -305,11 +305,18 @@ const dishDef = (id: string): ItemDef | null => {
   return { name: `${base?.name ?? d.dish} · ${d.grade}`, icon: base?.icon ?? '', stack: 20, kind: 'material', blurb: base?.blurb ?? '' }
 }
 for (const id of GRADED_DISH_IDS) ITEM_GROUP[id] = 'cooking'
+/** M510 walk 9 N6: a keys item's Bag icon (the Bag showed a 'Cou' text stub). The courser's own swatch (body + cabin paint, the same
+ *  chip the Character tab's Keys slot shows: shared/courser-keys.ts courserSwatch) with a key drawn over it, as an inline SVG. */
+export const keysIcon = (modelId: string): string => {
+  const m = modelById(modelId)   // an unknown id = the stock Darter (courser-lot.ts)
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect x="2" y="8" width="32" height="20" rx="6" fill="${m.look.cabin}"/><rect x="2" y="8" width="32" height="15" rx="6" fill="${m.look.body}"/><g fill="none" stroke="#fff3d6" stroke-width="2.6" stroke-linecap="round"><circle cx="11.5" cy="18" r="4.2"/><path d="M15.7 18h14M25.5 18v4.2M29.2 18v3"/></g></svg>`)}`
+}
+OPEN_ITEMS.courser_keys.icon = keysIcon('darter')   // the mailbox keys open the stock Darter (shared/courser-keys.ts KEYS_ITEM)
 /** BETA M422 fix: a bought courser's keys ('courser_keys:<model>'), named for the courser (placeholder label, @lark) */
 function keysDef(id: string): ItemDef | null {
   if (!id.startsWith('courser_keys:')) return null
   const m = MODELS.find(x => x.id === id.slice('courser_keys:'.length)); if (!m) return null
-  return { name: `${m.name} keys`, blurb: '', icon: '', stack: 1, kind: 'material' }
+  return { name: `${m.name} keys`, blurb: '', icon: keysIcon(m.id), stack: 1, kind: 'material' }
 }
 export const itemDef = (id: string): ItemDef => OPEN_ITEMS[id] ?? keysDef(id) ?? gradedDef(id) ?? alcDef(id) ?? fruitDef(id) ?? dishDef(id) ?? { name: id.replace(/_/g, ' '), blurb: '', icon: '', stack: 99, kind: 'material' }
 

@@ -51,7 +51,12 @@ ok(quickMove(q, q.slots.findIndex(x => x?.id === 'repeater')).slots.findIndex(x 
   ok(ops.every(x => (x.gifts ?? []).includes('bait1')), 'gifts: a bag op dropped the gift record (the bait gift would repeat on reload)') }
 // icons: every icon an item names is a real file in public/ (a wrong path draws a broken image, not the plain chip),
 // and every rinning item has one (they shipped blank 11-15)
-for (const [id, d] of Object.entries(OPEN_ITEMS)) if (d.icon) ok(existsSync(join(process.cwd(), 'public', d.icon)), `icon: ${id} names ${d.icon}, which is not in public/`)
+// (an inline SVG icon, M510 w9 N6 keysIcon, is no file: it must be a whole <svg> instead)
+const inlineSvg = (icon: string) => icon.startsWith('data:image/svg+xml,') && /^<svg [^>]*>.*<\/svg>$/.test(decodeURIComponent(icon.slice('data:image/svg+xml,'.length)))
+for (const [id, d] of Object.entries(OPEN_ITEMS)) if (d.icon) ok(d.icon.startsWith('data:') ? inlineSvg(d.icon) : existsSync(join(process.cwd(), 'public', d.icon)), `icon: ${id} names ${d.icon.slice(0, 60)}, which is not in public/ (or not a whole inline svg)`)
+// M510 walk 9 N6: courser keys drew a 'Cou' text stub in the Bag; every keys item (the mailbox's and a bought courser's) has an icon
+for (const id of ['courser_keys', 'courser_keys:sabre', 'courser_keys:dray']) ok(inlineSvg(itemDef(id).icon), `icon: ${id} has no inline svg icon (the Bag draws a 'Cou' stub)`)
+ok(itemDef('courser_keys:dray').icon !== itemDef('courser_keys').icon, 'icon: each courser\'s keys wear that courser\'s paint')
 for (const id of ['bait', 'shimmerscale', 'clickclaw', 'glowfin', 'ribboneel', 'moonkoi', 'pearlshell', 'crystal_rinn']) ok(!!itemDef(id).icon, `icon: ${id} has no icon (the bag draws a blank chip)`)
 
 // bait is MADE (BETA M6e): a small catch or mast cuts into bait, one at a time; never a moonkoi; never into a full bag
