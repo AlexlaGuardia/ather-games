@@ -23,7 +23,6 @@ export const ROD_KEYS = Object.keys(ROD_FP) as (keyof RodGrip)[]
 export const ROD_DEFAULTS: Readonly<RodGrip> = Object.fromEntries(ROD_KEYS.map(k => [k, FP_DEFAULTS[ROD_FP[k]]])) as unknown as RodGrip
 export const ROD = {} as RodGrip
 for (const k of ROD_KEYS) Object.defineProperty(ROD, k, { enumerable: true, get: () => FP[ROD_FP[k]], set: (v: number) => { FP[ROD_FP[k]] = v } })
-export const ROD_KEY = ROD_LEGACY_KEY
 export function loadRodGrip(): void { loadFpTune() }
 export function setRodGrip(patch: Partial<RodGrip>): void {
   setFpTune(Object.fromEntries(ROD_KEYS.filter(k => typeof patch[k] === 'number' && Number.isFinite(patch[k])).map(k => [ROD_FP[k], patch[k]])) as Partial<FpTune>)

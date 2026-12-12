@@ -18,8 +18,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OpenHands, type OpenHandsApi } from '../../open/shared/open-hands'
 import { HeldRod, resetRodGrip } from '../../open/shared/held-rod'
-import { ACTIONS, ACTION_IDS, EASES, POSE_FIELDS, loadActions, setAction, resetAction, exportAction, sampleAction, actionDuration, keyStart, type ActionKey, type Ease, type HandAction } from '../../open/shared/fp-actions'
-import { FP, FP_DEFAULTS, setFpTune, resetFpTune, loadFpTune, type FpTune, type FpInput } from '../../open/shared/fp-hands-pose'
+import { ACTIONS, ACTION_IDS, ACTION_DEFAULTS, MELEE_POOL, EASES, POSE_FIELDS, loadActions, setAction, resetAction, exportAction, sampleAction, actionDuration, keyStart, type ActionKey, type Ease, type HandAction } from '../../open/shared/fp-actions'
+import { FP, FP_DEFAULTS, fpLive, setFpTune, resetFpTune, loadFpTune, type FpTune, type FpInput } from '../../open/shared/fp-hands-pose'
 import { EYE_STAND } from '../../open/shared/locomotion'
 import { HeldItem } from '../../open/ather/held-item'
 
@@ -105,6 +105,8 @@ const TAB_GROUPS: Record<Preview, { place: GroupId[]; own: GroupId[] }> = {
   hidden: { place: [], own: [] },
   actions: { place: [], own: ['rod', 'fingers'] },
 }
+/** M562 s4: ONE label column width for every slider row (was 72 px on the Actions key rows, 92 px elsewhere) */
+const LABEL_COL = 92
 const setHead: React.CSSProperties = { display: 'block', fontSize: 9, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#6f6a7c', margin: '10px 0 4px' }
 /** one group of tune sliders. Moving one writes the live tune (and saves it); it never changes the tab (M562 s3). */
 function TuneGroup({ id, onChange }: { id: GroupId; onChange: () => void }) {
@@ -114,7 +116,7 @@ function TuneGroup({ id, onChange }: { id: GroupId; onChange: () => void }) {
       <span className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#c8b98a' }}>{g.title}</span>
       <span style={{ fontSize: 10, color: '#8b8598', marginLeft: 6 }}>{g.note}</span>
       {g.knobs.map(n => (
-        <label key={n.k} style={{ display: 'grid', gridTemplateColumns: '92px 1fr 46px', gap: 6, alignItems: 'center', fontSize: 11, marginTop: 4 }}>
+        <label key={n.k} style={{ display: 'grid', gridTemplateColumns: `${LABEL_COL}px 1fr 46px`, gap: 6, alignItems: 'center', fontSize: 11, marginTop: 4 }}>
           <span style={{ color: '#b5afc2' }}>{n.label}</span>
           <input type="range" data-knob={n.k} min={n.min} max={n.max} step={n.step} value={FP[n.k]}
             onChange={e => { setFpTune({ [n.k]: Number(e.target.value) }); onChange() }} />
@@ -131,7 +133,7 @@ const SAMPLES: { id: string; label: string }[] = [
 const chip: React.CSSProperties = { background: '#211f2b', border: '1px solid #38344a', color: '#ddd6ea', padding: '5px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }
 
 /** M82: the action clock the Driver runs and the scrub bar reads (a ref, not state: it ticks every frame) */
-interface Clock { id: string; t: number; playing: boolean; scrub: HTMLInputElement | null; readout: HTMLSpanElement | null }
+interface Clock { id: string; t: number; playing: boolean; scrub: HTMLInputElement | null; readout: HTMLSpanElement | null; /** M562 s4: the Hold blend slider; on 'free' it follows the live turn */ blend: HTMLInputElement | null }
 
 /** Feeds the hands a synthetic input for the preview, every frame. Cast holds mid-raise; Run runs at full speed. Actions plays
  *  the picked action as a loop (the right mitt only, like the game will). */
@@ -151,8 +153,11 @@ function Driver({ api, preview, paused, holdW, clock }: { api: React.RefObject<O
       castAt: preview === 'cast' ? now - FP.CAST_MS * 0.4 : -Infinity, working: false, holding: preview === 'hold', ...(preview === 'hold' && holdW !== null ? { holdW } : {}),
       ...(actionR ? { actionR } : {}),
     }
-    // a paused or scrubbed action still has to LAND on the frame asked for: the mitt eases there at full step
-    api.current?.step(input, preview === 'actions' && !c.playing ? 0.1 : paused ? 0 : dt)
+    // a paused or scrubbed action still has to LAND on the frame asked for: the mitt eases there at full step.
+    // M562 s4: Actions has ONE pause (its own Play/Pause); the global Pause is not shown there and does not freeze its easing
+    api.current?.step(input, preview === 'actions' ? (c.playing ? dt : 0.1) : paused ? 0 : dt)
+    // M562 s4: on 'free' the Hold blend slider shows where the turn really is (it read 1.00 before, whatever the mitt did)
+    if (c.blend) c.blend.value = String(holdW ?? fpLive.hold)
     api.current?.seat(preview === 'cast' ? 1 : 0)
   })
   return null
@@ -171,7 +176,11 @@ export default function HandsTuner() {
   const [holdW, setHoldW] = useState<number | null>(null)
   useEffect(() => { const v = new URLSearchParams(window.location.search).get('hold'); if (v !== null && Number.isFinite(+v)) setHoldW(Math.max(0, Math.min(1, +v))) }, [])
   useEffect(() => { loadFpTune(); loadActions(); bump(n => n + 1) }, [])
-  const clock = useRef<Clock>({ id: ACTION_IDS[0], t: 0, playing: true, scrub: null, readout: null })
+  const clock = useRef<Clock>({ id: ACTION_IDS[0], t: 0, playing: true, scrub: null, readout: null, blend: null })
+  // M562 s4: Reset to defaults asks first (in the page), it wipes every tab's sliders
+  const [confirmReset, setConfirmReset] = useState(false)
+  // dev page only: the live Hold turn, so a check can read the blend slider against it
+  useEffect(() => { (window as unknown as { __fpLive?: unknown }).__fpLive = fpLive }, [])
   const values = () => JSON.stringify(Object.fromEntries(Object.keys(FP_DEFAULTS).map(k => [k, FP[k as keyof FpTune]])))
 
   return (
@@ -185,7 +194,7 @@ export default function HandsTuner() {
         </p>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
           {PREVIEWS.map(p => <button key={p.id} data-preview={p.id} aria-pressed={preview === p.id} onClick={() => setPreview(p.id)} style={{ ...chip, opacity: preview === p.id ? 1 : 0.45 }}>{p.label}</button>)}
-          <button onClick={() => setPaused(!paused)} style={{ ...chip, opacity: paused ? 1 : 0.45 }}>{paused ? 'Paused' : 'Pause'}</button>
+          {preview !== 'actions' && <button data-act="pause-all" onClick={() => setPaused(!paused)} style={{ ...chip, opacity: paused ? 1 : 0.45 }}>{paused ? 'Paused' : 'Pause'}</button>}
         </div>
         {/* M562 s3: ONLY the active tab's sliders: (1) where the hands sit in this action, (2) what only this action has */}
         <div data-tab={preview}>
@@ -193,9 +202,9 @@ export default function HandsTuner() {
           {TAB_GROUPS[preview].place.length > 0 && <span data-set="place" style={setHead}>Where the hands sit</span>}
           {TAB_GROUPS[preview].place.map(id => <TuneGroup key={id} id={id} onChange={() => bump(n => n + 1)} />)}
           {preview === 'hold' && <div style={{ marginBottom: 12 }}>
-            <label style={{ display: 'grid', gridTemplateColumns: '92px 1fr 46px', gap: 6, alignItems: 'center', fontSize: 11 }}>
+            <label style={{ display: 'grid', gridTemplateColumns: `${LABEL_COL}px 1fr 46px`, gap: 6, alignItems: 'center', fontSize: 11 }}>
               <span style={{ color: '#b5afc2' }}>hold blend</span>
-              <input type="range" data-knob="hold-blend" min={0} max={1} step={0.01} value={holdW ?? 1} onChange={e => setHoldW(Number(e.target.value))} />
+              <input type="range" data-knob="hold-blend" min={0} max={1} step={0.01} defaultValue={holdW ?? 0} ref={el => { clock.current.blend = el }} onChange={e => setHoldW(Number(e.target.value))} />
               <span style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: holdW === null ? '#8b8598' : '#e8b04a' }}>{holdW === null ? 'free' : holdW.toFixed(2)}</span>
             </label>
             <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
@@ -215,8 +224,15 @@ export default function HandsTuner() {
         {/* the WHOLE tune (every tab's numbers, the rinstick grip included), on every tab */}
         <div style={{ display: 'flex', gap: 6, marginTop: 14, borderTop: '1px solid #2c2a38', paddingTop: 8 }}>
           <button style={chip} data-act="copy-values" onClick={() => { void navigator.clipboard?.writeText(values()).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }) }}>{copied ? 'Copied' : 'Copy values'}</button>
-          <button style={chip} data-act="reset-values" onClick={() => { resetFpTune(); bump(n => n + 1) }}>Reset to defaults</button>
+          <button style={{ ...chip, opacity: confirmReset ? 0.45 : 1 }} data-act="reset-values" onClick={() => setConfirmReset(true)}>Reset to defaults</button>
         </div>
+        {confirmReset && <div data-reset-confirm style={{ marginTop: 8, padding: '8px 10px', border: '1px solid #e8b04a', borderRadius: 4, background: '#211f2b', fontSize: 11 }}>
+          <div style={{ color: '#e8e3d8', marginBottom: 6 }}>Reset every tab&apos;s sliders to the defaults? Action keys are kept.</div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button style={{ ...chip, borderColor: '#e8b04a', color: '#e8b04a' }} data-act="reset-confirm" onClick={() => { resetFpTune(); setConfirmReset(false); bump(n => n + 1) }}>Reset all</button>
+            <button style={chip} data-act="reset-cancel" onClick={() => setConfirmReset(false)}>Cancel</button>
+          </div>
+        </div>}
         <pre data-values style={{ marginTop: 8, fontSize: 9, whiteSpace: 'pre-wrap', wordBreak: 'break-all', color: '#8b8598' }}>{values()}</pre>
       </aside>
       <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
@@ -265,6 +281,8 @@ function ActionsPanel({ clock, onTune }: { clock: React.RefObject<Clock>; onTune
   const [copied, setCopied] = useState(false)
   const [, bump] = useState(0)
   const a = ACTIONS[id], k = a.keys[Math.min(sel, a.keys.length - 1)]
+  // M562 s4: a key value off its shipped default reads amber, like the tune sliders (a key the defaults don't have is all off)
+  const dk = ACTION_DEFAULTS[id]?.keys[Math.min(sel, a.keys.length - 1)] as ActionKey | undefined
   const play = (on: boolean) => { clock.current.playing = on; setPlaying(on) }
   /** stop on key i, just as it is reached (so the mitt shows that pose) */
   const showKey = (i: number, act: HandAction = ACTIONS[id]) => { setSel(i); play(false); clock.current.t = keyStart(act, i) + act.keys[i].ms }
@@ -282,6 +300,11 @@ function ActionsPanel({ clock, onTune }: { clock: React.RefObject<Clock>; onTune
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
         {ACTION_IDS.map(x => <button key={x} data-action={x} onClick={() => pick(x)} style={{ ...chip, opacity: id === x ? 1 : 0.45 }}>{ACTIONS[x].label}</button>)}
       </div>
+      {/* M562 s4: the game throws a random punch from the pool (fp-actions MELEE_POOL); this tab edits a copy of punch 1, which
+          plays as one more punch in this browser (swingPool). Said on the panel rather than hidden. */}
+      {a.item === 'melee' && <p data-pool-note style={{ fontSize: 10, color: '#c8b98a', margin: '0 0 8px', lineHeight: 1.5 }}>
+        This edits a copy of punch 1 of {MELEE_POOL.length}. The game throws one of the {MELEE_POOL.length} at random; once you edit it, your copy joins them as punch {MELEE_POOL.length + 1} (this browser only).
+      </p>}
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
         <button data-act="play" style={{ ...chip, opacity: playing ? 1 : 0.6 }} onClick={() => play(!playing)}>{playing ? 'Pause' : 'Play'}</button>
         <button data-act="step" style={chip} title="to the next key" onClick={() => showKey((sel + 1) % a.keys.length)}>Step</button>
@@ -302,13 +325,13 @@ function ActionsPanel({ clock, onTune }: { clock: React.RefObject<Clock>; onTune
       <span data-set="place" style={setHead}>Where the hands sit</span>
       <span className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#c8b98a' }}>Key {Math.min(sel, a.keys.length - 1) + 1}</span>
       {KEY_KNOBS.map(n => (
-        <label key={n.k} style={{ display: 'grid', gridTemplateColumns: '72px 1fr 46px', gap: 6, alignItems: 'center', fontSize: 11, marginTop: 4 }}>
+        <label key={n.k} style={{ display: 'grid', gridTemplateColumns: `${LABEL_COL}px 1fr 46px`, gap: 6, alignItems: 'center', fontSize: 11, marginTop: 4 }}>
           <span style={{ color: '#b5afc2' }}>{n.label}</span>
           <input type="range" data-keyknob={n.k} min={n.min} max={n.max} step={n.step} value={k[n.k]} onChange={e => editKey({ [n.k]: Number(e.target.value) })} />
-          <span style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{n.k === 'ms' || n.k === 'hold' ? k[n.k] : k[n.k].toFixed(3)}</span>
+          <span data-keyval={n.k} style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: dk && dk[n.k] === k[n.k] ? '#8b8598' : '#e8b04a' }}>{n.k === 'ms' || n.k === 'hold' ? k[n.k] : k[n.k].toFixed(3)}</span>
         </label>
       ))}
-      <label style={{ display: 'grid', gridTemplateColumns: '72px 1fr', gap: 6, alignItems: 'center', fontSize: 11, marginTop: 6 }}>
+      <label style={{ display: 'grid', gridTemplateColumns: `${LABEL_COL}px 1fr`, gap: 6, alignItems: 'center', fontSize: 11, marginTop: 6 }}>
         <span style={{ color: '#b5afc2' }}>ease in</span>
         <select data-keyknob="ease" value={k.ease} onChange={e => editKey({ ease: e.target.value as Ease })} style={{ background: '#211f2b', color: '#ddd6ea', border: '1px solid #38344a', fontSize: 11 }}>
           {EASES.map(x => <option key={x} value={x}>{x}</option>)}
