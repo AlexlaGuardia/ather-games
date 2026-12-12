@@ -308,7 +308,7 @@ try {
         ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and his body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
-    if (look === 'vulnavex' || look === 'arcvex' || look === 'vulnoris' || look === 'vulnisk' || look === 'croakavis') {   // M314: + arcvex, + vulnoris, + vulnisk (Alex 11-30 'one per agent'), + croakavis 12-12 (her own frog rig, ONE copy)   // echo-strip 11-29 (Alex: the copies are a move): MOVED M314 (Alex 11-30 'copies run beside, fade'): her two copies are
+    if (look === 'vulnavex' || look === 'arcvex' || look === 'vulnoris' || look === 'vulnisk' || look === 'croakavis' || look === 'arcet') {   // M314 12-12: + arcet (her own hover rig, TWO copies)   // M314: + arcvex, + vulnoris, + vulnisk (Alex 11-30 'one per agent'), + croakavis 12-12 (her own frog rig, ONE copy)   // echo-strip 11-29 (Alex: the copies are a move): MOVED M314 (Alex 11-30 'copies run beside, fade'): her two copies are
       // back as that move ONLY (idle_copies, every 3rd idle loop; spirit-idle-copies.test.ts): two copy skeletons, and in the RUN they stay away (rest 1e-3)
       const s1 = await sample('run', 4, 60), eb = (s1?.names ?? []).filter(x => /^b_e\d_root$/.test(x))
       const sc = await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('gallery')?.body; if (!r) return 9; const v = new (r.root.position.constructor)(), rs = r.root.getWorldScale(v.clone()).y || 1

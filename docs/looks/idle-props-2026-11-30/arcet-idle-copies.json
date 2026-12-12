@@ -1,0 +1,47 @@
+{
+ "spirit": "arcet",
+ "colour": "her own (nearest body / eyes-mesh vertex COLOR_0), drawn as the ghost glow",
+ "src": "git 878eaa04:public/open/spirits/arcet-rigged.glb",
+ "out": "public/open/spirits/arcet-rigged.glb",
+ "clip": "idle_copies",
+ "dur_s": 4.800000190734863,
+ "idle_loops": 2,
+ "copies": 2,
+ "copy_tris": 3999,
+ "copy_verts": 2798,
+ "copy_parts": [
+  "body",
+  "eyes"
+ ],
+ "lamp_verts": 282,
+ "body_tris": 16814,
+ "tris_before": 17374,
+ "aura_tris": 7998,
+ "bones_before": 19,
+ "bones_after": 57,
+ "glb_bytes": 1091480,
+ "src_bytes": 610812,
+ "size": 1.0,
+ "hover_mid_glb": 2.7,
+ "ellipse": {
+  "a": 1.5,
+  "b": 1.4,
+  "zc": -0.06
+ },
+ "laps": 1.15,
+ "starts_s": [
+  0.5,
+  0.95
+ ],
+ "dur_each_s": 3.2,
+ "min_gap_glb": 1.322,
+ "pose_window_s": [
+  0.35,
+  4.6
+ ],
+ "fade": "scale + slide into her middle (no shader)",
+ "out_frac": 0.64,
+ "max_glance_rad": 0.997,
+ "tris_after": 25372,
+ "copy_fps": 50
+}

@@ -7,6 +7,10 @@
 // see-through, normal blending, not energy). The same run for ARCVEX (#57), VULNORIS (#61) and VULNISK (#65) (Alex 11-30 'one per agent'), built by the same tool.
 // 12-12 CROAKAVIS (#93, Alex 11-30 'then Croakavis/Arcet (own rigs)'): ONE copy on her own frog rig (build_idle_copies_croakavis.py), hopping her run
 // clip round her; RIGS = what differs per rig (paw bones, copy count, the pose-window sample times; her centre = the build's ellipse zc).
+// 12-12 ARCET (#73, the same call): TWO same-sized copies (canon form.arcet.seen) on her own HOVER rig (build_idle_copies_arcet.py): a copy =
+// her body + her eyes mesh (wings, antennae), they FLY her run clip (wings beat) a lap round her at her height, the second a beat behind the
+// first on one track; the clip is two of her short idle loops; her aura = the copies first, then her lamp (meta lamp_verts). A hoverer's
+// asserts: the copies fly level with her (not on the ground), a copy's wing beats (not a paw lifting), her walk stays in the air.
 import * as fs from 'fs'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -14,11 +18,14 @@ import { makeRigBody, type RigGltf } from './spirit-rig-body'
 import { AWAKENED_FORMS } from './spirit-models'
 ;(globalThis as unknown as { self: unknown }).self = globalThis
 let pass = 0; const fails: string[] = []
-const ok0 = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
-const SPIRITS = ['vulnavex', 'arcvex', 'vulnoris', 'vulnisk', 'croakavis'] as const
-const FOX = { paws: /^b_(fl|fr|hl|hr)_paw$/, cpaw: 'fl_paw', outside: [0.2, 0.4, 4.45, 4.6], inside: [1.2, 2.0, 2.8], head: [1.0, 1.5, 2.0, 2.5, 3.0] }
-const RIGS: Record<(typeof SPIRITS)[number], typeof FOX> = { vulnavex: FOX, arcvex: FOX, vulnoris: FOX, vulnisk: FOX,
-  croakavis: { paws: /^b_(paw|foot)_[lr]$/, cpaw: 'paw_l', outside: [0.2, 0.4, 5.6, 5.8], inside: [1.6, 2.6, 3.6], head: [1.4, 2.0, 2.6, 3.2, 3.8] } }
+const ok0 = (c: boolean, m: string) => { if (process.env.V && m.startsWith(process.env.V)) console.log(c ? "ok  " : "BAD ", m); if (c) pass++; else fails.push(m) }
+const SPIRITS = ['vulnavex', 'arcvex', 'vulnoris', 'vulnisk', 'croakavis', 'arcet'] as const
+type Rig = { paws: RegExp; cpaw: string; outside: number[]; inside: number[]; head: number[]; nc: number; loops: number; hover?: true; centre?: string; parts?: string[] }
+const FOX: Rig = { paws: /^b_(fl|fr|hl|hr)_paw$/, cpaw: 'fl_paw', outside: [0.2, 0.4, 4.45, 4.6], inside: [1.2, 2.0, 2.8], head: [1.0, 1.5, 2.0, 2.5, 3.0], nc: 2, loops: 1 }
+const RIGS: Record<(typeof SPIRITS)[number], Rig> = { vulnavex: FOX, arcvex: FOX, vulnoris: FOX, vulnisk: FOX,
+  croakavis: { paws: /^b_(paw|foot)_[lr]$/, cpaw: 'paw_l', outside: [0.2, 0.4, 5.6, 5.8], inside: [1.6, 2.6, 3.6], head: [1.4, 2.0, 2.6, 3.2, 3.8], nc: 1, loops: 1 },
+  // the hover rig: 'paws' = her four wing roots (they hang off her chest: the idle's); cpaw = a copy's fore wing (it BEATS); centre = a copy's hips (her root is on the ground)
+  arcet: { paws: /^b_(fw|hw)_[lr]$/, cpaw: 'fw_l', outside: [0.1, 0.25, 4.65, 4.7], inside: [1.5, 2.5, 3.5], head: [1.2, 1.8, 2.4, 3.0, 3.6], nc: 2, loops: 2, hover: true, centre: 'hips', parts: ['body', 'eyes'] } }
 let si = 0
 const next = () => si < SPIRITS.length ? run(SPIRITS[si++]) : done()
 function run(name: (typeof SPIRITS)[number]) {
@@ -34,44 +41,46 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   ok(!!vc && G?.part === 'aura' && !G.energy && G.ghost !== undefined && G.ghost >= 0.3 && G.ghost <= 0.8, `her glb has idle_copies; her aura (the two copies) is a GHOST of her: see-through, not energy (ghost ${G?.ghost}, energy ${G?.energy})`)
   ok(!!G && G.emissive === look.skin.emissive && G.lo >= look.skin.emissiveI && G.lo <= 0.6 && G.hi === G.lo, `the ghost lights in her body's own colour (emissive ${G?.emissive} ${G?.lo}/${G?.hi} vs body ${look.skin.emissive} ${look.skin.emissiveI}), no pulse`)
   if (!vc) return next()
+  const NCV = NC * NV   // the copies' vertices (first in her aura; Arcet's lamp after them)
   { // her own colours: every copy vertex colour is one of her body's (the nearest body vertex), and the copy's mean colour = her body's
     const mesh = (n: string) => { let r: THREE.Mesh | null = null; g.scene.traverse(o => { if (o.name === n && (o as THREE.Mesh).isMesh) r = o as THREE.Mesh }); return r as unknown as THREE.Mesh }
-    const bc = mesh('body').geometry.getAttribute('color'), ac = mesh('aura').geometry.getAttribute('color')
+    const srcs = (RIG.parts ?? ['body']).map(n => mesh(n).geometry.getAttribute('color')), ac = mesh('aura').geometry.getAttribute('color')
     const keyOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number) => [a.getX(i), a.getY(i), a.getZ(i)].map(x => Math.round(x * 255)).join()
-    const body = new Set<string>(); for (let i = 0; i < bc.count; i++) body.add(keyOf(bc, i))
-    let foreign = 0; for (let i = 0; i < ac.count; i++) if (!body.has(keyOf(ac, i))) foreign++
-    ok(foreign === 0, `the copies wear HER colours: every copy vertex colour is one of her body's (${foreign} of ${ac.count} not)`)
-    const mean = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => [0, 1, 2].map(c => { let t = 0; for (let i = 0; i < a.count; i++) t += a.getComponent(i, c); return t / a.count })
-    const mb = mean(bc), ma = mean(ac), d = Math.max(...mb.map((x, i) => Math.abs(x - ma[i])))
+    const body = new Set<string>(); for (const bc of srcs) for (let i = 0; i < bc.count; i++) body.add(keyOf(bc, i))
+    let foreign = 0; for (let i = 0; i < NCV; i++) if (!body.has(keyOf(ac, i))) foreign++
+    ok(NCV <= ac.count && foreign === 0, `the copies wear HER colours: every copy vertex colour is one of her ${(RIG.parts ?? ['body']).join(' / ')}'s (${foreign} of ${NCV} not)`)
+    const mean = (as: (THREE.BufferAttribute | THREE.InterleavedBufferAttribute)[], n?: number) => [0, 1, 2].map(c => { let t = 0, k = 0; for (const a of as) for (let i = 0; i < (n ?? a.count); i++, k++) t += a.getComponent(i, c); return t / k })
+    const mb = mean(srcs), ma = mean([ac], NCV), d = Math.max(...mb.map((x, i) => Math.abs(x - ma[i])))
     ok(d < 0.06, `the copies' mean colour = her body's (rgb ${ma.map(x => x.toFixed(2))} vs ${mb.map(x => x.toFixed(2))}, max diff ${d.toFixed(3)})`)
   }
-  const T = idle.duration
-  ok(Math.abs(vc.duration - T) < 1e-3, `idle_copies = one idle loop (${vc.duration.toFixed(3)} s vs idle ${T.toFixed(3)} s)`)
+  const T = idle.duration, L = RIG.loops
+  ok(Math.abs(vc.duration - L * T) < 1e-3, `idle_copies = ${L} idle loop(s) (${vc.duration.toFixed(3)} s vs idle ${T.toFixed(3)} s)`)
   for (const c of ['walk', 'run', 'idle', 'sit', 'lie']) ok(!g.animations.find(a => a.name === c)!.tracks.some(t => /^b_e\d_/.test(t.name)), `${c}: no copy track (the copies are an idle move only)`)
   const b = makeRigBody(g, look.rig!, { skin: m, glow: m, halo: m, eye: m }, look.glow!.part)
-  const roots = KS.map(k => b.bones.find(x => x.name === `b_e${k}_root`)!), cpaw = KS.map(k => b.bones.find(x => x.name === `b_e${k}_${RIG.cpaw}`)!)
+  const roots = KS.map(k => b.bones.find(x => x.name === `b_e${k}_root`)!), cen = KS.map(k => b.bones.find(x => x.name === `b_e${k}_${RIG.centre ?? 'root'}`)!), cpaw = KS.map(k => b.bones.find(x => x.name === `b_e${k}_${RIG.cpaw}`)!)
   const paws = b.bones.filter(x => RIG.paws.test(x.name)), headB = b.bones.find(x => x.name === 'b_head')!
-  ok(roots.every(Boolean) && cpaw.every(Boolean) && paws.length === 4 && NC === (name === 'croakavis' ? 1 : 2) && !b.bones.some(x => x.name === `b_e${NC}_root`), `${NC} copy skeleton(s) (b_e<k>_*) + her four paws (${roots.filter(Boolean).length}, ${paws.length})`)
+  ok(roots.every(Boolean) && cpaw.every(Boolean) && paws.length === 4 && NC === RIG.nc && !b.bones.some(x => x.name === `b_e${NC}_root`), `${NC} copy skeleton(s) (b_e<k>_*) + her four paws (${roots.filter(Boolean).length}, ${paws.length})`)
   const aura = b.meshes[look.glow!.part]!, nA = aura.geometry.getAttribute('position').count, nB = b.meshes.body.geometry.getAttribute('position').count
-  ok(nA === NC * NV, `aura = the copies (${nA} verts = ${NC} x ${NV})`)
+  const NL = (meta.lamp_verts ?? 0) as number
+  ok(nA === NC * NV + NL, `aura = the copies${NL ? ' + her lamp' : ''} (${nA} verts = ${NC} x ${NV}${NL ? ` + ${NL}` : ''})`)
   const s = new THREE.Vector3(), v = new THREE.Vector3(), inv = new THREE.Matrix4(), dt = 1 / 30, o = { look: 0, sniff: 0, tilt: 0 }
-  type Row = { t: number; sc: number[]; idle: string; jump: number; low: number; r: number[]; cp: number[]; paws: THREE.Vector3[]; head: THREE.Quaternion; body: THREE.Vector3[]; near: number }
+  type Row = { blow: number; t: number; sc: number[]; idle: string; jump: number; low: number; r: number[]; cp: number[]; cq: THREE.Quaternion[]; paws: THREE.Vector3[]; head: THREE.Quaternion; body: THREE.Vector3[]; near: number }
   const rows: Row[] = [], prev: THREE.Vector3[] = []
   const bodyBox = new THREE.Box3()
-  for (let k = 0; k * dt < 5 * T + 0.2; k++) {
+  for (let k = 0; k * dt < (4 + L) * T + 0.2; k++) {
     b.step(dt, 'idle', 0, 1, o); b.root.updateMatrixWorld(true); inv.copy(b.root.matrixWorld).invert()
-    const sc = roots.map(r => r.getWorldScale(s).x), r = roots.map(x => { x.getWorldPosition(v).applyMatrix4(inv); return Math.hypot(v.x, v.z - ZC) })
-    const cp = cpaw.map(x => x.getWorldPosition(v).applyMatrix4(inv).y)
+    const sc = roots.map(r => r.getWorldScale(s).x), r = cen.map(x => { x.getWorldPosition(v).applyMatrix4(inv); return Math.hypot(v.x, v.z - ZC) })
+    const cp = cpaw.map(x => x.getWorldPosition(v).applyMatrix4(inv).y), cq = cpaw.map(x => x.quaternion.clone())
     let low = 9, near = 9; bodyBox.makeEmpty(); const body: THREE.Vector3[] = []; let jump = 0
     for (let i = 0, j = 0; i < nB; i += 97, j++) { b.at('body', i, v).applyMatrix4(inv); body.push(v.clone()); bodyBox.expandByPoint(v); if (prev[j]) jump = Math.max(jump, v.distanceTo(prev[j])); prev[j] = v.clone() }
     for (let c = 0; c < NC; c++) { if (sc[c] < 0.97 * S) continue
       for (let i = c * NV; i < (c + 1) * NV; i++) { b.at('aura', i, v).applyMatrix4(inv); low = Math.min(low, v.y); near = Math.min(near, bodyBox.distanceToPoint(v)) } }
-    rows.push({ t: (k + 1) * dt, sc, idle: (b.state() as { idle?: string }).idle ?? '?', jump, low, r, cp, near,
+    rows.push({ t: (k + 1) * dt, sc, idle: (b.state() as { idle?: string }).idle ?? '?', jump, low, r, cp, cq, near, blow: bodyBox.min.y,
       paws: paws.map(p => p.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv)), head: headB.getWorldQuaternion(new THREE.Quaternion()), body })
   }
-  // loops: idle 0..T, idle T..2T, idle_copies 2T..3T, idle 3T..5T
+  // loops: idle 0..T, idle T..2T, idle_copies 2T..(2+L)T, idle (2+L)T..(4+L)T
   const inSpan = (a: number, c: number) => rows.filter(r => r.t > a + 0.1 && r.t < c - 0.1)
-  const plainA = inSpan(0, 2 * T), vr = inSpan(2 * T, 3 * T), plainB = inSpan(3 * T, 5 * T), mx = (r: Row) => Math.max(...r.sc)
+  const plainA = inSpan(0, 2 * T), vr = inSpan(2 * T, (2 + L) * T), plainB = inSpan((2 + L) * T, (4 + L) * T), mx = (r: Row) => Math.max(...r.sc)
   ok(plainA.every(r => mx(r) < 0.01 && r.idle === 'idle'), `loops 1 + 2: the plain idle, copies away (max scale ${Math.max(...plainA.map(mx)).toFixed(4)})`)
   ok(vr.every(r => r.idle === 'idle_copies'), `loop 3: idle_copies plays its whole loop (${vr.filter(r => r.idle !== 'idle_copies').length} frames not)`)
   const out = vr.filter(r => mx(r) > 0.8 * S).length / vr.length
@@ -81,44 +90,49 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   for (const c of KS) {
     const f = vr.filter(r => r.sc[c] > 0.97 * S)
     ok(f.length > 20 && Math.min(...f.map(r => r.r[c])) > 0.7, `copy ${c} runs ROUND her, clear of her middle (nearest ${Math.min(...f.map(r => r.r[c])).toFixed(2)} glb from her centre)`)
-    const ys = f.map(r => r.cp[c]); ok(Math.max(...ys) - Math.min(...ys) > 0.04, `copy ${c} RUNS: its front paw lifts and lands (${(Math.max(...ys) - Math.min(...ys)).toFixed(3)} glb)`)
+    if (RIG.hover) { const qs = f.map(r => r.cq[c]), sw = Math.max(...qs.map(q => Math.max(...qs.map(p => q.angleTo(p))))); ok(sw > 0.5, `copy ${c} FLIES: its fore wing beats (${sw.toFixed(2)} rad swing)`) }
+    else { const ys = f.map(r => r.cp[c]); ok(Math.max(...ys) - Math.min(...ys) > 0.04, `copy ${c} RUNS: its front paw lifts and lands (${(Math.max(...ys) - Math.min(...ys)).toFixed(3)} glb)`) }
     const shown = vr.filter(r => r.sc[c] > 0.01), first = shown[0], last = shown[shown.length - 1]
     ok(!!first && !!last && first.r[c] < 0.5 && last.r[c] < 0.5, `copy ${c} peels out of her and fades back INTO her (from ${first?.r[c].toFixed(2)}, ends ${last?.r[c].toFixed(2)} glb from her centre)`)
   }
-  const low = Math.min(...full.map(r => r.low))
-  ok(low > -0.0015 && low < 0.04, `the copies run ON the ground, not through it (lowest copy vertex ${(low * 1000).toFixed(1)} mm glb)`)
+  const low = Math.min(...full.map(r => r.low)), herLow = Math.min(...plainA.map(r => r.blow))
+  if (RIG.hover) ok(low > herLow - 0.2 && low < herLow + 0.3, `the copies FLY level with her (lowest copy vertex ${low.toFixed(3)} glb vs her body's ${herLow.toFixed(3)})`)
+  else ok(low > -0.0015 && low < 0.04, `the copies run ON the ground, not through it (lowest copy vertex ${(low * 1000).toFixed(1)} mm glb)`)
   ok(Math.min(...full.map(r => r.near)) > 0.02, `the copies never run through her (2 cm clear) (nearest copy vertex to her body box ${Math.min(...full.map(r => r.near)).toFixed(3)} glb)`)
   // her body vs the plain idle at the same phase
   const at = (t: number) => rows.reduce((a, r) => Math.abs(r.t - t) < Math.abs(a.t - t) ? r : a)
-  const dev = (vt: number) => { const a = at(2 * T + vt), c = at(T + vt); return Math.max(...a.body.map((p, i) => p.distanceTo(c.body[i]))) }
+  // vs the plain idle's 2nd loop at her phase (the 1st loop fades in from rest)
+  const dev = (vt: number) => { const a = at(2 * T + vt), c = at(T + vt % T); return Math.max(...a.body.map((p, i) => p.distanceTo(c.body[i]))) }
   const outside = RIG.outside.map(dev), inside = RIG.inside.map(dev)
-  ok(Math.max(...outside) < 0.004, `outside the pose window her body = the plain idle (max ${(Math.max(...outside) * 1000).toFixed(2)} mm glb)`)
+  ok(Math.max(...outside) < 0.004, `outside the pose window her body = the plain idle (max ${(Math.max(...outside) * 1000).toFixed(2)} mm glb; at ${RIG.outside} s: ${outside.map(x => (x * 1000).toFixed(1))})`)
   ok(Math.min(...inside) > 0.03, `while they run she is POSED (head follows them), not the idle (min body move vs idle ${Math.min(...inside).toFixed(3)} glb)`)
-  const hd = RIG.head.map(t => at(2 * T + t).head.angleTo(at(T + t).head)); ok(Math.max(...hd) > 0.3, `her head turns to the copies (max head turn vs idle ${Math.max(...hd).toFixed(2)} rad)`)
-  const pd = Math.max(...vr.map(r => { const c = at(r.t - T); return Math.max(...r.paws.map((p, i) => p.distanceTo(c.paws[i]))) }))
+  const hd = RIG.head.map(t => at(2 * T + t).head.angleTo(at(T + t % T).head)); ok(Math.max(...hd) > 0.3, `her head turns to the copies (max head turn vs idle ${Math.max(...hd).toFixed(2)} rad)`)
+  const pd = Math.max(...vr.map(r => { const c = at(r.t - L * T); return Math.max(...r.paws.map((p, i) => p.distanceTo(c.paws[i]))) }))
   ok(pd < 0.001, `her paws stay planted: every paw = the plain idle's the whole loop (max ${(pd * 1000).toFixed(3)} mm glb)`)
-  const med = [...rows.map(r => r.jump)].sort((a, c) => a - c)[rows.length >> 1], seam = rows.filter(r => [2, 3].some(l => Math.abs(r.t - l * T) < 2.5 * dt)).map(r => r.jump)
+  const med = [...rows.map(r => r.jump)].sort((a, c) => a - c)[rows.length >> 1], seam = rows.filter(r => [2, 2 + L].some(l => Math.abs(r.t - l * T) < 2.5 * dt)).map(r => r.jump)
   ok(Math.max(...seam) < Math.max(4 * med, 0.004), `the swaps at the seams do not pop (max per-frame body move there ${Math.max(...seam).toFixed(4)} glb, median ${med.toFixed(4)})`)
   ok(WIN.length === 2, 'pose window read from the build metrics')
   { // M314 copydip (11-30): the 30 fps rows above sit ON the clip's keys and only count full-size copies; the dense probe found the copies
     // dipping 12-17 mm under the floor BETWEEN keys and while a copy grows. Step on, 240 samples per loop (dt T/240, off the 1/30 grid most of
     // the time), through her next idle_copies loop, and test EVERY copy vertex whatever its size.
     const dd = T / 240; let seen = 0, lo = 9, lt = 0, under = 0
-    for (let k = 0; k * dd < 4 * T && !(seen && (b.state() as { idle?: string }).idle !== 'idle_copies'); k++) {
+    for (let k = 0; k * dd < (3 + L) * T && !(seen && (b.state() as { idle?: string }).idle !== 'idle_copies'); k++) {
       b.step(dd, 'idle', 0, 1, o); if ((b.state() as { idle?: string }).idle !== 'idle_copies') continue
       seen++; b.root.updateMatrixWorld(true); inv.copy(b.root.matrixWorld).invert(); let fl = 9
-      for (let i = 0; i < nA; i++) fl = Math.min(fl, b.at('aura', i, v).applyMatrix4(inv).y)
+      for (let i = 0; i < NCV; i++) fl = Math.min(fl, b.at('aura', i, v).applyMatrix4(inv).y)
       if (fl < -0.0015) under++
       if (fl < lo) { lo = fl; lt = seen * dd }
     }
-    ok(seen > 200, `dense pass: saw her next idle_copies loop (${seen} samples)`)
-    ok(lo >= -0.0015, `between keys and while they grow the copies stay ON the ground (lowest copy vertex ${(lo * 1000).toFixed(2)} mm glb at ${lt.toFixed(2)} s, ${under}/${seen} samples under -1.5 mm)`)
+    ok(seen > 200 * L, `dense pass: saw her next idle_copies loop (${seen} samples)`)
+    if (RIG.hover) ok(lo > herLow - 0.2, `between keys and while they grow the copies stay up level with her (lowest copy vertex ${lo.toFixed(3)} glb at ${lt.toFixed(2)} s, her body ${herLow.toFixed(3)})`)
+    else ok(lo >= -0.0015, `between keys and while they grow the copies stay ON the ground (lowest copy vertex ${(lo * 1000).toFixed(2)} mm glb at ${lt.toFixed(2)} s, ${under}/${seen} samples under -1.5 mm)`)
   }
   b.step(dt, 'walk', 0.02, 1, o); b.root.updateMatrixWorld(true); ok(Math.max(...roots.map(r => r.getWorldScale(s).x)) < 0.01, 'walk after a variant: copies away')
   { // hub 11-30: Vulnoris's walk dipped her body 1.66 mm under the floor (878eaa04, m244 bound -1.5 mm): the tool's WALK_LIFT; every one of the four checked, densely (1/8 pace)
     const mv = look.rig!.clipV.walk * dt / 8; let wl = 9
     for (let k = 0; k < 170; k++) { b.step(dt, 'walk', mv, 1, o); if (k < 30) continue; b.root.updateMatrixWorld(true); inv.copy(b.root.matrixWorld).invert(); for (let i = 0; i < nB; i++) wl = Math.min(wl, b.at('body', i, v).applyMatrix4(inv).y) }
-    ok(wl >= -0.0015 && wl < 0.01, `her walk keeps her body ON the floor, not through it (lowest body vertex ${(wl * 1000).toFixed(2)} mm glb over 140 frames at 1/8 pace)`)
+    if (RIG.hover) ok(wl > 1.0, `her walk keeps her in the air (lowest body vertex ${wl.toFixed(3)} glb)`)
+    else ok(wl >= -0.0015 && wl < 0.01, `her walk keeps her body ON the floor, not through it (lowest body vertex ${(wl * 1000).toFixed(2)} mm glb over 140 frames at 1/8 pace)`)
   }
   b.dispose(); next()
 }, e => { console.error(e); process.exit(1) })

@@ -1251,7 +1251,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   elhae: lumAwakened('elhae', '#fff0b0', 1.613, 3.139, { c: [-0.01, 2.15, 0.05], r: 1.5, min: [-0.89, 1.04, -0.66], max: [0.87, 3.26, 0.76] }),
   luminthar: lumAwakened('luminthar', '#cdeeff', 1.792, 3.286, { c: [0, 2.35, -0.01], r: 1.61, min: [-1.1, 1.3, -0.74], max: [1.1, 3.41, 0.72] }, 'storm', true),   // echo-strip 11-29: her forks below are gone from her body (her low is her body); M314: they come back in idle_forks (merged into her aura), crackling as energy (M250)
   lumicelle: lumAwakened('lumicelle', '#d4f0ff', 1.588, 3.356, { c: [0, 2.27, -0.04], r: 1.63, min: [-0.95, 1.06, -0.81], max: [0.95, 3.48, 0.72] }, 'storm'),
-  arcet: lumAwakened('arcet', '#dcf2ff', 2.067, 3.471, { c: [0, 2.64, -0.04], r: 1.37, min: [-0.79, 1.68, -0.8], max: [0.79, 3.59, 0.72] }, 'storm'),   // echo-strip 11-29: her two copies are gone (a move, prop-library-2026-11-29): culling = her alone
+  arcet: ghosted(lumAwakened('arcet', '#dcf2ff', 2.067, 3.471, { c: [0, 2.64, -0.04], r: 1.37, min: [-0.79, 1.68, -0.8], max: [0.79, 3.59, 0.72] }, 'storm')),   // echo-strip 11-29: her two copies are gone from her body (a move, prop-library-2026-11-29): culling = her alone; M314 12-12: they come back in idle_copies (two same-sized copies fly round her, a ghost of her; her lamp shares the aura, so it draws as the ghost too)
   lumiceth: lumAwakened('lumiceth', '#c8ecff', 1.626, 3.253, { c: [0, 2.23, -0.11], r: 1.46, min: [-0.63, 1.09, -0.94], max: [0.63, 3.37, 0.72] }, 'storm'),
   orebrak: lumDino('orebrak', '#ffb040'),
   lumoraya: lumDinoB('lumoraya', '#ffd070'),
