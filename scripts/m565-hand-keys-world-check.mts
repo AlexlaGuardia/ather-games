@@ -82,8 +82,11 @@ try {
       const P = C.prototype, tri = (mode: number, n: number) => mode === 4 ? n / 3 : mode === 5 || mode === 6 ? n - 2 : 0
       const sk = new WeakMap<object, boolean>(), up = P.useProgram
       P.useProgram = function (pr: any) { w.__glsProg = pr; return up.call(this, pr) }
+      // s3: per-draw attribution: which pass (a framebuffer bound = shadow / offscreen) x skinned x index count -> draws (leg() resets it)
+      const bf = P.bindFramebuffer; P.bindFramebuffer = function (t: number, fb: any) { if (t !== 0x8CA8) w.__glsFb = fb; return bf.call(this, t, fb) }
+      w.__glh = {}
       const skinned = (gl: any) => { const pr = w.__glsProg; if (!pr) return false; let v = sk.get(pr); if (v === undefined) { v = gl.getUniformLocation(pr, 'boneTexture') !== null; sk.set(pr, v) } return v }
-      const wrap = (k: string, f: (a: any[]) => number) => { const o = P[k]; if (!o) return; P[k] = function (...a: any[]) { w.__gls.calls++; w.__gls.tris += f(a); if (skinned(this)) w.__gls.skinned++; return o.apply(this, a) } }
+      const wrap = (k: string, f: (a: any[]) => number) => { const o = P[k]; if (!o) return; P[k] = function (...a: any[]) { w.__gls.calls++; w.__gls.tris += f(a); const sk1 = skinned(this); if (sk1) w.__gls.skinned++; const hk = `${w.__glsFb ? 'off' : 'main'}|${sk1 ? 'S' : '-'}|${k.includes('Instanced') ? 'i' : ''}${k.startsWith('drawArrays') ? a[2] : a[1]}`; w.__glh[hk] = (w.__glh[hk] ?? 0) + 1; return o.apply(this, a) } }
       wrap('drawElements', a => tri(a[0], a[1])); wrap('drawArrays', a => tri(a[0], a[2]))
       wrap('drawElementsInstanced', a => tri(a[0], a[1]) * a[4]); wrap('drawArraysInstanced', a => tri(a[0], a[2]) * a[3]) }
   })
@@ -118,11 +121,11 @@ try {
     ok(await poll(async () => (await Promise.all(fakes.map(f => clipOf(f.id)))).filter(c => c === 'run').length >= 2, 60000), `${tag}: they RUN (peer clips ${(await Promise.all(fakes.map(f => clipOf(f.id)))).join(',')})`)
   }
   /** a frame-cost leg: fps + calls + tris per frame, the own doll forced into 'run' (the 3 peers run on their own) */
-  const leg = (ms: number) => p.evaluate((ms: number) => new Promise<{ fps: number; calls: number; tris: number; skinned: number; clips: string[] }>(r => {
-    const w = window as any; let n = 0; const t0 = performance.now(), c0 = w.__gls.calls, tr0 = w.__gls.tris, s0 = w.__gls.skinned, clips = new Set<string>()
+  const leg = (ms: number) => p.evaluate((ms: number) => new Promise<{ fps: number; calls: number; tris: number; skinned: number; clips: string[]; h: Record<string, number> }>(r => {
+    const w = window as any; w.__glh = {}; let n = 0; const t0 = performance.now(), c0 = w.__gls.calls, tr0 = w.__gls.tris, s0 = w.__gls.skinned, clips = new Set<string>()
     const tick = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(tick) }; requestAnimationFrame(tick)
     const play = setInterval(() => { w.__keeperClips.play('run', 800); for (const v of Object.values(w.__keeperClips.all()) as any[]) clips.add(v.clip) }, 300)
-    setTimeout(() => { clearInterval(play); r({ fps: n / (ms / 1000), calls: (w.__gls.calls - c0) / Math.max(1, n), tris: (w.__gls.tris - tr0) / Math.max(1, n), skinned: (w.__gls.skinned - s0) / Math.max(1, n), clips: [...clips] }) }, ms)
+    setTimeout(() => { clearInterval(play); r({ fps: n / (ms / 1000), calls: (w.__gls.calls - c0) / Math.max(1, n), tris: (w.__gls.tris - tr0) / Math.max(1, n), skinned: (w.__gls.skinned - s0) / Math.max(1, n), clips: [...clips], h: Object.fromEntries(Object.entries(w.__glh as Record<string, number>).map(([k, v]) => [k, v / Math.max(1, n)])) }) }, ms)
   }), ms)
   const keys = () => ['me', ...fakes.map(f => f.id)]
 
@@ -162,13 +165,17 @@ try {
   // s2: let 3 frames RENDER with the swapped clip before the first sample (edesk 1212-132635: every keeper, the own doll too, missed
   // its first 2 samples at fade 1.00 = bones from frames drawn before the swap, ~0.6 s a frame there)
   await p.evaluate(() => new Promise<void>(r => { let n = 0; const f = () => (++n >= 3 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f) }))
+  // s3: the own doll's W never holds 'run' at the edesk's ~1.6 fps (its legs read clips idle,run), so the old 1.2 s re-force restarted the
+  // clip at t=0 before each sample: 8/14 samples mid-crossfade and the 6 settled ones all at the same phase (left curl 0.79 x6, edesk
+  // 1212-134256). Force 'run' for the WHOLE sample window (one force, no restarts): the same applyClipPose path, read across the cycle.
+  await p.evaluate(() => (window as any).__keeperClips.play('run', 60000))
   const samples: { k: string; clip: string | null; fade: number; h: H | null }[] = []
   for (let i = 0; i < 24; i++) {
     for (const k of keys()) samples.push({ k, clip: await clipOf(k), fade: await fadeOf(k), h: await hands(k) })
-    if (await clipOf('me') !== 'run') await p.evaluate(() => (window as any).__keeperClips.play('run', 1200))
+    if (await clipOf('me') !== 'run') await p.evaluate(() => (window as any).__keeperClips.play('run', 60000))
     await sleep(400)
   }
-  await p.keyboard.up('KeyW'); await p.keyboard.up('ShiftLeft')
+  await p.keyboard.up('KeyW'); await p.keyboard.up('ShiftLeft'); await p.evaluate(() => (window as any).__keeperClips.play('run', 0))
   const curled = (s: typeof samples[number]) => { const R = s.h?.['hand-r']; return !!R?.bones && R.bones['index-1'] > 20 && R.bones['middle-1'] > 20 && R.bones['flipper-1'] > 20 && R.r[0] > 0.3 }
   // s2 THE RULE (keeper-figure-view clipCurlFor): a gun hand keeps its GRIP (bones at the grip bake) under the key's curls, the key's
   // flip still turns it, and the gun turns with it (gunTurn = the gun's turn off the hand's, deg). Every free hand plays the curls.
@@ -200,6 +207,10 @@ try {
   clearInterval(follow)
   const f = (x: { fps: number; calls: number; tris: number; skinned: number }) => `${x.fps.toFixed(2)} fps · ${x.calls.toFixed(0)} calls (${x.skinned.toFixed(1)} skinned) · ${(x.tris / 1000).toFixed(1)}k tris /frame`
   console.log(`  3. four keepers running (own doll forced 'run' + 3 socket keepers):\n     before (rigid)  ${f(A)}  clips ${A.clips}\n     after (skinned) ${f(B)}  clips ${B.clips}\n     after, keyed run ${f(K)}\n     before again    ${f(A2)}  clips ${A2.clips}`)
+  // s3: where the draws went: per (pass | skinned | index count) draws per frame, after vs the before legs' max, every row that moved >= 0.5
+  const hk = new Set([...Object.keys(A.h), ...Object.keys(B.h), ...Object.keys(A2.h)])
+  const moved = [...hk].map(k => ({ k, a: Math.max(A.h[k] ?? 0, A2.h[k] ?? 0), a1: A.h[k] ?? 0, a2: A2.h[k] ?? 0, b: B.h[k] ?? 0 })).filter(x => Math.abs(x.b - x.a) >= 0.5 || Math.abs(x.a1 - x.a2) >= 0.5).sort((x, y) => (y.b - y.a) - (x.b - x.a))
+  console.log(`  3. draws per frame by pass|skinned|count (A / A2 / B):\n${moved.map(x => `     ${x.k.padEnd(22)} ${x.a1.toFixed(1)} / ${x.a2.toFixed(1)} / ${x.b.toFixed(1)}`).join('\n')}`)
   const spread = Math.abs(A.fps - A2.fps), lo = Math.min(A.fps, A2.fps)
   if (LEVER) ok(B.fps >= lo - Math.max(spread, 0.15 * lo), `3. skinned mitts' fps within noise of before (${B.fps.toFixed(2)} vs ${A.fps.toFixed(2)} / ${A2.fps.toFixed(2)})`)
   if (LEVER) ok(B.calls <= Math.max(A.calls, A2.calls) + 2, `3. draw calls per frame not up (${B.calls.toFixed(0)} vs ${A.calls.toFixed(0)} / ${A2.calls.toFixed(0)})`)
