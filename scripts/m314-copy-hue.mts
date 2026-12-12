@@ -17,6 +17,10 @@ import { mkdirSync } from 'fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const LAMP: Record<string, string> = { '73': '282' }   // the aura's lamp vertices after the copies (arcet-idle-copies.json lamp_verts)
 const MUT_GREY = process.argv.includes('--mutate-grey')
+// M314 12-12: Croakavis's copy also carries her LURE (the last 686 vertices of the copy, croakavis-idle-copies.json lure_verts, taken from her EYES
+// mesh, not her body): the hue band is HER BODY's, so it reads only the copy's body vertices; the lure has its own leg (row 93) below. With the lure
+// counted (23% of the copy's vertices on a thin stalk: most samples land on the backdrop) the band read 70% on prod.
+const LURE: Record<string, number> = { '93': 686 }
 // M314 s3 12-12: Arcet's copies are an afterimage TRAIL (each copy fainter than the one before: vertex alpha 1, 0.6). The frozen frame is her trail's
 // PEAK (clip t 2.0 s: both copies strung out behind her), and the saturation ratio reads the FIRST copy (the full ghost share the bound was derived
 // for); the second copy is in the hue band leg (its own share is 0.6 x that: a fainter copy, by design, not a grey one).
@@ -57,7 +61,7 @@ try {
   ok(s?.idle === 'idle_copies' && (s?.sc ?? 0) > 0.8, `idle_copies playing with a copy out at full size (scale ${s?.sc.toFixed(2)}) after ${((Date.now() - t0) / 1000).toFixed(0)} s`)
   if (MUT_GREY) await p.evaluate(() => { const m = (window as any).__spiritModel?.rigs?.get('gallery')?.body?.meshes?.aura?.material; if (m) { m.vertexColors = false; m.color.set('#8a8a8a'); m.emissive.set('#3a3a3a'); m.needsUpdate = true } })   // the mutation: grey copies
   // freeze her, then project: copy vertices (only the copy that is out) + body vertices, in canvas pixels
-  const pts = await p.evaluate(async (lamp: number, ft: number, sy: number) => { const w = window as any, r = w.__spiritModel?.rigs?.get('gallery')?.body; if (!r) return null
+  const pts = await p.evaluate(async (lamp: number, ft: number, sy: number, lure: number) => { const w = window as any, r = w.__spiritModel?.rigs?.get('gallery')?.body; if (!r) return null
     if (sy) r.root.rotation.y += sy
     r.mixer.timeScale = 0; if (ft >= 0) { const a = (r.mixer as any)._actions.find((x: any) => x.getClip().name === 'idle_copies'); if (a) { a.time = ft; r.mixer.update(0) } }
     await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res))); await new Promise(res => setTimeout(res, 400))
@@ -67,8 +71,9 @@ try {
     const proj = (part: string, step: number, keep: (i: number) => boolean) => { const m = r.meshes[part], n = m.geometry.getAttribute('position').count, res: number[][] = []
       for (let i = 0; i < n; i += step) { if (!keep(i)) continue; r.at(part, i, v); v.project(cam); if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1) res.push([v.x, v.y]) }; return res }
     const nA = (r.meshes.aura.geometry.getAttribute('position').count - lamp) / Math.max(1, out.length)   // 12-12: per copy (Croakavis #93 has ONE copy; the foxes two; Arcet's lamp after hers)
-    return { copy: proj('aura', 3, i => i < nA * out.length && out[Math.floor(i / nA)]), copy0: proj('aura', 3, i => i < nA && out[0]), body: proj('body', 7, () => true), out, box: w.__copyBox as { x: number; y: number; w: number; h: number } }
-  }, lamp, FREEZE[row] ?? -1, SIDE[row] ?? 0)
+    const bodyV = (i: number) => i % nA < nA - lure   // the copy's own body (not her lure, which comes from her eyes mesh)
+    return { copy: proj('aura', 3, i => i < nA * out.length && out[Math.floor(i / nA)] && bodyV(i)), copy0: proj('aura', 3, i => i < nA && out[0] && bodyV(i)), body: proj('body', 7, () => true), out, box: w.__copyBox as { x: number; y: number; w: number; h: number } }
+  }, lamp, FREEZE[row] ?? -1, SIDE[row] ?? 0, LURE[row] ?? 0)
   await sleep(300)
   const cb = pts?.box ?? box!; console.log('render canvas', JSON.stringify(cb), 'copy pts', pts?.copy.length, 'body pts', pts?.body.length)
   const png = await p.screenshot({ type: 'png', clip: { x: cb.x, y: cb.y, width: Math.min(cb.w, 1280 - cb.x), height: cb.h } }) as Buffer
