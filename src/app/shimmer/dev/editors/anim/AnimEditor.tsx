@@ -25,7 +25,7 @@ import { clipKey, clipU, cleanClip, MAX_P, MAX_R, fromKeeperClip, keyAt, sampleT
 import { CLIP_IDS, CLIP_LIMBS, KEEPER_CLIPS, restPose, type LimbKey } from '../../../open/shared/keeper-clips'
 import { buildKeeper } from '../../../open/shared/keeper-figure'
 import { mergeKeeper, disposeMergedKeeper } from '../../../open/shared/keeper-merge'
-import { applyClipPose } from '../../../open/shared/keeper-figure-view'
+import { applyClipPose, HAND_PROBE } from '../../../open/shared/keeper-figure-view'
 import { DEFAULT_LOOK } from '../../../open/shared/keeper-look'
 import { proportionsFor } from '../../../open/shared/keeper-proportions'
 import { rotWord } from '../../../open/shared/fp-hands-pose'   // M565 s1: a hand's turn sliders are labelled by what they do
@@ -58,8 +58,8 @@ function KeeperRig({ clock, clip, fp }: { clock: React.RefObject<AnimClock>; cli
   // (s1 put the eye on the ANIMATED head + 16 cm forward, pitched 0.35 rad down: it bobbed with every head key and looked at the chest.)
   useEffect(() => {
     onLayer(body.group, ONLY_ORBIT); fp.current.pos = [0, EYE_STAND, 0]; fp.current.pitch = 0
-    SCENE.root = body.group; SCENE.ready = true
-    return () => { SCENE.root = null; SCENE.ready = false; disposeMergedKeeper(body.group); body.group.clear() }
+    SCENE.root = body.group; SCENE.ready = true; HAND_PROBE.set('anim', body.group)   // M565 s1: __keeperClips.hands('anim')
+    return () => { SCENE.root = null; SCENE.ready = false; HAND_PROBE.delete('anim'); disposeMergedKeeper(body.group); body.group.clear() }
   }, [body, fp])
   const pose = useRef(restPose())
   useFrame(() => {
