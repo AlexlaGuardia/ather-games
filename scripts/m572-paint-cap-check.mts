@@ -15,7 +15,7 @@
 //   --mut-old-cap: the seed is trimmed to nothing and A expects the counter to read the OLD cap (goes red: proves the read is live)
 import puppeteer, { type Browser, type Page } from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
-import { GROUND_PAINT_MAX } from '../src/app/shimmer/open/ather/ground-paint'
+import { GROUND_PAINT_MAX, GP_CELL } from '../src/app/shimmer/open/ather/ground-paint'
 import { MockBuilderStore, closeSafely, realGet, storeHash, type Snap as MSnap } from './lib/mock-builder-store.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m572-s2-2026-12-12')
@@ -144,15 +144,22 @@ try {
   ok(ov.banner && ov.chip && !ov.overlap, `C. s2: the 'Paint full' banner and the settlement chip both show and do not overlap (chip ${ov.gap}px below)`)
   await ed.screenshot({ path: `${out}/c-at-cap-refused.png` })
   // s2: erase still works AT the cap, and the freed room takes paint again
-  ok(await click(ed, 'paint-erase'), 'C. s2: Eraser'); await sleep(300)
+  ok(await click(ed, 'paint-mode-path') && await click(ed, 'paint-path-erase'), 'C. s2: Paths mode, Eraser (Alex\'s 400 000 cells are all path paint, code 16)'); await sleep(300)
   const e0 = await nCells(ed)
-  await drag(ed, [0.20, 0.20], [0.55, 0.55])
+  // erase across real painted cells (path-only ones, so a path erase removes the whole key): the open tile's own paint
+  const o = await T(ed, 'origin') as { x: number; z: number }, sz = await T(ed, 'size') as { x: number; z: number }
+  const uv = Object.entries(gp0).filter(([, v]) => (v & 0xf0) && !(v & 0x0f)).map(([k]) => { const [i, j] = k.split('_').map(Number); return [((i + 0.5) * GP_CELL - (o.x - sz.x / 2)) / sz.x, ((j + 0.5) * GP_CELL - (o.z - sz.z / 2)) / sz.z] as [number, number] })
+    .filter(([u, v]) => u > 0.15 && u < 0.85 && v > 0.15 && v < 0.85)
+  const at = uv[Math.floor(uv.length / 2)]
+  console.log(`  ${uv.length} path-painted cells inside the tile; erasing across (${at?.map(n => n.toFixed(3)).join(', ')})`)
+  if (at) await drag(ed, [at[0] - 0.03, at[1]], [at[0] + 0.03, at[1]])
   const e1 = await nCells(ed)
   console.log(`  erase at the cap: ${e0} -> ${e1} cells (${e0 - e1} freed)`)
   ok(e0 === GROUND_PAINT_MAX && e1 < e0, `C. s2: ERASE works at the cap: ${e0} -> ${e1}`)
   const ce = await counter(ed); ok(!!ce && ce.n === e1 && ce.level !== 'full', `C. s2: the counter follows the erase: "${ce?.text}" (level ${ce?.level})`)
+  ok(!ce?.status, `C. s2: the 'Paint full' banner goes once an erase frees room ("${ce?.status.slice(0, 40)}")`)
   await ed.screenshot({ path: `${out}/d-erased-at-cap.png` })
-  ok(await click(ed, 'paint-sand'), 'C. s2: Sand again'); await sleep(300)
+  ok(await click(ed, 'paint-mode-terrain') && await click(ed, 'paint-sand'), 'C. s2: Terrain, Sand again'); await sleep(300)
   await drag(ed, [0.40, 0.45], [0.60, 0.45])
   const e2 = await nCells(ed)
   console.log(`  paint into the freed room: ${e1} -> ${e2} cells`)

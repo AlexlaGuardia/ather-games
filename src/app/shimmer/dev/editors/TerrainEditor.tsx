@@ -580,6 +580,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const gpCap = (d: GroundPaint) => {
     const c = capPaintDelta(edits.current[GPAINT_KEY] as GroundPaint | undefined, d, gpCount())
     if (c.refused) { setGpRefused(v => v + c.refused); setStatus(PAINT_FULL_MSG(c.n)) }
+    else if (c.n < GROUND_PAINT_MAX) setStatus(s => (s.startsWith('Paint full:') ? '' : s))   // M572 s2: an erase freed room, the banner goes
     return c
   }
   const gpSync = (n: number) => { gpN.current = { rev: tileRev(GPAINT_KEY), n } }
