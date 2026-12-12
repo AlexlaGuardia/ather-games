@@ -21,7 +21,7 @@ import { makeVoids, type IndexLike } from '../../open/ather/wilds-voids'
 import { paintVoids, cellKey, cellOf, VCELL, type VoidEdits } from '../../open/ather/void-edits'
 import { levelRoad, lineLength, resample, ROAD_DEFAULTS, ROAD_WIDTHS, ROAD_GRADES, ROAD_MIN_LEN } from '../../open/ather/road-level'   // M447 s1: the Build tool's Roads tab
 import { traceRoad, RELEVEL_REACH } from '../../open/ather/road-relevel'   // M456: re-level a painted road (click it)
-import { paintStroke, gpCell, gpKey, terrainOf, pathOf, GP_CELL, GP_TERRAIN, type GpMode, type GpTerrain, type GroundPaint } from '../../open/ather/ground-paint'   // M367 s1
+import { paintStroke, capPaintDelta, paintLevel, GROUND_PAINT_MAX, gpCell, gpKey, terrainOf, pathOf, GP_CELL, GP_TERRAIN, type GpMode, type GpTerrain, type GroundPaint } from '../../open/ather/ground-paint'   // M367 s1
 import { paintDistrict, dpCell, dpKey, dpCellPainter, DP_CELL, type DistrictPaint } from '../../open/ather/district-paint'   // M455 s2 (s3: a shade per district)
 import { BordersPanel, BORDERS_LABEL } from './borders-tool'   // M455 s2
 import { paintNodeZones, zoneCode, zoneOf, nzCell, nzKey, NZ_CELL, NZ_STEPS, FOREST_PER_CELL, CRYSTAL_PER_CELL, KIND_PER_CELL, NODE_KIND_ZONES, isKindZone, type NodeZoneType, type NodeKindZone } from '../../open/ather/node-zones'   // M86
@@ -74,7 +74,7 @@ import { settleMarks, settleMarksOverlay, withMarks, hereAt, hereLabel } from '.
 
 // ── BETA M83 p1 s1a: the editor works on the World Builder DRAFT (world/builder.ts), never on the live layer. Save + autosave write
 // the draft; PUBLISH makes it a version and puts it live; the history rolls back to any version. Players see nothing until Publish.
-interface BSnap { draft: Layer; draftAt: number | null; index: Index; state: 'unpublished changes' | 'matches live' }
+interface BSnap { draft: Layer; draftAt: number | null; index: Index; state: 'unpublished changes' | 'matches live'; /** M572: painted cells the route cut past GROUND_PAINT_MAX */ gpaintOver?: number }
 // M83 s2a: which map. The Wilds = its exported tiles (pick one, the 3x3 ring parses); the Glade = ONE virtual tile sampled from
 // its ground function (world/glade-builder.ts), so everything below works on it unchanged.
 // M83 s3: the Nyx continent = virtual 1 km tiles cut from its one exported region (world/nyx-builder.ts), on the Wilds' tile grid.
@@ -89,6 +89,17 @@ const GLADE_FOCUS = { x: -100, z: 110 }   // Fly opens over Greg's garden (the t
 /** the route's last refusal (M104: Publish refused, naming the zone a void edit seals) */
 const lastError = { msg: '' }
 const sigOf = (v: VoidEdits | undefined | null) => v ? Object.keys(v).sort().map(k => k + v[k]).join(',') : ''
+// BETA M572: the paint-cap words (placeholders for @lark) and the counter beside the Paint brush: n / max, amber near the cap, red at it
+const fmtN = (n: number) => n.toLocaleString('en-US')
+const PAINT_FULL_MSG = (n: number) => `Paint full: ${fmtN(n)} / ${fmtN(GROUND_PAINT_MAX)} cells. New paint is refused here; erase somewhere to free cells.`
+const PAINT_CUT_MSG = (over: number) => `Saved, but ${fmtN(over)} painted cells were past the ${fmtN(GROUND_PAINT_MAX)} cap and were NOT kept.`
+function PaintCount({ n, refused }: { n: number; refused: number }) {
+  const lv = paintLevel(n)
+  return <div className={`text-[11px] font-mono tabular-nums ${lv === 'full' ? 'text-red-400 font-bold' : lv === 'near' ? 'text-amber-300' : 'text-white/55'}`} data-testid="paint-count" data-level={lv} data-n={n}>
+    Paint cells {fmtN(n)} / {fmtN(GROUND_PAINT_MAX)}{lv === 'near' ? ' · nearly full' : ''}
+    {lv === 'full' && <div className="font-sans font-normal" data-testid="paint-full">Paint full. New paint is refused{refused ? ` (${fmtN(refused)} cells so far)` : ''}; erase somewhere to free cells.</div>}
+  </div>
+}
 async function builderCall(map: BuilderMap, body?: Record<string, unknown>): Promise<BSnap | null> {
   try {
     const r = body ? await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map, ...body }) })
@@ -562,6 +573,16 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const touchN = useRef(new Map<string, number>()), epoch = useRef(0)
   const tileRev = useCallback((n: string) => epoch.current * 1e6 + (touchN.current.get(n) ?? 0), [])
   const markDirty = (names: string[]) => { if (!names.length) return; for (const n of names) { dirtyRef.current.add(n); touchN.current.set(n, (touchN.current.get(n) ?? 0) + 1) } setDirty([...dirtyRef.current]) }
+  // BETA M572: the paint layer's cell count, recounted only when something other than a capped paint moved it (undo, load, epoch);
+  // every paint write goes through gpCap, so a new cell past GROUND_PAINT_MAX is refused out loud, never dropped later on Save
+  const gpN = useRef({ rev: -1, n: 0 }), [gpRefused, setGpRefused] = useState(0)
+  const gpCount = () => { const r = tileRev(GPAINT_KEY); if (gpN.current.rev !== r) gpN.current = { rev: r, n: Object.keys(edits.current[GPAINT_KEY] ?? {}).length }; return gpN.current.n }
+  const gpCap = (d: GroundPaint) => {
+    const c = capPaintDelta(edits.current[GPAINT_KEY] as GroundPaint | undefined, d, gpCount())
+    if (c.refused) { setGpRefused(v => v + c.refused); setStatus(PAINT_FULL_MSG(c.n)) }
+    return c
+  }
+  const gpSync = (n: number) => { gpN.current = { rev: tileRev(GPAINT_KEY), n } }
 
   // ── the brush ──
   const gpLast = useRef<{ x: number; z: number } | null>(null)   // M367 s3: the paint stroke's last dab
@@ -587,7 +608,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       if (!canPaint) return
       // M367 s3: sweep from the last dab to this one (a fast drag = one continuous stroke, not a dotted line of dabs)
       const a = gpLast.current ?? { x, z }; gpLast.current = { x, z }
-      markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintStroke(edits.current[GPAINT_KEY], a.x, a.z, x, z, o.radius, o.gpMode, gpCodeOf(o.gpMode, o.gpType, o.gpPath), o.gpDensity) }))
+      const c = gpCap(paintStroke(edits.current[GPAINT_KEY], a.x, a.z, x, z, o.radius, o.gpMode, gpCodeOf(o.gpMode, o.gpType, o.gpPath), o.gpDensity))   // M572
+      markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: c.d })); gpSync(c.n)
     } else if (o.brush === 'borders') {   // M455 s2: the Borders paint (a solid capsule from the last dab, like Paint's stroke)
       if (green || o.dpCode < 0) return
       const a = gpLast.current ?? { x, z }; gpLast.current = { x, z }
@@ -679,17 +701,19 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const o = opts.current, len = lineLength(pts)
     if (pts.length < 2 || len < ROAD_MIN_LEN) { setStatus(`Roads: drag a line (at least ${ROAD_MIN_LEN} m)`); redraw(); return }
     const d = levelRoad(heightAt, brushTiles(), edits.current, pts, { width: o.roadW, maxGrade: o.roadGrade })
-    let gp: GroundPaint | null = null
+    let gp: GroundPaint | null = null, gpN2 = -1, gpRef2 = 0
     if (canPaint && o.roadPaint) {
       const w: GroundPaint = { ...((edits.current[GPAINT_KEY] as GroundPaint | undefined) ?? {}) }; gp = {}
       for (let i = 1; i < pts.length; i++) { const dd = paintStroke(w, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], o.roadW / 2, 'path', 1, 1); for (const [k, v] of Object.entries(dd)) { gp[k] = v; if (v) w[k] = v; else delete w[k] } }
+      const c = gpCap(gp); gp = c.d; gpN2 = c.n; gpRef2 = c.refused   // M572: a road's path paint is capped like a dab
       if (!Object.keys(gp).length) gp = null
     }
     const nV = Object.values(d).reduce((a, m) => a + Object.keys(m).length, 0)
-    if (!nV && !gp) { setStatus(`Road ${Math.round(len)} m: the ground there is already level`); redraw(); return }
+    if (!nV && !gp) { if (!gpRef2) setStatus(`Road ${Math.round(len)} m: the ground there is already level`); redraw(); return }
     hist.current.begin(edits.current, [...Object.keys(d), ...(gp ? [GPAINT_KEY] : [])])
     const ch = mergeEdits(edits.current, d); if (gp) ch.push(...mergeEdits(edits.current, { [GPAINT_KEY]: gp }))
-    hist.current.commit(); markDirty(ch)
+    hist.current.commit(); markDirty(ch); if (gpN2 >= 0) gpSync(gpN2)
+    if (gpRef2) { setRev(r => r + 1); return }   // M572: the 'paint full' status stays up
     setStatus(`Road ${Math.round(len)} m: ${nV} ground points levelled${gp ? ', path painted' : ''} (Ctrl+Z undoes it)`); setRev(r => r + 1)
   }
   // M456 (Alex 12-05 "the road tool made stairs"): re-level the PAINTED road through a click with the fixed leveller (road-relevel.ts
@@ -782,7 +806,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const b = await builderCall(map, { action: 'draft', layer: layerOf() })
     if (b) { for (const n of names) dirtyRef.current.delete(n); setSnapB(b); setSavedAt(b.draftAt ?? Date.now()) }
     setDirty([...dirtyRef.current])
-    setStatus(b ? (auto ? '' : 'draft saved · players see it after Publish') : 'save FAILED (nothing written; try again)')
+    setStatus(b?.gpaintOver ? PAINT_CUT_MSG(b.gpaintOver) : b ? (auto ? '' : 'draft saved · players see it after Publish') : 'save FAILED (nothing written; try again)')   // M572: a cut is never silent
     return !!b
   }, [map])
   const publish = useCallback(async (msg?: string): Promise<boolean> => {
@@ -945,10 +969,12 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       paintStroke: (lx: number, lz: number, r: number, mode: GpMode, code: number, density = 1, tx?: number, tz?: number) => {   // s3: + an optional segment end
         const b = B(); if (!b || !canPaint) return false
         hist.current.begin(edits.current, allKeys())
-        markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintStroke(edits.current[GPAINT_KEY], b.ox + lx, b.oz + lz, b.ox + (tx ?? lx), b.oz + (tz ?? lz), r, mode, code, density) }))
-        hist.current.commit(); setRev(v => v + 1); return true
+        const c = gpCap(paintStroke(edits.current[GPAINT_KEY], b.ox + lx, b.oz + lz, b.ox + (tx ?? lx), b.oz + (tz ?? lz), r, mode, code, density))   // M572
+        markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: c.d })); gpSync(c.n)
+        hist.current.commit(); setRev(v => v + 1); return !c.refused
       },
       paintCells: () => ({ ...(edits.current[GPAINT_KEY] ?? {}) }),
+      paintCount: () => gpCount(),   // M572
       /** M455 s2: the Borders paint: a stroke between WORLD points (code 0 = eraser), one undo step; its cells; the overlay toggle */
       borderStroke: (x0: number, z0: number, x1: number, z1: number, r: number, code: number) => {
         if (green) return false
@@ -1027,6 +1053,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
                 <button className={`${btn} ${showDp ? on : off}`} onClick={() => setShowDp(v => !v)} data-testid="fly-borders-toggle" title={BORDERS_LABEL.toggleTip}>{BORDERS_LABEL.toggle}</button>
                 <button className={`${btn} ${off}`} onClick={() => setFull(false)} data-testid="fly-exit" title="Leave fullscreen (Esc)">Exit (Esc)</button>
               </div>
+              {brush === 'paint' && canPaint && <div className="w-fit rounded bg-black/70 border border-white/10 px-2 py-1"><PaintCount n={gpCount()} refused={gpRefused} /></div>}
               <div className="w-fit rounded bg-black/70 border border-white/10 px-2 py-1 text-[11px] font-mono text-white/60 tabular-nums">
                 {dirty.length ? 'unsaved, autosave soon' : savedAgo(savedAt, Date.now())} · WASD · Space/C · Shift fast · wheel · T top-down · {lockLook ? (locked ? 'left sculpt at the crosshair · Esc frees the mouse' : 'click to lock the mouse') : 'right-drag look · left-drag sculpt'}
               </div>
@@ -1172,6 +1199,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             </div> : <div className="flex flex-wrap gap-1" data-testid="paint-paths">
               {(['path', 'erase'] as const).map(t => <button key={t} className={`${btn} ${gpPath === t ? on : off}`} onClick={() => setGpPath(t)} data-testid={`paint-path-${t}`}>{t === 'path' && <span className="inline-block w-2 h-2 rounded-sm mr-1 align-middle" style={{ background: `rgb(${GP_PATH_RGB})` }} />}{t === 'path' ? 'Path' : 'Eraser'}</button>)}
             </div>}
+            <PaintCount n={gpCount()} refused={gpRefused} />
             <label className="flex items-center gap-2 text-[11px] text-white/55">Spray <input type="range" min={0.1} max={1} step={0.05} value={gpDensity} onChange={e => setGpDensity(+e.target.value)} data-testid="paint-density" /> {Math.round(gpDensity * 100)}%</label>
             <div className="text-[11px] text-white/45">{gpMode === 'terrain' ? 'Terrain paints which ground a spot wears; paths stay as they are.' : 'Paths paints the path layer; the ground under it stays as it is.'} Eraser = back to the map's own ground. Shows in the game with the comic ground on, after Publish.</div>
           </div>}

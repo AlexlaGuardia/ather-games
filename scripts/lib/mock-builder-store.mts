@@ -11,6 +11,7 @@
 import type { Page, HTTPRequest } from 'puppeteer-core'
 import { createHash } from 'node:crypto'
 import { planPublish, planRollback, draftState, cleanLayer, type Layer, type Index, type Plan } from '../../src/app/shimmer/world/builder'
+import { groundPaintOver } from '../../src/app/shimmer/open/ather/ground-paint'
 
 export interface Snap { map: string; draft: Layer; draftAt: number | null; live: Layer; index: Index; state: string }
 interface MapState { draft: Layer; draftAt: number | null; live: Layer; index: Index; versions: Map<number, Layer> }
@@ -59,7 +60,8 @@ export class MockBuilderStore {
       const s = this.maps.get(m)!, at = new Date().toISOString()
       if (b.action === 'draft') {
         const l = cleanLayer(b.layer); s.draft = this.opts.onDraft ? this.opts.onDraft(l) : l; s.draftAt = Date.now()
-        return { kind: 'respond', status: 200, body: { ok: true, ...this.snapshot(m) } }
+        const over = groundPaintOver(b.layer)   // M572: the route's report of paint cut at the cap, mirrored
+        return { kind: 'respond', status: 200, body: { ok: true, ...this.snapshot(m), ...(over ? { gpaintOver: over } : {}) } }
       }
       if (b.action === 'publish') {
         this.run(m, planPublish(s.index, s.draft, s.live, at, b.note))

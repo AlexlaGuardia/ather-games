@@ -14,7 +14,16 @@ export const GP_TERRAIN = ['light', 'mid', 'dark', 'loam', 'soil', 'sand', 'ston
 export type GpTerrain = typeof GP_TERRAIN[number]
 export const GP_PATHS = ['path'] as const
 export type GpMode = 'terrain' | 'path'
-export const GROUND_PAINT_MAX = 400_000
+/** the most painted cells a layer keeps. BETA M572 (Alex 12-12 "raise the cap + warn"): 400 000 -> 1 000 000 (4 km2 of 2 m cells).
+ *  Measured on a copy of Alex's real ather2 draft (400k cells, 7.0 MB) grown to 1M: layer 15.4 MB raw / 2.5 MB gzip; server save
+ *  (parse + cleanLayer + stringify) ~1.7 s vs ~0.8 s; game load (parse + clean + texture) ~2.1 s vs ~0.8 s; the texture keeps one
+ *  texel a cell (2513 x 1467, under GP_TEX_TEXELS). 1.5M doubles that again (22 MB, ~3.5 s), so 1M. Every reader caps here
+ *  (cleanGroundPaint), the editor's brush refuses past it (capPaintDelta) and the save route reports any cut (groundPaintOver). */
+export const GROUND_PAINT_MAX = 1_000_000
+/** the editor's counter turns to a warning at this share of the cap */
+export const GROUND_PAINT_WARN = 0.9
+export type PaintLevel = 'ok' | 'near' | 'full'
+export const paintLevel = (n: number, max = GROUND_PAINT_MAX): PaintLevel => n >= max ? 'full' : n >= max * GROUND_PAINT_WARN ? 'near' : 'ok'
 /** the texture the game builds is at most this many texels a side (the game is desktop only, M305: every desktop WebGL2 GPU takes
  *  4096; Alex's UHD 630 takes 16384) ... */
 export const GP_TEX_MAX = 4096
@@ -110,7 +119,32 @@ export function cleanGroundPaint(j: unknown): GroundPaint {
   }
   return out
 }
-export const groundPaintCanon = (m: GroundPaint | undefined) => Object.keys(m ?? {}).sort().map(k => [k, m![k]])
+/** BETA M572: how many VALID painted cells `j.gpaint` holds past the cap (what cleanGroundPaint would cut); 0 = nothing lost. The
+ *  save route reports it, so a cut is never silent. */
+export function groundPaintOver(j: unknown, max = GROUND_PAINT_MAX): number {
+  const raw = (j as { gpaint?: unknown } | null)?.gpaint
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 0
+  let n = 0
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (KEY.test(k) && isGpCode(v)) n++
+  return Math.max(0, n - max)
+}
+
+/** BETA M572: a paint delta (paintStroke's) limited to the cap, given `n` = the cells painted now. Erasing and repainting a cell
+ *  that is already painted always go through; a NEW cell goes through only while the layer is under `max`. Returns the delta to
+ *  merge, the count after it and how many new cells were refused (the editor shows that, never drops paint silently). */
+export function capPaintDelta(cur: GroundPaint | undefined, d: GroundPaint, n: number, max = GROUND_PAINT_MAX): { d: GroundPaint; n: number; refused: number } {
+  const out: GroundPaint = {}
+  let refused = 0
+  for (const [k, v] of Object.entries(d)) {
+    const had = !!cur?.[k]
+    if (!v) { out[k] = 0; if (had) n--; continue }
+    if (had) { out[k] = v; continue }
+    if (n >= max) { refused++; continue }
+    out[k] = v; n++
+  }
+  return { d: out, n, refused }
+}
+export const groundPaintCanon =(m: GroundPaint | undefined) => Object.keys(m ?? {}).sort().map(k => [k, m![k]])
 
 /** the layer as a texture's bytes: RGBA over the painted cells' bounding box, one texel a cell (k x k cells a texel past the caps,
  *  gpTexScale; `cell` = the texel's metres), R = terrain code, G = path code. x0 / z0 = the box's world corner, w / h in texels.

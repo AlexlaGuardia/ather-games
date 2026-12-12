@@ -14,6 +14,7 @@ import { safeWriteFile as writeFile } from '../lib/backup'
 import { voidGuard, isGuardMap, GUARD_DIRS } from '../world/void-guard'
 import { withGlade, SEASON, type Network } from '../open/ather/network'
 import type { IndexLike } from '../open/ather/wilds-voids'
+import { groundPaintOver } from '../open/ather/ground-paint'   // M572
 import { isBuilderMap, cleanLayer, cleanIndex, planPublish, planRollback, versionFile, draftState, EMPTY_LAYER, type BuilderMap, type Layer, type Index, type Plan } from '../world/builder'
 
 export const dynamic = 'force-dynamic'
@@ -83,7 +84,8 @@ export async function POST(req: NextRequest) {
       if (body.action === 'draft') {
         if (!body.layer || typeof body.layer !== 'object') return NextResponse.json({ error: 'expected layer' }, { status: 400 })
         await put(draftPath(m), cleanLayer(body.layer))
-        return NextResponse.json({ ok: true, ...(await snapshot(m)) })
+        const over = groundPaintOver(body.layer)   // M572: paint past GROUND_PAINT_MAX is cut by cleanLayer: say so, never silently
+        return NextResponse.json({ ok: true, ...(await snapshot(m)), ...(over ? { gpaintOver: over } : {}) })
       }
       if (body.action === 'publish') {
         const [d, live, index] = await Promise.all([readDraft(m), readLive(m), readIndex(m)])
