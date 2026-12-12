@@ -223,6 +223,25 @@ try {
   // ── the walk
   const GW = () => p.evaluate(() => { const w = (window as any).__gwalk, g = (window as any).__greg; return { started: !!w?.started, on: !!w?.on, said: (w?.said ?? []).map((x: any) => x.id) as string[], greg: g ? { x: g.x, z: g.z, action: g.action, walk: g.walk } : null } })
   const chat = () => p.evaluate(() => document.body.innerText) as Promise<string>
+  // M554 c (12-12b stay-beside): the in-page game times Bonn is heard (__gwalk.was: sent goes false) and the walk goes off, and where
+  // Greg stood when she was heard; then he must walk AWAY from her (home), not stand at her shoulder for good
+  const armLeave = () => p.evaluate(() => { const w = window as any; const r: any = w.__m554leave = { heardAt: null, offAt: null, gAt: null }
+    const id = setInterval(() => { const gc = w.__gameClock?.().t ?? 0, gw = w.__gwalk, g = w.__greg
+      if (r.heardAt === null && gw && gw.was === false) { r.heardAt = gc; r.gAt = g ? { x: g.x, z: g.z } : null }
+      if (r.offAt === null && gw && !gw.on) r.offAt = gc
+      if (r.heardAt !== null && r.offAt !== null) clearInterval(id) }, 100) })
+  const leaves = async (tag: string, LEAVE_S = 20, AWAY_M = 2) => {
+    const b = gladeKeepers().find(k => k.id === 'bonn')!
+    const hd = await waitFor(clk, async () => (await p.evaluate(() => (window as any).__m554leave?.heardAt ?? null)) !== null, { gameS: 10, capRealS: 300 })
+    const r = await p.evaluate(() => (window as any).__m554leave) as { heardAt: number | null; offAt: number | null; gAt: { x: number; z: number } | null }
+    ok(hd.ok && r.heardAt !== null, `${tag}: Bonn heard once her talk is through (sent goes false)`)
+    const lag = r.offAt !== null && r.heardAt !== null ? Math.max(0, r.offAt - r.heardAt) : NaN
+    ok(r.offAt !== null && lag <= 1.5, `${tag}: the walk is off by the time she is heard (${Number.isNaN(lag) ? 'still on' : `${lag.toFixed(1)} game s after`}, <= 1.5)`)
+    const d0 = r.gAt ? Math.hypot(r.gAt.x - b.x, r.gAt.z - b.z) : NaN
+    const away = await waitFor(clk, async () => { const g = (await GW()).greg; return !!g && Math.hypot(g.x - b.x, g.z - b.z) >= d0 + AWAY_M }, { gameS: LEAVE_S, capRealS: 900 })
+    const g1 = (await GW()).greg, d1 = g1 ? Math.hypot(g1.x - b.x, g1.z - b.z) : NaN
+    ok(away.ok, `${tag}: Greg leaves her once she is heard: ${d0.toFixed(1)} -> ${d1.toFixed(1)} m from Bonn in ${away.gameS.toFixed(0)} game s (+${AWAY_M} m within ${LEAVE_S}; ${g1?.action})`)
+  }
   ok((await waitFor(clk, async () => (await GW()).on, { gameS: 20, capRealS: 240 })).ok, `M554: Greg starts the walk after Back soon, Greg. (${JSON.stringify(await p.evaluate(() => { const w = (window as any).__gwalk; return w && { armed: w.armed, started: w.started, was: w.was } }))})`)
   if (LEGS !== 'c') {
     const G1 = (await GW()).greg
@@ -313,6 +332,7 @@ try {
     // pad2 (run 1212-144434: the pill said 'E · Bonn', E opened nothing, bonn-welcome never logged): what E would act on at the press
     const eDiag = () => p.evaluate(() => { const a = (window as any).__ather, n = a?.near?.(); return JSON.stringify({ near: n ? { kind: n.kind, f: n.f, id: n.id } : null, panel: a?.panel?.() ?? null, focus: document.activeElement?.tagName ?? null, veil: !!document.querySelector('[data-veil="fade"]'), walk: !!document.querySelector('[data-walk]'), prompt: document.querySelector('[data-hud="prompt"]')?.textContent ?? '' }) }) as Promise<string>
     console.log(`  (F before E: ${await eDiag()}; options up ${await optsUp()})`)
+    await armLeave()
     await p.keyboard.press('e')
     const fTalk = await poll(async () => !!(await bubble()), 30000)
     if (!fTalk) console.log(`  (F after E, no talk: ${await eDiag()}; options up ${await optsUp()}; said ${JSON.stringify((await GW()).said)})`)
@@ -325,6 +345,13 @@ try {
     const allF = await p.evaluate(() => ((window as any).__gwalk?.said ?? []).map((x: any) => x.id)) as string[]
     ok(allF.filter(x => x === 'bonn-welcome').length === 1 && allF.filter(x => x === 'walk-handoff').length === 1, `F: her welcome, his handoff not repeated (${JSON.stringify(allF)})`)
     const welcome = (await bubble()) ?? ''
+    // M554 c (12-12b f: the answer bar covered Momo at her boots): in her talk he sits a step behind her, off Greg's side, in frame
+    { const mr = async () => p.evaluate(() => { const m = (window as any).__glade?.momoNow, k = (window as any).__lanceProbe?.pose(), g = (window as any).__greg; return m && k ? { m, k: { x: k.x, z: k.z }, g: g ? { x: g.x, z: g.z } : null } : null }) as Promise<{ m: { x: number; z: number; talk: boolean }; k: { x: number; z: number }; g: { x: number; z: number } | null } | null>
+      const geo = (r: NonNullable<Awaited<ReturnType<typeof mr>>>) => { const fb = Math.atan2(bonn.x - r.k.x, bonn.z - r.k.z), ang = (q: { x: number; z: number }) => ((Math.atan2(q.x - r.k.x, q.z - r.k.z) - fb + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
+        return { back: Math.hypot(r.m.x - r.k.x, r.m.z - r.k.z) - Math.hypot(bonn.x - r.k.x, bonn.z - r.k.z), deg: ang(r.m) * 180 / Math.PI, gdeg: r.g ? ang(r.g) * 180 / Math.PI : NaN } }
+      await waitFor(clk, async () => { const r = await mr(); return !!r && r.m.talk && geo(r).back >= 0.25 }, { gameS: 6, capRealS: 120 })
+      const r = await mr(), q = r ? geo(r) : null
+      ok(!!r && !!q && r.m.talk && q.back >= 0.25 && Math.abs(q.deg) >= 8 && (Number.isNaN(q.gdeg) || Math.sign(q.deg) !== Math.sign(q.gdeg)), `Fm: Momo in her welcome sits behind her, off Greg's side, clear of her (${q ? `${q.back.toFixed(2)} m behind her, ${q.deg.toFixed(0)} deg off her line, Greg ${q.gdeg.toFixed(0)} deg` : 'no read'}; 12-12b: under the answer bar at her boots)`) }
     await shot('f-bonn-welcome.png')
     // N7 (walk 8: half the frame was a wall at her welcome): the camera's body is in clear air, and nothing solid stands between it and her
     { const k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number; y: number } | null
@@ -350,6 +377,7 @@ try {
       await sleep(1800)
     }
     ok((await bubble()) === null, 'G: her talk clicked through and closed')
+    await leaves('L')
     ok(await poll(async () => (await S7()).dialAt !== null, 45000), 'G: the W6 dial card comes after her talk')
     { const r = await S7(), gap = r.dialAt !== null && r.bubbleOff !== null ? (r.dialAt - r.bubbleOff) / 1000 : NaN
       ok(gap >= DIAL_SETTLE_S - 0.25, `G: W6 waited ${gap.toFixed(1)} s after her talk closed (>= ${DIAL_SETTLE_S}; walk 8: at once, on top of her Hazel send)`)
@@ -417,6 +445,7 @@ try {
   const promptUp = await poll(async () => /Bonn/.test(await promptTxt()), 30000)
   ok(promptUp, `C2: her E prompt is up on her path ("${await promptTxt()}")`)
   const gE = (await GW()).greg, onE = (await GW()).on, dE = gE ? Math.hypot(gE.x - kx, gE.z - kz) : 99, saidE = (await GW()).said
+  await armLeave()
   await p.keyboard.press('e')
   ok(await poll(async () => !!(await bubble()), 30000), `C2: E at Bonn opens her talk ("${(await bubble())?.slice(0, 60)}")`)
   const all = await p.evaluate(() => ((window as any).__gwalk?.said ?? []).map((x: any) => x.id)) as string[]
@@ -424,7 +453,10 @@ try {
   ok(all.filter(x => x === 'walk-handoff').length === 1 && all.indexOf('walk-handoff') >= 0 && all.indexOf('walk-handoff') < all.indexOf('bonn-welcome'), `C2: his handoff came FIRST, then her welcome (${JSON.stringify(all)})`)
   ok(await poll(async () => (await chat()).includes(`${WALK_SPEAKER}: ${WALK_LINES['walk-handoff'][0]}`), 8000), `C2: the handoff line on screen: "${WALK_SPEAKER}: ${WALK_LINES['walk-handoff'][0]}"`)
   ok(!(await GW()).on, 'C2: the walk is over once she takes the keeper')
-    await shot('f-bonn-welcome.png')
+    await shot('c2-bonn-welcome.png')
+  for (let i = 0; i < 40 && await bubble() !== null; i++) { const o = await opts(), pk = o.find(x => /^…/.test(x)) ?? o[0]; if (pk) await pick(pk); else await p.keyboard.press('e'); await sleep(1800) }
+  ok((await bubble()) === null, 'C2: her talk clicked through and closed')
+  await leaves('C2L')
   }
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }

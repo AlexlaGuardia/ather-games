@@ -20,7 +20,8 @@ import { keeperNow } from './network-scene'
 import { gladePeopleVersion } from './glade-people'
 import { MomoModel } from '../shared/momo-model'
 import { GladeGate } from './glade-gate'   // M165
-import { MOMO_SEES, momoSpot } from './glade-momo'   // M155 s2
+import { MOMO_SEES, MOMO_TROT, momoSpot, momoTalkSpot, type MomoSpot } from './glade-momo'   // M155 s2 (+ M554 c: her talk)
+import { talkAt, TALK_CLAIM_R, TALK_WALKED_OFF } from '../shared/npc-face'   // M554 c
 
 /** the five as drawn right now (Fennel is away while the first-rinstick quest has her at the keeper's Rinnshop) */
 export let gladeFolkDrawn: Spot[] = []
@@ -37,21 +38,32 @@ function GregMarker({ ground }: { ground: (x: number, z: number) => number }) {
   )
 }
 
-/** M155 s2: Momo by Bonn's boots; he turns to look a keeper over when they come near, else faces the way she does */
-function Momo({ ground, blocked, ver }: { ground: (x: number, z: number) => number; blocked?: (x: number, z: number) => boolean; ver: number }) {
+/** M155 s2: Momo by Bonn's boots; he turns to look a keeper over when they come near, else faces the way she does.
+ *  M554 c: while her talk is open he trots round behind her, off Greg's side (momoTalkSpot), and back to her boots when it closes */
+function Momo({ ground, blocked, ver, greg }: { ground: (x: number, z: number) => number; blocked?: (x: number, z: number) => boolean; ver: number; greg?: { readonly current: { x: number; z: number } } }) {
   const ref = useRef<THREE.Group>(null)
   const at = useMemo(() => momoSpot(ground, blocked), [ground, blocked, ver])   // eslint-disable-line react-hooks/exhaustive-deps
+  const talk = useRef<{ tok: number; spot: MomoSpot | null } | null>(null), probeT = useRef(0)
   useFrame((_, dt) => {
     const g = ref.current; if (!g || !at) return
-    const dx = keeperNow.x - at.x, dz = keeperNow.z - at.z, d = Math.hypot(dx, dz)
-    const want = d < MOMO_SEES && d > 0.4 ? Math.atan2(dx, dz) : at.yaw, off = Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y))
+    // her talk: the bubble's anchor (npc-face talkAt) on Bonn, the keeper near. The talk spot is fixed for that talk (read at its open)
+    const t = talkAt(), bonn = gladeKeepers().find(k => k.id === 'bonn')
+    const hers = !!t && !!bonn && Math.hypot(t.x - bonn.x, t.z - bonn.z) < TALK_CLAIM_R && Math.hypot(keeperNow.x - bonn.x, keeperNow.z - bonn.z) < TALK_WALKED_OFF
+    if (!hers) talk.current = null
+    else if (talk.current?.tok !== t!.tok) talk.current = { tok: t!.tok, spot: momoTalkSpot(ground, blocked, bonn!, keeperNow, greg?.current ?? null) }
+    const to = talk.current?.spot ?? at, ex = to.x - g.position.x, ez = to.z - g.position.z, el = Math.hypot(ex, ez), step = Math.min(el, MOMO_TROT * Math.min(0.1, dt))
+    const moving = el > 0.02
+    if (moving) { g.position.x += (ex / el) * step; g.position.z += (ez / el) * step; g.position.y = ground(g.position.x, g.position.z) }
+    const dx = keeperNow.x - g.position.x, dz = keeperNow.z - g.position.z, d = Math.hypot(dx, dz)
+    const want = moving && el > 0.15 ? Math.atan2(ex, ez) : d < MOMO_SEES && d > 0.4 ? Math.atan2(dx, dz) : to.yaw, off = Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y))
     g.rotation.y += off * Math.min(1, dt * 3)
+    probeT.current += dt; if (probeT.current > 0.25) { probeT.current = 0; const w = window as unknown as { __glade?: Record<string, unknown> }; if (w.__glade) w.__glade.momoNow = { x: g.position.x, z: g.position.z, talk: !!talk.current?.spot } }   // READ only (m554 check)
   })
-  useEffect(() => { const w = window as unknown as { __glade?: Record<string, unknown> }; w.__glade = { ...(w.__glade ?? {}), momo: at }; return () => { if (w.__glade) delete w.__glade.momo } }, [at])   // READ only (m155 check)
+  useEffect(() => { const w = window as unknown as { __glade?: Record<string, unknown> }; w.__glade = { ...(w.__glade ?? {}), momo: at }; return () => { if (w.__glade) { delete w.__glade.momo; delete w.__glade.momoNow } } }, [at])   // READ only (m155 check)
   return at && <group ref={ref} position={[at.x, at.y, at.z]} rotation-y={at.yaw}><MomoModel /></group>
 }
 
-export function GladeCluster({ ground, blocked, marker = true }: { ground: (x: number, z: number) => number; blocked?: (x: number, z: number) => boolean; marker?: boolean }) {
+export function GladeCluster({ ground, blocked, marker = true, greg }: { ground: (x: number, z: number) => number; blocked?: (x: number, z: number) => boolean; marker?: boolean; /** M554 c: Greg's live spot (Momo sits off his side in Bonn's talk) */ greg?: { readonly current: { x: number; z: number } } }) {
   // re-read when a lot's blueprint lands (glade-lots: a blueprint moves its Moglin to the door, setLotSpot): read only at mount,
   // Fennel stood 5.6 m from where the tour + the talk put her (tour-check 11-22). Who is home is read at mount (next visit).
   const [bpVer, setBpVer] = useState(gladeBlueprintVersion())
@@ -89,7 +101,7 @@ export function GladeCluster({ ground, blocked, marker = true }: { ground: (x: n
         </group>
       ))}
       <GladeGate />
-      <Momo ground={ground} blocked={blocked} ver={ppVer} />
+      <Momo ground={ground} blocked={blocked} ver={ppVer} greg={greg} />
       {marker && <GregMarker ground={ground} />}
     </>
   )
