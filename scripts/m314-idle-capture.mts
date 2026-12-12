@@ -48,6 +48,21 @@ try {
       for (let k = 0; by(`b_e${k}_root`); k++) { const c = by(`b_e${k}_hips`).getWorldPosition(new V()).applyMatrix4(inv); out.push({ k, dz: +(c.z - her.z).toFixed(3), dx: +(c.x - her.x).toFixed(3), sc: +(by(`b_e${k}_root`).getWorldScale(new V()).x / rs).toFixed(4) }) }
       return { t: +a.time.toFixed(2), out } }, CLIP, FZ)
     console.log('frozen at clip t', fr?.t, JSON.stringify(fr?.out))
+    // where her LAMP is in the frozen shot (canvas px), for the contact sheet's marker: her solid lamp, projected through the stage camera
+    const lampBox = await p.evaluate(async () => { const w = window as any, r = w.__spiritModel?.rigs?.get('gallery')?.body, m = r?.meshes?.lamp; if (!m) return null
+      let cam: any = null; m.onBeforeRender = (_r: unknown, _s: unknown, c: any) => { if (c.isPerspectiveCamera) cam = c }
+      await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res))); m.onBeforeRender = () => {}; if (!cam) return null
+      const cv = ([...document.querySelectorAll('[data-spirit-gallery] canvas')] as HTMLCanvasElement[]).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]
+      const V = r.root.position.constructor, v = new V(), n = m.geometry.getAttribute('position').count, W = cv.clientWidth, H = cv.clientHeight; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
+      const ix = m.geometry.getIndex()?.array ?? Array.from({ length: n }, (_, i) => i), seen = new Set<number>()   // her lamp shares the aura's vertices: only its own index
+      for (const i of ix as ArrayLike<number> & Iterable<number>) { if (seen.has(i)) continue; seen.add(i); r.at('lamp', i, v); v.project(cam); const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+      return { x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1), W, H } })
+    console.log('lamp box (canvas px)', JSON.stringify(lampBox))
+    if (process.argv.includes('--lamp-id')) { // a debug twin of the frozen shot: her lamp's material tinted magenta (then restored), so a look can point at it
+      const was = await p.evaluate(() => { const m = (window as any).__spiritModel?.rigs?.get('gallery')?.body?.meshes?.lamp?.material; if (!m) return null; const w = { c: m.color.getHex(), e: m.emissive.getHex() }; m.color.set('#ff00ff'); m.emissive.set('#ff00ff'); return w })
+      await sleep(400); await p.screenshot({ path: `${out}/lamp-id.jpg`, type: 'jpeg', quality: 88 })
+      await p.evaluate((w: any) => { const m = (window as any).__spiritModel?.rigs?.get('gallery')?.body?.meshes?.lamp?.material; if (m && w) { m.color.setHex(w.c); m.emissive.setHex(w.e) } }, was)
+    }
     await shotFrozen()
     if (TRAIL) {
       const cs = fr?.out ?? []
