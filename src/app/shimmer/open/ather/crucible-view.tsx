@@ -14,6 +14,8 @@ import { airlockTune, airlockAt, shutGates, setGates, stairOpen, setAirlockLive,
 import { pressureStep } from './crucible-pvp'
 import { newThrone, stepThrone, openDoor, vaultDoor, setThroneLive, myResult, squadsStanding, liveResultLine, liveShots, turnCueOn, SHOT_FX_S, SHOT_FX_KEEP } from './crucible-guards'   // BETA M493 s13
 
+/** s13c: a guard's tracer stops this far short of the body it was fired at (m) */
+const TRACER_SHORT = 2.5
 const TINT: Record<CruciblePartKind, string> = {
   floor: '#8d8f94', outer: '#a6a8ad', door: '#6f6a62', wall: '#9a9ca1', ruin: '#7c7f86',
   stair: '#b9b4a6', landing: '#c7b98f', core: '#b3a27c',
@@ -162,7 +164,7 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
   const fxGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), [])
   const fxMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffb347', toneMapped: false, transparent: true, opacity: 0.95, depthWrite: false }), [])
   useEffect(() => () => { fxGeo.dispose(); fxMat.dispose() }, [fxGeo, fxMat])
-  const fxShown = useRef(0)
+  const fxShown = useRef(0), fxFreeze = useRef<number | null>(null)   // fxFreeze: automation only (a check's screenshot): draw the rounds of that moment
   const HOLD_COL = useMemo(() => ({ c: new THREE.Color('#4a4845'), e: new THREE.Color('#151413') }), [])
   const TURN_COL = useMemo(() => ({ c: new THREE.Color('#5a3129'), e: new THREE.Color('#8a240c') }), [])
   const scene = useThree(t => t.scene)
@@ -174,18 +176,21 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     const col = throne.mode === 'turned' ? TURN_COL : HOLD_COL
     if (!guardMat.color.equals(col.c)) { guardMat.color.copy(col.c); guardMat.emissive.copy(col.e) }
     const f = fxRef.current; if (!f) return
-    const live = liveShots(throne), dir = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1)
+    const now = fxFreeze.current ?? throne.now, live = liveShots(throne, now), dir = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1)
     let n = 0
     const put = (x: number, y: number, zz: number, sx: number, sy: number, sz: number, q?: THREE.Quaternion) => {
       o.position.set(x, y, zz); if (q) o.quaternion.copy(q); else o.rotation.set(0, 0, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); f.setMatrixAt(n++, o.matrix)
     }
     for (const s of live) {
-      const k = 1 - (throne.now - s.at) / SHOT_FX_S   // 1 -> 0 over the round's life
+      const k = 1 - (now - s.at) / SHOT_FX_S   // 1 -> 0 over the round's life
       dir.set(s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0); const len = dir.length(); if (len < 0.01) continue
-      const q = new THREE.Quaternion().setFromUnitVectors(z, dir.clone().normalize())
-      put((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, (s.z0 + s.z1) / 2, 0.14 * (0.4 + k), 0.14 * (0.4 + k), len, q)   // the tracer
+      dir.multiplyScalar(1 / len)
+      const q = new THREE.Quaternion().setFromUnitVectors(z, dir)
+      // the tracer: a streak that stops SHORT of the body it was fired at (a round at my own keeper never draws across the camera)
+      const a0 = 0, a1 = Math.max(0.5, len - TRACER_SHORT), m = (a0 + a1) / 2
+      put(s.x0 + dir.x * m, s.y0 + dir.y * m, s.z0 + dir.z * m, 0.09 * (0.5 + k), 0.09 * (0.5 + k), a1 - a0, q)
       put(s.x0, s.y0, s.z0, 0.9 * k + 0.2, 0.9 * k + 0.2, 0.9 * k + 0.2)                                     // the muzzle flash
-      if (s.hit) put(s.x1, s.y1, s.z1, 0.7 * k + 0.2, 0.7 * k + 0.2, 0.7 * k + 0.2)                            // where it lands
+      if (s.hit && len > TRACER_SHORT) put(s.x1, s.y1, s.z1, 0.7 * k + 0.2, 0.7 * k + 0.2, 0.7 * k + 0.2)      // where it lands (not on my own camera)
     }
     fxShown.current = live.length
     for (let i = n; i < f.count; i++) { o.position.set(0, -1e4, 0); o.scale.setScalar(0); o.updateMatrix(); f.setMatrixAt(i, o.matrix) }
@@ -246,6 +251,8 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
         // s13c: the rounds drawn right now (the fx mesh's live instances), the last rounds' times, the turn cue + the guards' colour
         now: throne.now, fx: throne.fx.map(f => ({ at: f.at, hit: f.hit, gi: f.gi })), drawnShots: fxShown.current, cue: turnCueOn(throne),
         guardCol: '#' + guardMat.color.getHexString() }),
+      // s13c automation only: hold the drawn rounds of this moment on screen (true) / let them run again (false), for a screenshot
+      fxFreeze: (on: boolean) => { fxFreeze.current = on ? throne.now : null; return fxFreeze.current },
       down: (id: string) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.down = true; return true },
       downSquad: (sq: number) => match.bots.filter(b => b.bot && b.squad === sq).map(b => { b.down = true; return b.id }) }
     return () => { delete w.__crucibleSquads }

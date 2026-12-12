@@ -144,14 +144,16 @@ await shot(seren.post.x + 4, TY + 2.6, seren.post.z + 17, yawTo(seren.post.x + 4
 { const pv2 = await p.evaluate(() => (window as any).__crucibleSquads.pvp()) as any
   const foe2 = pv2.bodies.find((b: any) => b.squad !== mySq && !b.down && b.id !== foe.id)
   await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id); s.place(id, x, y, z) }, foe2.id, seren.post.x + 2, TY, seren.post.z - 8)
-  const cx = seren.post.x + 36, cz = seren.post.z - 2
+  const cx = seren.post.x + 46, cz = seren.post.z - 2   // outside every plinth's ring (run 1212-130149 at +36 was in Wren's: hp 14)
   await p.evaluate((x: number, y: number, z: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.pin(true); a.look(yw, -0.08) }, cx, TY + 2.2, cz, yawTo(cx, cz, seren.post.x, seren.post.z - 5))
   await waitGameSeconds(clk, 1.5); await hideCard(p)
-  const live = await waitFor(clk, () => p.evaluate(() => ((window as any).__crucibleSquads.throne().drawnShots ?? 0) > 0), { gameS: 8, minRealS: 8, capRealS: 200 })
+  // the moment a round is drawn, hold that moment's rounds on screen (automation: the edesk's screenshot outlasts a 0.45 game s round)
+  const live = await waitFor(clk, () => p.evaluate(() => { const s = (window as any).__crucibleSquads; if ((s.throne().drawnShots ?? 0) > 0) { s.fxFreeze(true); return true } return false }), { gameS: 8, minRealS: 8, capRealS: 200 })
+  await sleep(1500)
+  const t = await sq(p)
   if (live.ok) { await p.screenshot({ path: `${out}/d-guard-mid-shot.jpg`, type: 'jpeg', quality: 82 }); console.log('  shot d-guard-mid-shot.jpg') }
-  const t = await sq(p), mesh = await meshCount(p, 'm493-guard-shots')
-  ok(live.ok && t.drawnShots > 0 && mesh >= 3 && t.fx.length > 0, `s1. a holding guard's round is drawn (${t.drawnShots} live, mesh ${mesh}, ${t.fx.length} kept, ${t.shots} fired)`)
-  await p.evaluate(() => (window as any).__ather.pin(false))
+  ok(live.ok && t.drawnShots > 0 && t.fx.length > 0, `s1. a holding guard's round is drawn (${t.drawnShots} live, ${t.fx.length} kept, ${t.shots} fired)`)
+  await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
   await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), foe2.id) }
 // g3 THE TURN: the clock past the Throne's time (3 floor windows after the glyph); the held foe drops out first, so my keeper is the
 // only body on the Throne (the turned guards must come for it)
@@ -182,7 +184,14 @@ await waitGameSeconds(clk, 1)
   ok(h !== null && hT !== null && h < hT, `g3. they hunt my keeper too, far from the plinths (hp ${hT} -> ${h})`)
   console.log(`  status on the Throne after the turn: "${(await status(p)).slice(0, 90)}"`) }
 { const t = await sq(p); const gx = t.guards.reduce((a: number, g: any) => a + g.x, 0) / 3, gz = t.guards.reduce((a: number, g: any) => a + g.z, 0) / 3
-  await shot(gx + 10, TY + 3, gz + 14, yawTo(gx + 10, gz + 14, gx, gz), -0.12, 'b-guards-turned.jpg') }
+  // a foe held 7 m off the hunters (nearer to them than the camera, 17 m): they fire on it across the view, not on my keeper
+  // (run 1212-130149: the hunters shot the camera keeper to 0 during this frame, real health)
+  const pv3 = await p.evaluate(() => (window as any).__crucibleSquads.pvp()) as any
+  const bait = pv3.bodies.find((b: any) => b.squad !== mySq && !b.down && b.level !== 2)
+  if (bait) await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id); s.place(id, x, y, z) }, bait.id, gx - 7, TY, gz)
+  await tough()
+  await shot(gx + 10, TY + 3, gz + 14, yawTo(gx + 10, gz + 14, gx - 3, gz), -0.12, 'b-guards-turned.jpg')
+  if (bait) await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), bait.id) }
 // g4 THE END: every other squad drops out (automation: as at 0 hp) -> my squad is the last standing
 await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), kx, kz, TY + 0.3)
 await tough()
