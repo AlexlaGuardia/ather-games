@@ -83,10 +83,11 @@ check('reload keeps the draft', after.keys.length === 3 && Math.abs(after.keys[1
   await setRange('[data-gripknob="tilt"]', 0.9); await sleep(600)
   const t2 = await tip(), h2 = await R()
   check('the grip moves the rod in the mitt, the hand stays', !!t2 && d(t1!, t2) > 0.05 && d(h1, h2) < 1e-3, `tip moved ${t2 ? d(t1!, t2).toFixed(3) : '?'} m, hand ${d(h1, h2).toFixed(4)} m`)
-  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('open:rod-grip.v1') ?? 'null'))
-  check('the grip saves to this browser', Math.abs((saved?.tilt ?? 99) - 0.9) <= 0.01, JSON.stringify(saved))   // the slider snaps to its 0.01 steps from -π
+  // M562 s2: the grip saves into the ONE hands tune (open:hands-tune.v1, ROD_*), no longer its own open:rod-grip.v1
+  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('open:hands-tune.v1') ?? 'null'))
+  check('the grip saves to this browser', Math.abs((saved?.ROD_TILT ?? 99) - 0.9) <= 0.01, JSON.stringify(saved))   // the slider snaps to its 0.01 steps from -π
   await shot('grip-tilted')
-  await click('[data-act="grip-reset"]'); await p.evaluate(() => localStorage.removeItem('open:rod-grip.v1'))
+  await click('[data-act="grip-reset"]'); await p.evaluate(() => { localStorage.removeItem('open:hands-tune.v1'); localStorage.removeItem('open:rod-grip.v1') })
 }
 // ── melee swing loads and shows ──
 await click('[data-action="melee.swing"]'); const mk = (await exp()).keys

@@ -11,23 +11,24 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { ORDER } from './open-hands'
+import { FP, FP_DEFAULTS, loadFpTune, setFpTune, ROD_LEGACY_KEY, type FpTune } from './fp-hands-pose'
 
 /** THE GRIP (Alex 11-22: "the rinnstick and the hand can be moved independently.. which makes it hard to get it right"): where the
- *  rod sits IN the mitt, set once in the hands tuner (Actions › Grip), so every pose after only moves the hand and the rod rides it.
- *  Hand-local metres / radians. These defaults ship; the tuner saves this browser's own (ROD_KEY, a device key) for pasting. */
+ *  rod sits IN the mitt, set in the hands tuner (Rinnstick, and Actions › Grip), so every pose after only moves the hand and the rod
+ *  rides it. Hand-local metres / radians. ★ M562 s2 (Alex 12-11 eve): these live in the ONE hands tune now (FP ROD_*, the
+ *  open:hands-tune.v1 JSON), so Copy values carries them; ROD is a view onto FP, and the old open:rod-grip.v1 is read as a fallback. */
 export interface RodGrip { x: number; y: number; z: number; tilt: number; turn: number; roll: number; len: number }
-export const ROD_DEFAULTS: Readonly<RodGrip> = { x: 0.01, y: -0.01, z: 0.02, tilt: 0.12, turn: 0, roll: 0, len: 0.46 }
-export const ROD: RodGrip = { ...ROD_DEFAULTS }
-export const ROD_KEY = 'open:rod-grip.v1'
-export const ROD_KEYS = Object.keys(ROD_DEFAULTS) as (keyof RodGrip)[]
-export function loadRodGrip(): void {
-  try { const t = JSON.parse(localStorage.getItem(ROD_KEY) ?? 'null') as Partial<RodGrip> | null; for (const k of ROD_KEYS) ROD[k] = typeof t?.[k] === 'number' && Number.isFinite(t[k]) ? t[k]! : ROD_DEFAULTS[k] } catch { /* private window */ }
-}
+const ROD_FP: Record<keyof RodGrip, keyof FpTune> = { x: 'ROD_X', y: 'ROD_Y', z: 'ROD_Z', tilt: 'ROD_TILT', turn: 'ROD_TURN', roll: 'ROD_ROLL', len: 'ROD_LEN' }
+export const ROD_KEYS = Object.keys(ROD_FP) as (keyof RodGrip)[]
+export const ROD_DEFAULTS: Readonly<RodGrip> = Object.fromEntries(ROD_KEYS.map(k => [k, FP_DEFAULTS[ROD_FP[k]]])) as unknown as RodGrip
+export const ROD = {} as RodGrip
+for (const k of ROD_KEYS) Object.defineProperty(ROD, k, { enumerable: true, get: () => FP[ROD_FP[k]], set: (v: number) => { FP[ROD_FP[k]] = v } })
+export const ROD_KEY = ROD_LEGACY_KEY
+export function loadRodGrip(): void { loadFpTune() }
 export function setRodGrip(patch: Partial<RodGrip>): void {
-  for (const k of ROD_KEYS) if (typeof patch[k] === 'number' && Number.isFinite(patch[k])) ROD[k] = patch[k]!
-  try { localStorage.setItem(ROD_KEY, JSON.stringify(ROD)) } catch { /* private window */ }
+  setFpTune(Object.fromEntries(ROD_KEYS.filter(k => typeof patch[k] === 'number' && Number.isFinite(patch[k])).map(k => [ROD_FP[k], patch[k]])) as Partial<FpTune>)
 }
-export function resetRodGrip(): void { try { localStorage.removeItem(ROD_KEY) } catch { /* */ } for (const k of ROD_KEYS) ROD[k] = ROD_DEFAULTS[k] }
+export function resetRodGrip(): void { try { localStorage.removeItem(ROD_LEGACY_KEY) } catch { /* */ } setRodGrip({ ...ROD_DEFAULTS }) }
 const live = { tip: null as THREE.Object3D | null }
 
 /** the rod tip's world position into `out`, from the transforms as they stand NOW (the hands were posed this frame) */

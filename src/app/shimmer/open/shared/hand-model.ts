@@ -242,7 +242,31 @@ const BAKES = new Map<string, BakedHand>()
 /** The posed hand as ONE geometry per part, in `frame` (cached by key; callers share the geometries, never dispose them). */
 export function bakeHand(poseId: HandPoseId, frame: THREE.Matrix4, key: string): BakedHand {
   const k = `${poseId}|${key}`, hit = BAKES.get(k); if (hit) return hit
-  const rig = buildHandRig(); poseHandRig(rig, HAND_POSES[poseId])
+  const out = bakeHandPose(HAND_POSES[poseId], frame)
+  BAKES.set(k, out); return out
+}
+
+// ── M562 s2 (Alex 12-11 eve: "one open/close slider per finger"): a digit's curl, -1 (open flat) .. 0 (the pose as modelled) ..
+//    +1 (closed: the grip pose's angles). The fingers keep their spread opening and lose it closing (the grip's is 0); the thumb
+//    opens out to the side (root y 80) and closes across like the grip's.
+export interface Curls { index: number; middle: number; flipper: number; thumb: number }
+const OPEN_THUMB: HandPose['thumb'] = [0, 80, 0, 0]
+export function curledPose(base: HandPose, c: Curls): HandPose {
+  const lerp = <T extends number[]>(a: T, b: T, t: number) => a.map((v, i) => v + (b[i] - v) * t) as T
+  const out: HandPose = { ...base, index: [...base.index], middle: [...base.middle], flipper: [...base.flipper], thumb: [...base.thumb] }
+  for (const d of ['index', 'middle', 'flipper'] as const) {
+    const t = Math.max(-1, Math.min(1, c[d] || 0)); if (!t) continue
+    out[d] = lerp(base[d], t > 0 ? HAND_POSES.grip[d] : [0, 0, base[d][2]] as [number, number, number], Math.abs(t))
+  }
+  const t = Math.max(-1, Math.min(1, c.thumb || 0))
+  if (t) out.thumb = lerp(base.thumb, t > 0 ? HAND_POSES.grip.thumb : OPEN_THUMB, Math.abs(t))
+  return out
+}
+export const curlsZero = (c: Curls) => !c.index && !c.middle && !c.flipper && !c.thumb
+
+/** The posed hand baked in `frame`, UNCACHED (the caller owns the geometries: dispose them when replaced). */
+export function bakeHandPose(pose: HandPose, frame: THREE.Matrix4): BakedHand {
+  const rig = buildHandRig(); poseHandRig(rig, pose)
   const flip = frame.determinant() < 0
   const parts: Record<HandPart | 'ring', THREE.BufferGeometry[]> = { glove: [], stitch: [], cuff: [], cord: [], gem: [], ring: [] }
   rig.root.traverse(o => {
@@ -262,7 +286,7 @@ export function bakeHand(poseId: HandPoseId, frame: THREE.Matrix4, key: string):
   out.ring = mergeGeometries(parts.ring, false)!
   out.tris = tris
   rig.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose() })
-  BAKES.set(k, out); return out
+  return out
 }
 function flipWinding(g: THREE.BufferGeometry): THREE.BufferGeometry {
   if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()])

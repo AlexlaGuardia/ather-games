@@ -67,6 +67,11 @@ export interface FpTune {
   CAST_X: number; CAST_Y: number; CAST_PITCH: number
   HOLD_X: number; HOLD_Y: number; HOLD_Z: number; HOLD_PITCH: number; HOLD_ROLL: number; HOLD_YAW: number
   ITEM_UP: number; ITEM_FWD: number; ITEM_SIZE: number; ITEM_TILT: number; ITEM_SPIN: number; ITEM_BOB: number
+  /** M562 s2: the rinnstick's own place in the right mitt (hand-local metres / radians; held-rod.tsx draws it). Was its own
+   *  device key (open:rod-grip.v1, read once as a fallback); now in the one tune, so Copy values carries it. */
+  ROD_X: number; ROD_Y: number; ROD_Z: number; ROD_TILT: number; ROD_TURN: number; ROD_ROLL: number; ROD_LEN: number
+  /** M562 s2: each digit open (-1, flat) .. as modelled (0) .. closed (+1, the grip pose's curl); both mitts (hand-model curledPose) */
+  CURL_INDEX: number; CURL_MIDDLE: number; CURL_FLIPPER: number; CURL_THUMB: number
 }
 // ★ ALEX'S TUNE (11-17, from /shimmer/dev/hands "Copy values"): these ARE the shipped hands. Change them in the tuner, not here.
 export const FP_DEFAULTS: Readonly<FpTune> = {
@@ -92,6 +97,9 @@ export const FP_DEFAULTS: Readonly<FpTune> = {
   ITEM_TILT: 0.35,         // tipped toward the eye so its top reads
   ITEM_SPIN: 0.25,          // radians a second about screen-up (the voxel rig's turn)
   ITEM_BOB: 0.016,         // metres of slow bob
+  // M562 s2 (Alex 12-11 eve): the rinnstick + the fingers in the tuner. These defaults ARE today's look (the 11-22 grip, the modelled rest hand)
+  ROD_X: 0.01, ROD_Y: -0.01, ROD_Z: 0.02, ROD_TILT: 0.12, ROD_TURN: 0, ROD_ROLL: 0, ROD_LEN: 0.46,
+  CURL_INDEX: 0, CURL_MIDDLE: 0, CURL_FLIPPER: 0, CURL_THUMB: 0,
 }
 /** LIVE numbers: the defaults, overwritten by this browser's tune (loadFpTune). Read every frame, so a slider moves the hands. */
 export const FP = {
@@ -106,17 +114,23 @@ export const FP = {
 /** This browser's tune (a DEVICE key, like the keymap: never synced). */
 export const FP_TUNE_KEY = 'open:hands-tune.v1'
 export const FP_TUNE_KEYS = Object.keys(FP_DEFAULTS) as (keyof FpTune)[]
+/** M562 s2: the rod's grip used to save under its own key; a tune without ROD_* still reads it there */
+export const ROD_LEGACY_KEY = 'open:rod-grip.v1'
+const ROD_LEGACY: Partial<Record<keyof FpTune, string>> = { ROD_X: 'x', ROD_Y: 'y', ROD_Z: 'z', ROD_TILT: 'tilt', ROD_TURN: 'turn', ROD_ROLL: 'roll', ROD_LEN: 'len' }
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 export function loadFpTune(): void {
   try {
     const t = JSON.parse(localStorage.getItem(FP_TUNE_KEY) ?? 'null') as Partial<FpTune> | null
-    for (const k of FP_TUNE_KEYS) FP[k] = typeof t?.[k] === 'number' && Number.isFinite(t[k]) ? t[k]! : FP_DEFAULTS[k]
+    let old: Record<string, unknown> | null = null
+    try { old = JSON.parse(localStorage.getItem(ROD_LEGACY_KEY) ?? 'null') } catch { /* */ }
+    for (const k of FP_TUNE_KEYS) { const o = ROD_LEGACY[k] ? old?.[ROD_LEGACY[k]!] : undefined; FP[k] = num(t?.[k]) ? t[k]! : num(o) ? o : FP_DEFAULTS[k] }
   } catch { /* private window: the defaults */ }
 }
 export function setFpTune(patch: Partial<FpTune>): void {
   for (const k of FP_TUNE_KEYS) if (typeof patch[k] === 'number') FP[k] = patch[k]!
   try { localStorage.setItem(FP_TUNE_KEY, JSON.stringify(Object.fromEntries(FP_TUNE_KEYS.map(k => [k, FP[k]])))) } catch { /* private window */ }
 }
-export function resetFpTune(): void { try { localStorage.removeItem(FP_TUNE_KEY) } catch { /* */ } for (const k of FP_TUNE_KEYS) FP[k] = FP_DEFAULTS[k] }
+export function resetFpTune(): void { try { localStorage.removeItem(FP_TUNE_KEY); localStorage.removeItem(ROD_LEGACY_KEY) } catch { /* */ } for (const k of FP_TUNE_KEYS) FP[k] = FP_DEFAULTS[k] }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 const approach = (cur: number, to: number, rate: number, dt: number) => cur + (to - cur) * (1 - Math.exp(-rate * dt))

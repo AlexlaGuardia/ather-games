@@ -24,7 +24,7 @@ import { useThree } from '@react-three/fiber'
 import { newFpState, stepFpHands, loadFpTune, FP, fpLive, type FpInput, type HandPose } from './fp-hands-pose'
 import { loadActions } from './fp-actions'
 import { useMoveFx } from './move-fx-view'
-import { handsModelOn, bakeHand, fpFrame, noteHand, HAND_COLORS, leatherOf, FP_LEATHER_GLOW, RING_COLOR, type HandPoseId } from './hand-model'   // BETA M513 s2   // M292: a cast's saved Move Workbench look, from the glove
+import { handsModelOn, bakeHand, bakeHandPose, curledPose, curlsZero, HAND_POSES, fpFrame, noteHand, HAND_COLORS, leatherOf, FP_LEATHER_GLOW, RING_COLOR, type HandPoseId } from './hand-model'   // BETA M513 s2   // M292: a cast's saved Move Workbench look, from the glove
 
 export const ORDER = 1000
 const C = { glove: '#6e4a2c', cuff: '#b9a582', cord: '#7a5a35', seat: '#7fb6d9', bracelet: '#8a6a3c' }
@@ -41,6 +41,7 @@ export function buildHand(side: 1 | -1, seatMat: THREE.MeshStandardMaterial | nu
   const mit = mat(mitten); mit.userData.mitten = true   // M29: the keeper's own mittens, in their hands colour (tintMittens)
   const part = (geo: THREE.BufferGeometry, m: THREE.Material, p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => {
     const mesh = new THREE.Mesh(geo, m); mesh.position.set(...p); mesh.rotation.set(...r); mesh.renderOrder = ORDER; mesh.frustumCulled = false; g.add(mesh)
+    return mesh
   }
   // ★ BETA M513 s2 (?hands=model): the stitched leather mitt (hand-model.ts), posed + baked; the same seat / bracelet vessels
   if (handsModelOn()) {
@@ -48,9 +49,12 @@ export function buildHand(side: 1 | -1, seatMat: THREE.MeshStandardMaterial | nu
     // s4: leather, not the raw hands colour, and a glow of its own so no first-person light takes it to black (hand-model LEATHER)
     const glow = (m: THREE.MeshStandardMaterial) => { m.roughness = 0.8; m.emissive.copy(m.color).multiplyScalar(FP_LEATHER_GLOW); return m }
     mit.userData.leather = true; mit.color.set(leatherOf(mitten)); glow(mit)
-    part(h.glove, mit, [0, 0, 0]); part(h.stitch, glow(mat(HAND_COLORS.stitch)), [0, 0, 0]); part(h.cuff, glow(mat(HAND_COLORS.cuff)), [0, 0, 0]); part(h.cord, glow(mat(HAND_COLORS.cord)), [0, 0, 0])
-    if (seatMat) part(h.gem, seatMat, [0, 0, 0])
-    else { const ring = glow(mat(RING_COLOR)); ring.metalness = 0.3; ring.roughness = 0.45; ring.userData.bracelet = true; part(h.ring, ring, [0, 0, 0]) }   // s4: the bracelet baked ON the cuff (snug)
+    // M562 s2: each baked mesh names its part (userData.hpart), so the finger sliders can swap in a re-baked hand (curlHand)
+    part(h.glove, mit, [0, 0, 0]).userData.hpart = 'glove'; part(h.stitch, glow(mat(HAND_COLORS.stitch)), [0, 0, 0]).userData.hpart = 'stitch'
+    part(h.cuff, glow(mat(HAND_COLORS.cuff)), [0, 0, 0]).userData.hpart = 'cuff'; part(h.cord, glow(mat(HAND_COLORS.cord)), [0, 0, 0]).userData.hpart = 'cord'
+    if (seatMat) part(h.gem, seatMat, [0, 0, 0]).userData.hpart = 'gem'
+    else { const ring = glow(mat(RING_COLOR)); ring.metalness = 0.3; ring.roughness = 0.45; ring.userData.bracelet = true; part(h.ring, ring, [0, 0, 0]).userData.hpart = 'ring' }   // s4: the bracelet baked ON the cuff (snug)
+    g.userData.fpSide = side
     noteHand(g, 'fp', pose)
     return g
   }
@@ -63,6 +67,22 @@ export function buildHand(side: 1 | -1, seatMat: THREE.MeshStandardMaterial | nu
   if (seatMat) part(new THREE.IcosahedronGeometry(0.02, 0), seatMat, [0, 0.012, 0.04])                     // the glove's seat, facing you
   else part(new THREE.TorusGeometry(0.05, 0.011, 6, 18), mat(C.bracelet), [0, -0.05, 0.003], [Math.PI / 2, 0, 0])   // the bracelet, round the mitten's base
   return g
+}
+
+/** M562 s2: the tune's finger curls (FP CURL_*), as one string, so a change is cheap to spot every frame */
+export const fpCurlSig = () => `${FP.CURL_INDEX}|${FP.CURL_MIDDLE}|${FP.CURL_FLIPPER}|${FP.CURL_THUMB}`
+/** M562 s2: re-bake a modelled first-person hand (buildHand) with the tune's finger curls. All zero = the cached rest bake, the
+ *  hand exactly as before; otherwise an own bake, whose geometries are disposed when the next one replaces them. */
+export function curlHand(g: THREE.Object3D) {
+  const side = g.userData.fpSide as 1 | -1 | undefined; if (!side) return
+  const c = { index: FP.CURL_INDEX, middle: FP.CURL_MIDDLE, flipper: FP.CURL_FLIPPER, thumb: FP.CURL_THUMB }
+  const frame = fpFrame(side, FP_MODEL_SIZE), own = !curlsZero(c)
+  const h = own ? bakeHandPose(curledPose(HAND_POSES.rest, c), frame) : bakeHand('rest', frame, `fp${side}`)
+  for (const o of g.children) {
+    const m = o as THREE.Mesh, p = m.userData?.hpart as keyof typeof h | undefined; if (!m.isMesh || !p) continue
+    const old = m.geometry; m.geometry = h[p] as THREE.BufferGeometry; if (old.userData.ownBake && old !== m.geometry) old.dispose()
+    if (own) m.geometry.userData.ownBake = true
+  }
 }
 
 /** Recolour a built hand's mittens (the look changed). */
@@ -91,7 +111,7 @@ export const OpenHands = forwardRef<OpenHandsApi, { held?: ReactNode }>(function
   useEffect(() => {
     (window as unknown as { __fpHands?: unknown }).__fpHands = () => { let c = ''; rig.R.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!c && m?.userData?.mitten) c = '#' + m.color.getHexString() }); return c }
   }, [rig])
-  const st = useRef(newFpState())
+  const st = useRef(newFpState()), curlSig = useRef('0|0|0|0')   // buildHand bakes the rest hand: curls all zero, whatever FP holds yet
   const place = (o: THREE.Group, p: HandPose) => { o.position.set(p.x, p.y, p.z); o.quaternion.set(p.q[0], p.q[1], p.q[2], p.q[3]);   /* 11-21: the orientation, slerped (fp-hands-pose HandPose.q) */ o.scale.setScalar(FP.SCALE) }
   useImperativeHandle(ref, () => ({
     step: (i, dt) => {
@@ -104,6 +124,7 @@ export const OpenHands = forwardRef<OpenHandsApi, { held?: ReactNode }>(function
       // Now a hidden rig is not drawn; coming back still rises from below (s.low eases 1 -> 0).
       rig.root.visible = !i.hidden
       place(rig.R, R); place(rig.L, L)
+      const cs = fpCurlSig(); if (cs !== curlSig.current) { curlSig.current = cs; curlHand(rig.R); curlHand(rig.L) }   // M562 s2: a finger slider (or a loaded tune) moved
     },
     right: out => { rig.R.updateWorldMatrix(true, false); return rig.R.getWorldPosition(out) },
     seat: lit => { seatMat.emissiveIntensity = 0.3 + 1.6 * Math.max(lit, gemGlow(performance.now() / 1000)); seatMat.emissive.set(gemTalk() ? GEM_TALK_COLOR : C.seat) },   // M521: teal-white while Morel speaks
@@ -111,7 +132,9 @@ export const OpenHands = forwardRef<OpenHandsApi, { held?: ReactNode }>(function
   useEffect(() => {
     loadFpTune()   // this browser's tune from /shimmer/dev/hands, if any
     loadActions()  // M82: and its drafted actions (fp-actions.ts)
-    ;(window as unknown as { __openHands?: unknown }).__openHands = { R: () => ({ ...st.current.R }), L: () => ({ ...st.current.L }), air: () => st.current.air, visible: () => rig.root.visible }
+    ;(window as unknown as { __openHands?: unknown }).__openHands = { R: () => ({ ...st.current.R }), L: () => ({ ...st.current.L }), air: () => st.current.air, visible: () => rig.root.visible,
+      /** M562 s2 (reading only): the right glove's reach along its fingers (hand-local +Y max), drops as the fingers close */
+      reach: () => { let y = -Infinity; for (const o of rig.R.children) { const m = o as THREE.Mesh; if (m.userData?.hpart !== 'glove') continue; m.geometry.computeBoundingBox(); y = Math.max(y, m.geometry.boundingBox!.max.y) } return y } }
     return () => { rig.root.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } }) }
   }, [rig])
   const handAt = useMemo(() => (out: THREE.Vector3) => { rig.R.updateWorldMatrix(true, false); return rig.R.getWorldPosition(out) }, [rig])

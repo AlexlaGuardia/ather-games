@@ -23,9 +23,9 @@ import { FP, FP_DEFAULTS, setFpTune, resetFpTune, loadFpTune, type FpTune, type 
 import { EYE_STAND } from '../../open/shared/locomotion'
 import { HeldItem } from '../../open/ather/held-item'
 
-type Preview = 'rest' | 'run' | 'jump' | 'cast' | 'hold' | 'hidden' | 'actions'
+type Preview = 'rest' | 'run' | 'jump' | 'cast' | 'hold' | 'rod' | 'hidden' | 'actions'
 const PREVIEWS: { id: Preview; label: string }[] = [
-  { id: 'rest', label: 'Rest' }, { id: 'run', label: 'Run' }, { id: 'jump', label: 'Jump' }, { id: 'cast', label: 'Cast' }, { id: 'hold', label: 'Hold' }, { id: 'hidden', label: 'Hidden' }, { id: 'actions', label: 'Actions' },
+  { id: 'rest', label: 'Rest' }, { id: 'run', label: 'Run' }, { id: 'jump', label: 'Jump' }, { id: 'cast', label: 'Cast' }, { id: 'hold', label: 'Hold' }, { id: 'rod', label: 'Rinnstick' }, { id: 'hidden', label: 'Hidden' }, { id: 'actions', label: 'Actions' },
 ]
 type Knob = { k: keyof FpTune; label: string; min: number; max: number; step: number }
 const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[] }[] = [
@@ -36,6 +36,13 @@ const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[] }[] = 
     { k: 'PITCH', label: 'tilt', min: -3.1, max: 3.1, step: 0.01 },
     { k: 'ROLL', label: 'roll (cuffs out)', min: -3.1, max: 3.1, step: 0.01 },
     { k: 'SCALE', label: 'size', min: 0.5, max: 2, step: 0.01 },
+  ] },
+  // M562 s2 (Alex 12-11 eve): one open/close per finger, both mitts (the modelled hand's joints, hand-model curledPose)
+  { title: 'Fingers', note: '- open · + closed, both hands', show: 'rest', knobs: [
+    { k: 'CURL_INDEX', label: 'index', min: -1, max: 1, step: 0.01 },
+    { k: 'CURL_MIDDLE', label: 'middle', min: -1, max: 1, step: 0.01 },
+    { k: 'CURL_FLIPPER', label: 'ring + pinky', min: -1, max: 1, step: 0.01 },
+    { k: 'CURL_THUMB', label: 'thumb', min: -1, max: 1, step: 0.01 },
   ] },
   { title: 'Run', note: 'they take turns dropping out of view', show: 'run', knobs: [
     { k: 'DROP_Y', label: 'drop', min: 0, max: 0.8, step: 0.005 },
@@ -68,6 +75,16 @@ const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[] }[] = 
     { k: 'ITEM_TILT', label: 'tip to eye', min: -1, max: 1.5, step: 0.01 },
     { k: 'ITEM_SPIN', label: 'spin (rad/s)', min: 0, max: 4, step: 0.05 },
     { k: 'ITEM_BOB', label: 'bob', min: 0, max: 0.03, step: 0.001 },
+  ] },
+  // M562 s2 (Alex 12-11 eve): the rinnstick moved on its own, the hand stays (the rod rides the right mitt, so these are mitt-local)
+  { title: 'Rinnstick', note: 'the rod in the right mitt; the hand stays', show: 'rod', knobs: [
+    { k: 'ROD_X', label: 'across', min: -0.3, max: 0.3, step: 0.002 },
+    { k: 'ROD_Y', label: 'along', min: -0.3, max: 0.3, step: 0.002 },
+    { k: 'ROD_Z', label: 'out', min: -0.3, max: 0.3, step: 0.002 },
+    { k: 'ROD_TILT', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01 },
+    { k: 'ROD_TURN', label: 'turn', min: -Math.PI, max: Math.PI, step: 0.01 },
+    { k: 'ROD_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
+    { k: 'ROD_LEN', label: 'length', min: 0.2, max: 0.8, step: 0.005 },
   ] },
 ]
 /** Things to hold in the Hold preview: a piece, a Keepstone, a potion, a dish. */
@@ -107,7 +124,7 @@ function Driver({ api, preview, paused, holdW, clock }: { api: React.RefObject<O
 export default function HandsTuner() {
   const api = useRef<OpenHandsApi>(null)
   const [preview, setPreview] = useState<Preview>('rest')
-  useEffect(() => { if (new URLSearchParams(window.location.search).get('preview') === 'hold') setPreview('hold') }, [])   // ?preview=hold (11-21 strip)
+  useEffect(() => { const v = new URLSearchParams(window.location.search).get('preview'); if (v === 'hold' || v === 'rod') setPreview(v) }, [])   // ?preview=hold (11-21 strip) / rod (M562 s2)
   const [paused, setPaused] = useState(false)
   const [, bump] = useState(0)
   const [copied, setCopied] = useState(false)
@@ -179,7 +196,7 @@ export default function HandsTuner() {
           <directionalLight position={[3, 6, 4]} intensity={1.1} />
           <mesh rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[400, 400]} /><meshStandardMaterial color="#86a35a" roughness={1} /></mesh>
           {[-6, -3, 3, 6].map(x => <mesh key={x} position={[x, 0.75, -12]}><boxGeometry args={[0.3, 1.5, 0.3]} /><meshStandardMaterial color="#8a6a3c" /></mesh>)}
-          <OpenHands ref={api} held={preview === 'actions' ? <ActionProp clock={clock} /> : <HeldItem id={preview === 'hold' ? sample : null} />} />
+          <OpenHands ref={api} held={preview === 'actions' ? <ActionProp clock={clock} /> : preview === 'rod' ? <HeldRod /> : <HeldItem id={preview === 'hold' ? sample : null} />} />
           <Driver api={api} preview={preview} paused={paused} holdW={holdW} clock={clock} />
         </Canvas>
         {/* where the HUD's mana orb + Q/X chips sit at 1100x700 (bottom right), so a glove can stay clear of them */}
