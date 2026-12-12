@@ -21,7 +21,7 @@ await p.evaluateOnNewDocument(() => { if (!localStorage.getItem('open.tutorial.v
 await p.evaluateOnNewDocument('globalThis.__name = globalThis.__name || ((f) => f)')   // tsx keepNames wraps the named arrows below in __name(): the page has none (1212-043054 init threw)
 await p.evaluateOnNewDocument(() => {
   const g = window as any
-  type Meta = { kind: string; id: number; type: string; t: number; stack: string; gpu: boolean; scene: boolean; lastPath: string; gone: boolean; info: string }
+  type Meta = { kind: string; id: number; type: string; t: number; stack: string; disposed?: boolean; gpu: boolean; scene: boolean; lastPath: string; gone: boolean; info: string }
   const metas = new Map<string, Meta>(), refs = new Map<string, WeakRef<any>>(), scenes: any[] = []
   const fin = new FinalizationRegistry((k: string) => { const m = metas.get(k); if (m) m.gone = true; refs.delete(k) })
   const dt = new EventTarget(); dt.addEventListener('observe', (e: any) => { const d = e.detail; if (d?.isScene) scenes.push(new WeakRef(d)) })
@@ -34,6 +34,7 @@ await p.evaluateOnNewDocument(() => {
       const lim = (Error as any).stackTraceLimit; (Error as any).stackTraceLimit = 14; const st = (new Error().stack ?? '').split('\n').slice(2, 14).map(s => s.trim().replace(/^at /, '').replace(/https?:\/\/[^/]+\/_next\/static\/chunks\//, '')).join(' < '); (Error as any).stackTraceLimit = lim
       metas.set(key, { kind, id: o.id, type: '', t: performance.now(), stack: st, gpu: false, scene: false, lastPath: '', gone: false, info: '' })
       refs.set(key, new WeakRef(o)); fin.register(o, key)
+      o.addEventListener('dispose', () => { const m = metas.get(key); if (m) { m.gpu = false; m.disposed = true } })   // s46: marked AT dispose (a dispose then a GC between 2 s scans read as a GPU orphan)
     }
     return r
   } as any
@@ -50,7 +51,7 @@ await p.evaluateOnNewDocument(() => {
       }) }
     for (const [k, m] of metas) { const o = refs.get(k)?.deref(); if (!o) continue
       m.type = o.type ?? o.constructor?.name ?? '?'
-      m.gpu = (o._listeners?.dispose?.length ?? 0) > 0
+      m.gpu = (o._listeners?.dispose?.length ?? 0) > 1   // > 1: our own listener is one of them
       const pth = inScene.get(k); m.scene = !!pth; if (pth) m.lastPath = pth
       if (!m.info) { if (m.kind === 'geo') { const pos = o.attributes?.position; m.info = `${o.name || ''} v${pos?.count ?? '?'} idx${o.index?.count ?? 0} attrs ${Object.keys(o.attributes ?? {}).join(',')}` } else { const im = o.image; m.info = `${o.name || ''} ${im?.width ?? '?'}x${im?.height ?? '?'} ${im?.src ? String(im.src).slice(-60) : im?.constructor?.name ?? ''}${o.isRenderTargetTexture ? ' RT' : ''}` } }
     }
@@ -100,7 +101,7 @@ await playFor(WMIN * 60000, async () => {   // beta-m9-heap's play: every 4th tu
 await stop('wilds')
 await toHome(); await playFor(HOME_S * 1000, walkLoop)
 await stop('home')
-type Meta = { kind: string; id: number; type: string; t: number; stack: string; gpu: boolean; scene: boolean; lastPath: string; gone: boolean; info: string }
+type Meta = { kind: string; id: number; type: string; t: number; stack: string; disposed?: boolean; gpu: boolean; scene: boolean; lastPath: string; gone: boolean; info: string }
 const all = await p.evaluate((s: number) => (window as any).__m9gpu.dump(s), since) as Meta[]
 const left = all.filter(m => m.gpu && !m.scene)
 console.log(`\nmade since the warm plot: ${all.length} (geo ${all.filter(m => m.kind === 'geo').length}, tex ${all.filter(m => m.kind === 'tex').length}); on the GPU and NOT in the scene at home: ${left.length} (geo ${left.filter(m => m.kind === 'geo').length}, tex ${left.filter(m => m.kind === 'tex').length}); of those JS-collected (no holder, nobody can dispose): ${left.filter(m => m.gone).length}`)
