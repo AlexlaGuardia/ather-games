@@ -10,7 +10,7 @@ import { DEFAULT_TUNE } from '../../play3d/crucible-phases'
 import { newThrone, stepThrone, guardPosts, quarry, squadsStanding, myResult, openDoor, vaultDoor, throneSpent, setThroneLive, liveResultLine,
   HOLD_R, GUARD_STOP, GUARD_RANGE, THRONE, RESULT_WORDS, liveShots, turnCueOn, SHOT_FX_S, SHOT_FX_KEEP, TURN_CUE_S, MUZZLE, type Throne } from './crucible-guards'
 import { readFileSync } from 'node:fs'
-import { constructHit, constructGun, suitStands, liveChips, THREE_GUNS, SUIT_GUNS, SUIT_WAKES, WAKE_MIN, WAKE_WINDOW, WAKE_S, SUIT_HP, FLAKE_STEP, FLAKE_MAX, ROUND_COL } from './crucible-guards'
+import { constructHit, constructGun, suitStands, liveChips, THREE_GUNS, SUIT_GUNS, SUIT_WAKES, WAKE_MIN, WAKE_WINDOW, WAKE_S, SUIT_HP, FLAKE_STEP, FLAKE_MAX, ROUND_COL, AIM_UP, AIM_HOLD } from './crucible-guards'
 import { RANGE_GUNS } from '../shared/gunplay'
 import { drawOnArrival, STOWED } from '../shared/stance'
 import { liveClockLine, setAirlockLive } from './crucible-airlock'
@@ -158,6 +158,11 @@ const early = airlockAt(10), late = airlockAt(DEFAULT_TUNE.glyphSec + 3 * DEFAUL
   put(foe, g.post.x, g.post.z - 6)
   run(t, a, 3, early)
   ok(t.fx.length === t.shots && t.shots >= 2, `each round leaves a drawn shot (${t.fx.length} for ${t.shots} rounds)`)
+  // s14c: a Guard that fires aims at its quarry's chest and faces it; a holding one drops its aim AIM_HOLD after its last round
+  { const ls = t.fx[t.fx.length - 1], sg = t.guards[ls.gi], ya = Math.atan2(ls.x1 - sg.x, ls.z1 - sg.z)
+    ok(!!sg.aim && Math.abs(sg.aim.x - ls.x1) < 1e-9 && Math.abs(sg.aim.y - ls.y1) < 1e-9 && Math.abs(sg.aim.z - ls.z1) < 1e-9 && sg.firedAt === ls.at, `a firing Guard aims at its quarry (the view raises its gun there) ${JSON.stringify(sg.aim)}`)
+    ok(Math.abs(Math.atan2(Math.sin(sg.yaw - ya), Math.cos(sg.yaw - ya))) < 1e-6, 'a firing Guard faces its quarry')
+  }
   const s0 = t.fx[t.fx.length - 1]
   ok(Math.abs(s0.x1 - foe.x) < 1e-9 && Math.abs(s0.z1 - foe.z) < 1e-9 && Math.abs(s0.y1 - (foe.y + 1.2)) < 1e-9, 'the shot ends on the body it was fired at')
   { const sg = t.guards[s0.gi]; ok(Math.abs(Math.hypot(s0.x0 - sg.x, s0.z0 - sg.z) - MUZZLE.out) < 1e-6 && Math.abs(s0.y0 - (sg.y + MUZZLE.up)) < 1e-9, 'the shot starts at the guard\'s gun') }
@@ -166,6 +171,9 @@ const early = airlockAt(10), late = airlockAt(DEFAULT_TUNE.glyphSec + 3 * DEFAUL
   run(t, a, 60, early)
   ok(t.fx.length <= SHOT_FX_KEEP && t.shots > SHOT_FX_KEEP, `the drawn rounds are capped (${t.fx.length} kept of ${t.shots})`)
   ok(!turnCueOn(t), 'holding: no turn cue')
+  {
+    put(foe, c.cx, g.post.z - 200); run(t, a, AIM_HOLD + 1, early)
+    ok(t.guards.every(q => q.aim === null), 'holding, no one near: the Guards lower their guns (canon stance) after AIM_HOLD') }
 }
 {
   const { a, t, m } = fresh()
@@ -203,7 +211,9 @@ const early = airlockAt(10), late = airlockAt(DEFAULT_TUNE.glyphSec + 3 * DEFAUL
   ok(t.guards.map(g => `${g.id}:${g.gun.id}`).join() === `cade:${THREE_GUNS.cade},seren:${THREE_GUNS.seren},wren:${THREE_GUNS.wren}` && new Set(t.guards.map(g => g.gun.id)).size === 3, 'three different guns for the Three')
   ok(t.suits.every(u => ids.has(u.gun.id) && u.gun.sigils === null) && new Set(t.suits.map(u => u.gun.id)).size === SUIT_GUNS.length, 'the suits: a range of the player guns, sigil-free')
   ok(constructGun('roar').reach < constructGun('lance').reach, 'each gun its own reach (the Roar close, the Lance far)')
-  ok(ROUND_COL.suit === '#a7a7a7' && !/^#(?:[ef]|d)[0-9a-f]0{0,1}/.test(ROUND_COL.suit), 'a suit round: dead grey (no colour)')
+  { const h = ROUND_COL.suit, r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16)
+    // s14c: the assert's meaning moved (review s14b: dead grey #a7a7a7 was invisible in the grey hall): no colour = no hue, and bright enough to read
+    ok(r === g && g === b && r >= 0xd0, `a suit round: no colour (neutral) and pale enough to see (${h})`) }
   { const h = ROUND_COL.three, r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16); ok(r > g && g > b && r - b > 120, 'the Three\'s round: amber (placeholder for the unpinned frequency)') }
 }
 {
@@ -224,6 +234,7 @@ const early = airlockAt(10), late = airlockAt(DEFAULT_TUNE.glyphSec + 3 * DEFAUL
   ok(woke.length >= 1 && woke.every(u => u.wokeAt! - tt >= WAKE_MIN - 1e-6), `suits wake after the final round starts (${woke.length} woke, first +${firstWake.toFixed(1)} s)`)
   ok(woke.length < SUIT_WAKES, 'not all at once')
   ok(woke.some(u => u.phase === 'awake' && Math.hypot(u.x - u.stand.x, u.z - u.stand.z) > 1), 'an awake suit has stepped off its stand')
+  ok(woke.every(u => !!u.aim && Math.abs(u.aim.y - (far.y + AIM_UP)) < 1e-9), 's14c: a woken suit aims at its quarry (lifts its gun as it wakes)')
   run(t, a, WAKE_WINDOW + 5, late)
   ok(t.suits.filter(u => u.phase !== 'asleep').length === SUIT_WAKES, `all ${SUIT_WAKES} wakers awake by the window's end, the rest still empty`)
   ok(t.fx.some(f => f.si >= 0), 'a woken suit fires (a drawn round from a suit)')

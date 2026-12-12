@@ -1,10 +1,10 @@
 // BETA M493 s14b: the Throne's real figures (crucible-guard-models.ts) built from the SHIPPED glbs in public/open/guards/.
-// Run: npx tsx src/app/shimmer/open/ather/crucible-guard-models.test.ts   (MUTATE=nopose|stand|oneclip to see it go red)
+// Run: npx tsx src/app/shimmer/open/ather/crucible-guard-models.test.ts   (MUTATE=nopose|stand|oneclip|noaim|nohand to see it go red)
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { GUARD_IDS, SUIT_ID, guardUrl, SUIT_NODES, WAKE_CLIP, type GuardId } from '../shared/puppet-guards'
-import { wakeClipOf, throneGuard, suitBodyGeometry, suitStandGeometry, suitStandTop, wakeSlot, poseWake, armWakeSlot, type ThroneModels } from './crucible-guard-models'
+import { aimArm, barrelDir, suitRig, wakeLift, recoilKick, RECOIL, wakeClipOf, throneGuard, suitBodyGeometry, suitStandGeometry, suitStandTop, wakeSlot, poseWake, armWakeSlot, type ThroneModels } from './crucible-guard-models'
 import { SUIT_STAND_H, SUIT_GUNS, THREE_GUNS } from './crucible-guards'
 
 let pass = 0; const fails: string[] = []
@@ -57,6 +57,37 @@ async function main() {
   armWakeSlot(w, 'lance'); armWakeSlot(w, 'roar')
   const guns = w.root.getObjectByName('hand-r')!.children.filter(c => c.name.startsWith('gun:')).map(c => c.name)
   ok(guns.length === 1 && guns[0] === 'gun:roar', `wake slot re-armed per suit: one gun (${guns.join(',')})`)
+
+  // s14c THE AIM POSE: the Three's right arm cut free at the shoulder (no triangle lost), and an aimed arm + barrel point at the target
+  const deg = (a: THREE.Vector3, b: THREE.Vector3) => a.angleTo(b) * 180 / Math.PI
+  for (const id of GUARD_IDS) {
+    const g = throneGuard(m, id, THREE_GUNS[id]), rg = g.rig!
+    let t0 = 0; m.guards[id].traverse(o => { const q = o as THREE.Mesh; if (q.isMesh) t0 += tris(q.geometry) })
+    let tb = 0, ta = 0; g.root.traverse(o => { const q = o as THREE.Mesh; if (!q.isMesh) return; if (q.name.endsWith(':arm') && q.parent === rg.pivot) ta += tris(q.geometry); else if (!q.name.endsWith(':ink')) { let p: THREE.Object3D | null = q; while (p && p !== rg.hand) p = p.parent; if (!p) tb += tris(q.geometry) } })
+    ok(!!rg && rg.hand.parent === rg.pivot && ta > 40 && ta < t0 * 0.35 && ta + tb === t0, `${id}: right arm cut free at the shoulder (${ta} of ${t0} tris on the arm, ${tb} kept, hand-r on it)`)
+    for (const [tx, ty, tz] of [[0, 1.3, 12], [6, 2.5, 8], [-4, 0.4, 5]]) {
+      g.root.position.set(5, 0, -3); g.root.rotation.set(0, Math.atan2(tx, tz), 0); g.root.updateMatrixWorld(true)
+      const tgt = new THREE.Vector3(5 + tx, ty, -3 + tz)
+      if (MUT !== 'noaim') aimArm(rg, tgt, 1, 0)
+      if (MUT === 'nohand') rg.hand.quaternion.copy(rg.handRest)
+      g.root.updateMatrixWorld(true)
+      const hw = rg.hand.getWorldPosition(new THREE.Vector3()), want = tgt.clone().sub(hw).normalize(), bd = barrelDir(rg)
+      ok(deg(bd, want) < 6, `${id}: aimed at (${tx},${ty},${tz}): the barrel points ${deg(bd, want).toFixed(1)} deg off the target (< 6)`)
+      const sw = rg.pivot.getWorldPosition(new THREE.Vector3()); ok(deg(hw.clone().sub(sw), tgt.clone().sub(sw)) < 6, `${id}: ... and the arm with it (${deg(hw.clone().sub(sw), tgt.clone().sub(sw)).toFixed(1)} deg)`)
+    }
+    aimArm(rg, null, 0); ok(rg.pivot.quaternion.angleTo(rg.pivotRest) < 1e-6 && rg.hand.quaternion.angleTo(rg.handRest) < 1e-6, `${id}: w 0 = the canon stance (rest)`)
+    { const tgt = new THREE.Vector3(5, 1.3, 20); g.root.rotation.set(0, 0, 0); g.root.updateMatrixWorld(true); aimArm(rg, tgt, 1, recoilKick(0)); const up = barrelDir(rg).y
+      aimArm(rg, tgt, 1, recoilKick(1)); ok(up - barrelDir(rg).y > 0.2 && recoilKick(0) === RECOIL, `${id}: a round kicks the barrel up (recoil ${up.toFixed(2)} vs ${barrelDir(rg).y.toFixed(2)})`) }
+  }
+  // the suits: the awake (hunting) geometry carries the gun raised; the waking clone lifts it over its wake
+  { const rest = suitBodyGeometry(m, 'repeater'), aimG = suitBodyGeometry(m, 'repeater', true); rest.computeBoundingBox(); aimG.computeBoundingBox()
+    ok(aimG.boundingBox!.max.z - rest.boundingBox!.max.z > 0.3, `suit aim geometry: the gun arm raised forward (front ${rest.boundingBox!.max.z.toFixed(2)} -> ${aimG.boundingBox!.max.z.toFixed(2)} m)`) }
+  { const ws = wakeSlot(m), r = ws.rig!; ws.root.position.set(0, 0, 0); ws.root.updateMatrixWorld(true)
+    const tgt = new THREE.Vector3(0, 1.4, 15), at2 = (k: number) => { poseWake(ws, k); if (MUT !== 'noaim') aimArm(r, tgt, wakeLift(k)); ws.root.updateMatrixWorld(true)
+      return r.hand.getWorldPosition(new THREE.Vector3()).sub(r.pivot.getWorldPosition(new THREE.Vector3())) }
+    const a0 = at2(0.1).clone(), a1 = at2(1), b1 = barrelDir(r), hw = r.hand.getWorldPosition(new THREE.Vector3())
+    ok(wakeLift(0.1) === 0 && wakeLift(1) === 1 && a0.y < -0.4 && deg(b1, tgt.clone().sub(hw)) < 6 && deg(a1, tgt.clone().sub(r.pivot.getWorldPosition(new THREE.Vector3()))) < 6,
+      `waking suit: arm down early in the wake (hand ${a0.y.toFixed(2)} m below the shoulder), arm + gun on the target by its end (${deg(b1, tgt.clone().sub(hw)).toFixed(1)} deg)`) }
 
   console.log(`crucible-guard-models: ${pass} pass, ${fails.length} fail`); for (const f of fails) console.log('  FAIL ' + f)
   process.exit(fails.length ? 1 : 0)

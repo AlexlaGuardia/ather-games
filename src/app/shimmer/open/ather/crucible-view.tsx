@@ -12,14 +12,23 @@ import { matchCode, matchSearch, squadWish } from './crucible-match'   // BETA M
 import { newMatchNet, tickMatchNet, closeMatchNet, matchRead, matchStartMs } from './crucible-match-net'
 import { airlockTune, airlockAt, shutGates, setGates, stairOpen, setAirlockLive, airlockLive, clockLine, hatchTrim, HATCH_PLATE, TRIM_COL, type AirlockState } from './crucible-airlock'   // BETA M493 s12
 import { pressureStep } from './crucible-pvp'
-import { newThrone, stepThrone, openDoor, vaultDoor, setThroneLive, myResult, squadsStanding, liveResultLine, liveShots, turnCueOn, constructHit, liveChips, SHOT_FX_S, SHOT_FX_KEEP, ROUND_COL, WAKE_S, SUIT_STAND_H, CHIP_S, CHIP_KEEP } from './crucible-guards'   // BETA M493 s13
-import { loadThroneModels, throneGuard, suitBodyGeometry, suitStandGeometry, wakeSlot, poseWake, armWakeSlot, WAKE_POOL, type ThroneModels, type WakeSlot } from './crucible-guard-models'   // BETA M493 s14b
+import { newThrone, stepThrone, openDoor, vaultDoor, setThroneLive, myResult, squadsStanding, liveResultLine, liveShots, turnCueOn, constructHit, liveChips, SHOT_FX_S, SHOT_FX_KEEP, ROUND_COL, WAKE_S, SUIT_STAND_H, CHIP_S, CHIP_KEEP, AIM_HOLD } from './crucible-guards'   // BETA M493 s13
+import { loadThroneModels, throneGuard, suitBodyGeometry, suitStandGeometry, wakeSlot, poseWake, armWakeSlot, WAKE_POOL, aimArm, barrelDir, recoilKick, wakeLift, type ThroneModels, type WakeSlot } from './crucible-guard-models'   // BETA M493 s14b
 import { CONSTRUCT_GREY } from '../shared/puppet-guards'
 
 /** s14b: a guard's tracer is this thick (m) (s13c's 0.09 x (0.5..1.5) thinned to a hairline at range: review s14 'barely visible') */
 const TRACER_W = 0.16
 /** s13c: a guard's tracer stops this far short of the body it was fired at (m) */
 const TRACER_SHORT = 2.5
+/** s14c (review s14b: a pale hexagon by the camera in the wake frames = a round's box seen end-on from inside a metre): no round's tracer,
+ *  muzzle flash or landing flash is drawn nearer the camera than this (m): the tracer is clipped where it passes, flashes are skipped */
+export const FX_NEAR = 2.2
+/** s14c: the dark edge drawn round every round (m added to each side): a pale suit round reads on the pale stone */
+const FX_INK = 0.035
+/** s14c: a turned / firing Guard's gun comes up over this many game s (and drops back the same) */
+const AIM_RISE_S = 0.22
+/** s14c: the muzzle of an awake suit's raised gun, in the suit's frame (the aim pose: arm-r level forward from the shoulder at 1.43 + the gun) */
+const SUIT_MUZZLE = { x: -0.25, y: 1.42, z: 1.0 }
 const TINT: Record<CruciblePartKind, string> = {
   floor: '#8d8f94', outer: '#a6a8ad', door: '#6f6a62', wall: '#9a9ca1', ruin: '#7c7f86',
   stair: '#b9b4a6', landing: '#c7b98f', core: '#b3a27c',
@@ -175,33 +184,47 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     const toon = new THREE.MeshToonMaterial({ vertexColors: true }), ink = new THREE.MeshBasicMaterial({ color: 0x1c1712, side: THREE.BackSide })
     const per = guns.map(id => { const n = throne.suits.filter(u => u.gun.id === id).length, m = new THREE.InstancedMesh(suitBodyGeometry(models, id), [toon, ink], n)
       m.frustumCulled = false; m.name = `m493-suits-${id}`; return { id, m } })
-    const slot = throne.suits.map(u => { const g = per.find(q => q.id === u.gun.id)!; const k = throne.suits.filter(v => v.gun.id === u.gun.id && v.i < u.i).length; return { m: g.m, k } })
+    // s14c: an awake suit HUNTS with its gun up: the same suit baked with the arm raised level (one more instanced mesh per gun)
+    const perAim = guns.map(id => { const n = throne.suits.filter(u => u.gun.id === id).length, m = new THREE.InstancedMesh(suitBodyGeometry(models, id, true), [toon, ink], n)
+      m.frustumCulled = false; m.name = `m493-suits-aim-${id}`; return { id, m } })
+    const slot = throne.suits.map(u => { const g = per.find(q => q.id === u.gun.id)!, ga = perAim.find(q => q.id === u.gun.id)!; const k = throne.suits.filter(v => v.gun.id === u.gun.id && v.i < u.i).length; return { m: g.m, ma: ga.m, k } })
     const standMat = new THREE.MeshToonMaterial({ vertexColors: true })
     const stands = new THREE.InstancedMesh(suitStandGeometry(models), standMat, throne.suits.length); stands.frustumCulled = false; stands.name = 'm493-suit-stands'
     const pool: WakeSlot[] = Array.from({ length: WAKE_POOL }, () => wakeSlot(models))
     const mats = new Map<string, string>()   // the glb's own colours (the check reads them: grey, no red)
     models.suit.traverse(o => { const m = (o as THREE.Mesh).material; for (const x of (Array.isArray(m) ? m : m ? [m] : []) as THREE.MeshStandardMaterial[]) if (x.color) mats.set(x.name, '#' + x.color.getHexString()) })
-    return { per, slot, stands, pool, toon, ink, standMat, cols: { suit: mats.get('suit-plate') ?? '#000000', stand: mats.get('stand-stone') ?? '#000000' } }
+    return { per, perAim, slot, stands, pool, toon, ink, standMat, cols: { suit: mats.get('suit-plate') ?? '#000000', stand: mats.get('stand-stone') ?? '#000000' } }
   }, [models, throne])
-  useEffect(() => () => { if (!hall) return; hall.per.forEach(q => q.m.geometry.dispose()); hall.stands.geometry.dispose(); hall.toon.dispose(); hall.ink.dispose(); hall.standMat.dispose() }, [hall])
+  useEffect(() => () => { if (!hall) return; hall.per.forEach(q => q.m.geometry.dispose()); hall.perAim.forEach(q => q.m.geometry.dispose()); hall.stands.geometry.dispose(); hall.toon.dispose(); hall.ink.dispose(); hall.standMat.dispose() }, [hall])
   useEffect(() => () => { chipMat.dispose() }, [chipMat])
   const chipsRef = useRef<THREE.InstancedMesh>(null)
   // s13c: every round is DRAWN: a muzzle flash at the gun, a tracer to the body it fired on, a flash where it lands. s14: per-instance
   // colour: a suit's round trails NO colour (dead grey); the Three's the amber of their walls (placeholder: their frequency is unpinned).
   const fxRef = useRef<THREE.InstancedMesh>(null)
   const fxGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), [])
-  const fxMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, transparent: true, opacity: 0.95, depthWrite: false }), [])
-  useEffect(() => () => { fxGeo.dispose(); fxMat.dispose() }, [fxGeo, fxMat])
+  // s14c: OPAQUE (the s13c 0.95 see-through box read as a glassy pane) with a dark edge: the ink mesh, every round's boxes a little bigger, back faces
+  const fxMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), [])
+  const fxInkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: 0x1c1712, side: THREE.BackSide }), [])
+  const fxInkRef = useRef<THREE.InstancedMesh>(null)
+  useEffect(() => () => { fxGeo.dispose(); fxMat.dispose(); fxInkMat.dispose() }, [fxGeo, fxMat, fxInkMat])
+  const fxNear = useRef<{ min: number; n: number }>({ min: Infinity, n: 0 })   // s14c probe: the nearest any drawn round came to the camera this frame
+  const fxSuitAt = useRef<{ x: number; y: number; z: number } | null>(null)    // s14c probe: the middle of a drawn suit tracer (world), for the pixel check
+  const tv = useMemo(() => new THREE.Vector3(), [])
   const wakeShow = useRef<{ i: number; k: number } | null>(null)   // s14b automation only: hold one suit's wake clip at k (a look of the motion)
   const fxShown = useRef(0), fxFreeze = useRef<number | null>(null)   // fxFreeze: automation only (a check's screenshot): draw the rounds of that moment
   const RCOL = useMemo(() => ({ suit: new THREE.Color(ROUND_COL.suit), three: new THREE.Color(ROUND_COL.three) }), [])
   const scene = useThree(t => t.scene), camera = useThree(t => t.camera)
   const mine = (b: CrucibleBot) => b === arena.me || (b.bot && (!arena.runs || arena.runs(b)))
-  const drawGuards = () => {
+  const drawGuards = (dt = 0) => {
     const now0 = fxFreeze.current ?? throne.now
     throne.guards.forEach((q, i) => {
       const f = figs[i]; if (!f) return
       f.root.position.set(q.x, q.y, q.z); f.root.rotation.set(0, q.yaw, 0)
+      // s14c THE AIM: a turned Guard with a quarry, or a holding one that fired in the last AIM_HOLD s, raises its gun at the target (the arm
+      // turns at the shoulder) and a round kicks it up; otherwise it eases back to its canon stance
+      const want = q.aim && (throne.mode === 'turned' || now0 - q.firedAt < AIM_HOLD) ? 1 : 0
+      f.aimW = fxFreeze.current !== null ? f.aimW : Math.max(0, Math.min(1, f.aimW + Math.sign(want - f.aimW) * dt / AIM_RISE_S))
+      if (f.rig) { f.root.updateMatrixWorld(true); aimArm(f.rig, q.aim ? tv.set(q.aim.x, q.aim.y, q.aim.z) : null, f.aimW, recoilKick(now0 - q.firedAt)) }
       // s14b: each hit grows a ragged grey wound WHERE it landed (sprites s3 addHit), not an even flake over the figure
       const done = wounded.current[i] ?? 0
       if (q.hitsTaken > done) {
@@ -216,7 +239,8 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       for (const w of hall.pool) if (w.suit >= 0 && throne.suits[w.suit]?.phase !== 'waking' && show?.i !== w.suit) { w.suit = -1; w.root.visible = false }
       throne.suits.forEach((u, i) => {
         o.position.set(u.stand.x, u.stand.y, u.stand.z); o.rotation.set(0, u.standYaw, 0); o.scale.setScalar(1); o.updateMatrix(); sd.setMatrixAt(i, o.matrix)
-        const { m, k: at } = hall.slot[i]
+        const { m, ma, k: at } = hall.slot[i]
+        let aimed = false   // s14c: an awake suit draws in its gun-up pose (ma), every other phase in the rest pose (m)
         if (u.phase === 'asleep') { o.position.set(u.x, u.y + SUIT_STAND_H, u.z); o.rotation.set(0, u.standYaw, 0) }
         else if (u.phase === 'waking' || show?.i === i) {
           // the wake: the glb's own 'wake' clip (off the stand, a step forward) on a pooled clone, the root carrying the rest of the
@@ -228,17 +252,25 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
             const fx = Math.sin(u.standYaw) * 0.7 * k, fz = Math.cos(u.standYaw) * 0.7 * k
             w.root.position.set(u.stand.x + fx, u.stand.y, u.stand.z + fz); w.root.rotation.set(0, show?.i === i ? u.standYaw : u.standYaw + (u.yaw - u.standYaw) * k, 0)
             poseWake(w, k); w.root.visible = true; w.k = k
+            // s14c: the gun comes up as it wakes (none in the first WAKE_LIFT0 of the clip, on its quarry by the end)
+            if (w.rig) { w.root.updateMatrixWorld(true); const fwd = tv.set(w.root.position.x + Math.sin(w.root.rotation.y) * 20, u.stand.y + 1.4, w.root.position.z + Math.cos(w.root.rotation.y) * 20)
+              aimArm(w.rig, u.aim && show?.i !== i ? tv.set(u.aim.x, u.aim.y, u.aim.z) : fwd, wakeLift(k)) }
             o.scale.setScalar(0)
           } else {
             const lift = Math.sin(k * Math.PI) * 0.35, fx = Math.sin(u.standYaw) * 1.4 * k, fz = Math.cos(u.standYaw) * 1.4 * k
             o.position.set(u.stand.x + fx, u.y + SUIT_STAND_H * (1 - k) + lift, u.stand.z + fz)
             o.rotation.set(0, u.standYaw + (u.yaw - u.standYaw) * k, 0)
           }
-        } else if (u.phase === 'awake') { o.position.set(u.x, u.y, u.z); o.rotation.set(0, u.yaw, 0) }
+        } else if (u.phase === 'awake') {
+          // s14c: gun up (the aim pose), and a round rocks it back a touch (recoil)
+          const kick = recoilKick(now0 - u.firedAt) / 0.32
+          o.position.set(u.x - Math.sin(u.yaw) * 0.06 * kick, u.y, u.z - Math.cos(u.yaw) * 0.06 * kick); o.rotation.set(-0.08 * kick, u.yaw, 0, 'YXZ'); aimed = true
+        }
         else { o.position.set(u.x, u.y + 0.2, u.z); o.rotation.set(-Math.PI / 2, u.yaw, 0, 'YXZ') }   // down: fallen on its back
-        o.updateMatrix(); m.setMatrixAt(at, o.matrix); o.rotation.order = 'XYZ'; o.scale.setScalar(1)
+        o.updateMatrix(); (aimed ? ma : m).setMatrixAt(at, o.matrix); o.rotation.order = 'XYZ'; o.scale.setScalar(1)
+        o.scale.setScalar(0); o.updateMatrix(); (aimed ? m : ma).setMatrixAt(at, o.matrix); o.scale.setScalar(1)
       })
-      for (const q of hall.per) { q.m.instanceMatrix.needsUpdate = true; q.m.computeBoundingSphere() }
+      for (const q of [...hall.per, ...hall.perAim]) { q.m.instanceMatrix.needsUpdate = true; q.m.computeBoundingSphere() }
       sd.instanceMatrix.needsUpdate = true; sd.computeBoundingSphere()
     }
     const ch = chipsRef.current
@@ -252,33 +284,55 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       for (let i = n; i < ch.count; i++) { o.position.set(0, -1e4, 0); o.scale.setScalar(0); o.updateMatrix(); ch.setMatrixAt(i, o.matrix) }
       ch.instanceMatrix.needsUpdate = true; ch.computeBoundingSphere()
     }
-    const f = fxRef.current; if (!f) return
+    const f = fxRef.current, fi = fxInkRef.current; if (!f || !fi) return
     const now = fxFreeze.current ?? throne.now, live = liveShots(throne, now), dir = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1), gv = new THREE.Vector3()
-    let n = 0
-    const put = (x: number, y: number, zz: number, sx: number, sy: number, sz: number, q?: THREE.Quaternion) => {
-      o.position.set(x, y, zz); if (q) o.quaternion.copy(q); else o.rotation.set(0, 0, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); f.setMatrixAt(n++, o.matrix)
+    const cam = camera.position
+    let n = 0, near = Infinity, suitAt: { x: number; y: number; z: number } | null = null
+    // one box of a round (+ its ink box, FX_INK bigger on every side); the probe keeps the nearest the box comes to the camera
+    const put = (x: number, y: number, zz: number, sx: number, sy: number, sz: number, q: THREE.Quaternion | null, c: THREE.Color) => {
+      o.position.set(x, y, zz); if (q) o.quaternion.copy(q); else o.rotation.set(0, 0, 0)
+      o.scale.set(sx, sy, sz); o.updateMatrix(); f.setMatrixAt(n, o.matrix); f.setColorAt(n, c)
+      o.scale.set(sx + FX_INK * 2, sy + FX_INK * 2, sz + FX_INK * 2); o.updateMatrix(); fi.setMatrixAt(n, o.matrix)
+      n++
+      // nearest point of this box's long axis to the camera, less its half width
+      const ax = q ? tv.set(0, 0, 1).applyQuaternion(q) : tv.set(0, 0, 0), dx = cam.x - x, dy = cam.y - y, dz = cam.z - zz
+      const t = Math.max(-sz / 2, Math.min(sz / 2, dx * ax.x + dy * ax.y + dz * ax.z))
+      near = Math.min(near, Math.hypot(dx - ax.x * t, dy - ax.y * t, dz - ax.z * t) - Math.max(sx, sy) / 2 - FX_INK)
     }
+    const far = (x: number, y: number, zz: number) => Math.hypot(x - cam.x, y - cam.y, zz - cam.z) > FX_NEAR
     for (const s0 of live) {
+      if (n + 3 > f.count) break
       const k = 1 - (now - s0.at) / SHOT_FX_S   // 1 -> 0 over the round's life
-      // s14b: one of the Three fires from the gun in its hand (the glb's 'hand-r'), not from a point in front of its chest
-      const gun = s0.gi >= 0 ? figs[s0.gi]?.gun : null, s = gun ? { ...s0, ...(() => { gun.getWorldPosition(gv); return { x0: gv.x, y0: gv.y, z0: gv.z } })() } : s0
+      // s14b: from the gun in the hand (the Three's glb 'hand-r'; s14c: the barrel's end, the arm raised) not a point before the chest
+      const gun = s0.gi >= 0 ? figs[s0.gi]?.gun : null, su = s0.si >= 0 ? throne.suits[s0.si] : null
+      // s14c: a suit's round leaves the muzzle of its raised gun (SUIT_MUZZLE in the suit's frame), not a point over its head
+      const s = gun ? { ...s0, ...(() => { gun.getWorldPosition(gv); return { x0: gv.x, y0: gv.y, z0: gv.z } })() }
+        : su ? { ...s0, x0: su.x + SUIT_MUZZLE.x * Math.cos(su.yaw) + SUIT_MUZZLE.z * Math.sin(su.yaw), y0: su.y + SUIT_MUZZLE.y, z0: su.z - SUIT_MUZZLE.x * Math.sin(su.yaw) + SUIT_MUZZLE.z * Math.cos(su.yaw) } : s0
       dir.set(s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0); const len = dir.length(); if (len < 0.01) continue
       dir.multiplyScalar(1 / len)
       const q = new THREE.Quaternion().setFromUnitVectors(z, dir)
-      // the tracer: a round at MY keeper (its landing point at the camera) stops TRACER_SHORT short and draws no landing flash: s14b run 1,
-      // a flash box round the camera washed the whole frame (amber from the Three, grey from the suits). Any other round: flash to impact.
-      const atMe = Math.hypot(s.x1 - camera.position.x, s.y1 - camera.position.y, s.z1 - camera.position.z) < TRACER_SHORT + 0.5
-      const a0 = 0, a1 = atMe ? Math.max(0.5, len - TRACER_SHORT) : len, m = (a0 + a1) / 2
       const col = s.si >= 0 ? RCOL.suit : RCOL.three
-      for (let j = 0; j < 3; j++) f.setColorAt(n + j, col)
-      put(s.x0 + dir.x * m, s.y0 + dir.y * m, s.z0 + dir.z * m, TRACER_W * (0.6 + 0.4 * k), TRACER_W * (0.6 + 0.4 * k), a1 - a0, q)   // s14b: TRACER_W, holds its width
-      put(s.x0, s.y0, s.z0, 0.4 * k + 0.15, 0.4 * k + 0.15, 0.4 * k + 0.15)   // the muzzle flash (gun-sized)                                     // the muzzle flash
-      if (s.hit && !atMe) put(s.x1, s.y1, s.z1, 0.45 * k + 0.2, 0.45 * k + 0.2, 0.45 * k + 0.2)      // where it lands (not on my own camera)
-      else put(0, -1e4, 0, 0, 0, 0)
+      // the tracer: a round at MY keeper stops TRACER_SHORT short. s14c: and the stretch of any tracer that passes within FX_NEAR of the
+      // camera is cut (review s14b: a box seen end-on beside the camera read as a pale hexagon pane); the longer piece left is drawn
+      let a0 = 0, a1 = Math.hypot(s.x1 - cam.x, s.y1 - cam.y, s.z1 - cam.z) < TRACER_SHORT + 0.5 ? Math.max(0.5, len - TRACER_SHORT) : len
+      { const ox = cam.x - s.x0, oy = cam.y - s.y0, oz = cam.z - s.z0, tc = ox * dir.x + oy * dir.y + oz * dir.z, d2 = ox * ox + oy * oy + oz * oz - tc * tc, R = FX_NEAR + TRACER_W
+        if (d2 < R * R) { const h = Math.sqrt(R * R - d2), c0 = tc - h, c1 = tc + h
+          if (c1 > a0 && c0 < a1) { if (c0 - a0 >= a1 - c1) a1 = Math.min(a1, c0); else a0 = Math.max(a0, c1) } } }
+      const w0 = TRACER_W * (0.6 + 0.4 * k)
+      if (a1 - a0 > 0.3) {
+        const m = (a0 + a1) / 2
+        put(s.x0 + dir.x * m, s.y0 + dir.y * m, s.z0 + dir.z * m, w0, w0, a1 - a0, q, col)
+        if (s.si >= 0 && !suitAt) suitAt = { x: s.x0 + dir.x * m, y: s.y0 + dir.y * m, z: s.z0 + dir.z * m }
+      }
+      // the muzzle flash: a short bright spike along the barrel (s14c: not a cube: a cube seen corner-on IS a hexagon), never by the camera
+      const mf = 0.12 + 0.16 * k
+      if (far(s.x0, s.y0, s.z0)) put(s.x0 + dir.x * mf * 0.8, s.y0 + dir.y * mf * 0.8, s.z0 + dir.z * mf * 0.8, mf * 0.9, mf * 0.9, mf * 2.6, q, col)
+      if (s.hit && far(s.x1, s.y1, s.z1)) put(s.x1, s.y1, s.z1, 0.3 * k + 0.12, 0.3 * k + 0.12, 0.3 * k + 0.12, q, col)   // where it lands
     }
-    fxShown.current = live.length
-    for (let i = n; i < f.count; i++) { o.position.set(0, -1e4, 0); o.scale.setScalar(0); o.updateMatrix(); f.setMatrixAt(i, o.matrix) }
+    fxShown.current = live.length; fxNear.current = { min: near, n }; fxSuitAt.current = suitAt
+    for (let i = n; i < f.count; i++) { o.position.set(0, -1e4, 0); o.scale.setScalar(0); o.updateMatrix(); f.setMatrixAt(i, o.matrix); fi.setMatrixAt(i, o.matrix) }
     f.instanceMatrix.needsUpdate = true; if (f.instanceColor) f.instanceColor.needsUpdate = true; f.computeBoundingSphere()
+    fi.instanceMatrix.needsUpdate = true; fi.computeBoundingSphere()
   }
   /** the wooden door's instance in the floor mesh, scaled to nothing once it is open (its solid is gone from crucible-map's solids()) */
   const hideDoor = () => {
@@ -301,7 +355,7 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     if (st) pressureStep(arena, dt, lv => st!.floors[lv]?.dps ?? 0)
     stepThrone(throne, arena, dt, st, mine)
     if (throne.doorOpen && openDoor(c)) hideDoor()
-    drawGuards()
+    drawGuards(dt)
     place()
   })
   // read-only probe (scripts/m493-squads-check.mts)
@@ -346,7 +400,25 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
           figures: figs.map(f => { let c = '#000000'; f.root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshToonMaterial | undefined; if (c === '#000000' && m && !Array.isArray(m) && m.color && /-(plate|leather|wrap)$/.test(m.name)) c = '#' + m.color.getHexString() }); return c }) },
         // s13c: the rounds drawn right now (the fx mesh's live instances), the last rounds' times, the turn cue + the guards' colour
         now: throne.now, fx: throne.fx.map(f => ({ at: f.at, hit: f.hit, gi: f.gi, x1: f.x1, z1: f.z1 })), drawnShots: fxShown.current, cue: turnCueOn(throne),
-        fxSi: throne.fx.map(f => f.si) }),
+        fxSi: throne.fx.map(f => f.si),
+        // s14c: the nearest any drawn round came to the camera this frame (m; Infinity = none drawn) and how many boxes; the aim of each of
+        // the Three (weight 0..1, the barrel's angle off its target in deg) and of each awake suit (its facing off its target, deg); the middle
+        // of a drawn suit tracer on the screen (px, for the pixel check)
+        fxNear: { min: fxNear.current.min, n: fxNear.current.n },
+        aims: figs.map((f, i) => { const q = throne.guards[i]; if (!f.rig || !q.aim) return { w: +f.aimW.toFixed(2), err: null, kick: 0 }
+          f.root.updateMatrixWorld(true); const h = f.rig.hand.getWorldPosition(new THREE.Vector3()), b = barrelDir(f.rig)
+          return { w: +f.aimW.toFixed(2), err: +(b.angleTo(new THREE.Vector3(q.aim.x, q.aim.y, q.aim.z).sub(h)) * 180 / Math.PI).toFixed(1), kick: +(recoilKick((fxFreeze.current ?? throne.now) - q.firedAt) * 180 / Math.PI).toFixed(1), aim: q.aim } }),
+        suitAims: throne.suits.filter(u => u.phase === 'awake' && u.aim).map(u => { const a = u.aim!, dy = Math.atan2(a.x - u.x, a.z - u.z) - u.yaw
+          return { i: u.i, err: +(Math.abs(Math.atan2(Math.sin(dy), Math.cos(dy))) * 180 / Math.PI).toFixed(1), d: +Math.hypot(a.x - u.x, a.z - u.z).toFixed(1) } }),
+        suitTracer: (() => { const a = fxSuitAt.current; if (!a) return null; const v = new THREE.Vector3(a.x, a.y, a.z).project(camera)
+          return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 ? { x: Math.round((v.x + 1) / 2 * gl.domElement.clientWidth), y: Math.round((1 - v.y) / 2 * gl.domElement.clientHeight), d: +camera.position.distanceTo(new THREE.Vector3(a.x, a.y, a.z)).toFixed(1) } : { off: true } })(),
+        transparentNear: (() => { const out: string[] = []; const sph = new THREE.Sphere()
+          scene.traverseVisible(o2 => { const mm = o2 as THREE.Mesh; if (!mm.isMesh || (mm as unknown as THREE.InstancedMesh).isInstancedMesh) return
+            const mats = (Array.isArray(mm.material) ? mm.material : [mm.material]) as THREE.Material[]
+            if (!mats.some(x => x.transparent && x.opacity > 0.05)) return
+            if (!mm.geometry.boundingSphere) mm.geometry.computeBoundingSphere()
+            sph.copy(mm.geometry.boundingSphere!).applyMatrix4(mm.matrixWorld); if (sph.distanceToPoint(camera.position) < 1.5) out.push(mm.name || mm.type) })
+          return out })() }),
       // s13c automation only: hold the drawn rounds of this moment on screen (true) / let them run again (false), for a screenshot
       fxFreeze: (on: boolean) => { fxFreeze.current = on ? throne.now : null; return fxFreeze.current },
       // s14b automation only: draw suit i at fraction k of its wake clip (null = off), so a check can shoot the motion frame by frame
@@ -358,7 +430,7 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       down: (id: string) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.down = true; return true },
       downSquad: (sq: number) => match.bots.filter(b => b.bot && b.squad === sq).map(b => { b.down = true; return b.id }) }
     return () => { delete w.__crucibleSquads }
-  }, [match, gl, arena, net, c, tune, trim, gateMat, throne, figs, hall, models, scene, chipMat])
+  }, [match, gl, arena, net, c, tune, trim, gateMat, throne, figs, hall, models, scene, chipMat, camera])
   useEffect(() => () => { gateMat.dispose(); trimMat.dispose() }, [gateMat, trimMat])
   useLayoutEffect(() => {
     const t = trimRef.current
@@ -379,6 +451,8 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     <instancedMesh ref={chipsRef} args={[fxGeo, chipMat, CHIP_KEEP * 5]} frustumCulled={false} name="m493-guard-chips" />
     {/* s13c: the guards' rounds (muzzle flash, tracer, landing flash), ONE draw call */}
     <instancedMesh ref={fxRef} args={[fxGeo, fxMat, SHOT_FX_KEEP * 3]} frustumCulled={false} name="m493-guard-shots" />
+    {/* s14c: their dark edge (back faces of a slightly bigger box), ONE draw call */}
+    <instancedMesh ref={fxInkRef} args={[fxGeo, fxInkMat, SHOT_FX_KEEP * 3]} frustumCulled={false} name="m493-guard-shots-ink" />
     {tune.on && <instancedMesh ref={trimRef} args={[gateGeo, trimMat, trim.length]} frustumCulled={false} name="m493-airlock-trim" />}
   </>
 }

@@ -23,6 +23,7 @@
 //   shots -> docs/looks/m493-s14-<date>/ (OPEN them): s14b + s-close-<id>, w-wake-1..5 (the clip mid-motion), w-suit-waking, w2-suit-awake, g-guard-fires-close, s-three-stance, f-hit-flake + the s13/s13c set
 //   npx tsx scripts/m493-throne-check.mts [--url https://ather.games] [--out docs/looks/m493-s13-2026-12-12] [--gl d3d12]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
+import sharp from 'sharp'
 import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 import { installGameClock, waitFor, waitGameSeconds, walkUntilNoProgress } from './lib/game-time.mts'
 import { dismissStartCard } from './lib/start-card.mts'
@@ -204,11 +205,17 @@ await p.evaluate(() => { const w = window as any; clearInterval(w.__heal); w.__h
   await tough(); await waitGameSeconds(clk, 1.5); await hideCard(p)
   // only a round fired by a Guard within 10 m of the camera that LANDED (flash, tracer and impact all drawn; run 1: Cade's Roar from 23 m was caught first)
   const live = await waitFor(clk, () => p.evaluate((cx: number, cz: number) => { const s = (window as any).__crucibleSquads, t = s.throne(), f = t.fx[t.fx.length - 1]
-    if ((t.drawnShots ?? 0) > 0 && f && f.gi >= 0 && f.hit && t.now - f.at < 0.25 && Math.hypot(t.guards[f.gi].x - cx, t.guards[f.gi].z - cz) < 10 && Math.hypot(f.x1 - cx, f.z1 - cz) > 3) { s.fxFreeze(true); return true } return false }, cx, cz), { gameS: 90, minRealS: 10, capRealS: 600 })
+    if ((t.drawnShots ?? 0) > 0 && f && f.gi >= 0 && f.hit && t.now - f.at < 0.25 && Math.hypot(t.guards[f.gi].x - cx, t.guards[f.gi].z - cz) < 10 && Math.hypot(f.x1 - cx, f.z1 - cz) > 3 && (t.aims[f.gi]?.w ?? 0) >= 0.9) {
+      s.fxFreeze(true); (window as any).__frozen = { f, aim: t.aims[f.gi] }; return true } return false }, cx, cz), { gameS: 90, minRealS: 10, capRealS: 600 })
   await sleep(1500)
-  const t = await sq(p), last = t.fx[t.fx.length - 1], g = last && last.gi >= 0 ? t.guards[last.gi] : null
+  // s14c (s14b red: fx[last] read AFTER the freeze was a later round): assert on the round captured AT the freeze
+  const t = await sq(p), fr = await p.evaluate(() => (window as any).__frozen ?? null) as any, last = fr?.f, g = last && last.gi >= 0 ? t.guards[last.gi] : null
+  const aimNow = g ? t.aims[last.gi] : null
   const d = g ? Math.hypot(g.x - cx, g.z - cz) : -1
   if (live.ok) { await p.screenshot({ path: `${out}/g-guard-fires-close.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot g-guard-fires-close.jpg (${g?.name} ${g?.gun} at ${d.toFixed(1)} m)`) }
+  // s14c (2) THE AIM: the Guard firing has its gun up and on the body it fires at (the barrel within 8 deg + the recoil's kick of its target)
+  ok(!!aimNow && aimNow.w >= 0.9 && aimNow.err !== null && aimNow.err < 8 + aimNow.kick, `a2. ${g?.name ?? '-'} aims as it fires: gun up (w ${aimNow?.w}), barrel ${aimNow?.err} deg off its target (< 8 + recoil ${aimNow?.kick})`)
+  ok(t.fxNear.min >= 1.8 && t.transparentNear.length === 0, `a1. no round's box within 1.8 m of the camera (nearest ${Number(t.fxNear.min).toFixed(2)} m of ${t.fxNear.n} boxes), no see-through mesh by it (${JSON.stringify(t.transparentNear)})`)
   ok(live.ok && d > 0 && d < 10 && !!last?.hit && Math.hypot(last.x1 - cx, last.z1 - cz) > 3, `p1. a Guard's round (landed: ${last?.hit}, on a body ${last ? Math.hypot(last.x1 - cx, last.z1 - cz).toFixed(1) : '-'} m from the camera) drawn at < 10 m from the camera (${g?.name ?? '-'} with the ${g?.gun ?? '-'}, ${d.toFixed(1)} m)`)
   await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
   if (fc) await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), fc.id) }
@@ -302,22 +309,36 @@ await waitGameSeconds(clk, 1)
     await p.screenshot({ path: `${out}/w2-suit-awake.jpg`, type: 'jpeg', quality: 82 }); console.log('  shot w2-suit-awake.jpg')
     const t2 = await sq(p), u2 = t2.suits[u0.i]
     ok(r2.ok, `w1. a woken suit steps off its stand (${Math.hypot(u2.x - u2.stand.x, u2.z - u2.stand.z).toFixed(1)} m off, ${u2.phase})`)
-    ok(t2.fxSi.some((si: number) => si >= 0), `p1. a woken suit fires its (sigil-free) gun: a drawn grey round (${t2.fxSi.filter((si: number) => si >= 0).length} suit rounds kept; frozen for the shot ${rf.ok})`)
+    // s14c (3) A SUIT ROUND IS SEEN: the middle of its tracer on the screen (probe), the pixels there: a pale core against a dark ink edge
+    { const st = t2.suitTracer; let px: any = null
+      if (st && !st.off) { const R = 6, x0 = Math.max(0, st.x - R), y0 = Math.max(0, st.y - R)
+        const buf = await p.screenshot({ type: 'png', clip: { x: x0, y: y0, width: 2 * R + 1, height: 2 * R + 1 } }) as Buffer
+        const { data } = await sharp(buf).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+        let hi = 0, lo = 255; for (let i = 0; i < data.length; i += 3) { const l = (data[i] + data[i + 1] + data[i + 2]) / 3; hi = Math.max(hi, l); lo = Math.min(lo, l) }
+        px = { hi: Math.round(hi), lo: Math.round(lo), at: [st.x, st.y], d: st.d } }
+      ok(!!px && px.hi >= 205 && px.hi - px.lo >= 110, `a3. a suit's round is SEEN: at its tracer on screen ${JSON.stringify(px)} (pale core >= 205, ink contrast >= 110), colour ${t2.cols.roundSuit}`) }
+    ok(t2.fxNear.min >= 1.8 && t2.transparentNear.length === 0, `a1. suit fire: no round's box within 1.8 m of the camera (nearest ${Number(t2.fxNear.min).toFixed(2)} m), no see-through mesh (${JSON.stringify(t2.transparentNear)})`)
+    ok(t2.suitAims.length > 0 && t2.suitAims.every((a: any) => a.err < 10), `a2. awake suits face their targets, guns up (${JSON.stringify(t2.suitAims.slice(0, 5))})`)
+    ok(t2.fxSi.some((si: number) => si >= 0), `p1. a woken suit fires its (sigil-free) gun: a drawn round (${t2.fxSi.filter((si: number) => si >= 0).length} suit rounds kept; frozen for the shot ${rf.ok})`)
     await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
     // s14b: the wake MID-MOTION, frame by frame: the same suit held at k of its clip (wakeShow, automation only), the camera where it watched
-    await p.evaluate((x: number, y: number, z: number, w: number) => { const a = (window as any).__ather; a.tp(x, z, w, y); a.pin(true); a.look(w, -0.08) }, fx2, TY + 2.0, fz2, yawTo(fx2, fz2, u0.stand.x, u0.stand.z))
-    const seen: number[] = []
+    // s14c (review s14b: the suit sat at the frame's left edge): the camera 4.5 m out in front of the stand, 1.5 m aside, on the suit's mid-step
+    const wx = u0.stand.x + toC * 4.5, wz = u0.stand.z + 1.5, mx = u0.stand.x + toC * 0.5
+    await p.evaluate((x: number, y: number, z: number, w: number) => { const a = (window as any).__ather; a.tp(x, z, w, y); a.pin(true); a.look(w, -0.1) }, wx, TY + 0.3, wz, yawTo(wx, wz, mx, u0.stand.z))
+    const seen: number[] = [], nears: number[] = [], trans: string[] = []
     for (const [n, k] of [[1, 0.3], [2, 0.5], [3, 0.65], [4, 0.8], [5, 0.95]] as const) {
       await p.evaluate((i: number, k: number) => (window as any).__crucibleSquads.wakeShow(i, k), u0.i, k); await waitGameSeconds(clk, 0.5); await sleep(1500); await hideCard(p)
       const ws = (await sq(p)).models.waking.find((w: any) => w.suit === u0.i)
       if (ws) seen.push(ws.clipT)
+      { const tq = await sq(p); nears.push(tq.fxNear.min); trans.push(...tq.transparentNear) }
       await p.screenshot({ path: `${out}/w-wake-${n}.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot w-wake-${n}.jpg (k ${k}, clip t ${ws?.clipT})`)
     }
     await p.evaluate(() => (window as any).__crucibleSquads.wakeShow(null))
     ok(seen.length === 5 && seen.every((t, j) => j === 0 || t > seen[j - 1]), `w1. the wake shot mid-motion: clip times ${seen.join(' / ')} s`)
+    ok(nears.every(n => n >= 1.8) && trans.length === 0, `a1. wake frames: no round's box within 1.8 m of the camera (${nears.map(n => Number(n).toFixed(1)).join(' / ')} m), no see-through mesh (${JSON.stringify(trans)})`)
     await p.evaluate(() => (window as any).__ather.pin(false))
   }
-  await p.evaluate(() => clearInterval((window as any).__heal)); void heal }
+  void heal }   // s14c (s14b g4 red: the match was decided against my keeper once the heal stopped): the check-only heal runs to the end
 const hT = await hpOf(p)
 // s1 a drawn round within 10 game s of the turn (the hunters close on my keeper, 52 m off, at 3.4 m/s, range 28 m)
 { const r = await waitFor(clk, () => p.evaluate(() => { const t = (window as any).__crucibleSquads.throne(); return (t.drawnShots ?? 0) > 0 && t.fx.some((f: any) => f.at >= t.turnedAt) }), { gameS: 10, minRealS: 10, capRealS: 300 })

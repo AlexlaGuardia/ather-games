@@ -59,7 +59,9 @@ export const WOUND_KEEP = 64                       // s14b: the most hit points 
 export const CHIP_S = 0.8, CHIP_KEEP = 16         // game s a hit's grey chips fly; the most kept for drawing
 /** the round colours (s14; Magii 7d5f1de puppet-guards.md): a suit's round trails NO colour (dead grey); the Three's soul-frequency is
  *  unpinned, so their rounds use the AMBER of their walls as the placeholder. (Barriers stay the Guards' magic; guns are ADDED.) */
-export const ROUND_COL = { suit: '#a7a7a7', three: '#f2a93b' } as const
+//  s14c (review s14b: the grey #a7a7a7 vanished against the grey hall): no colour = no HUE, not dark: a pale neutral grey-white, drawn
+//  with a dark ink edge (crucible-view) so it reads on the pale stone.
+export const ROUND_COL = { suit: '#e6e6e6', three: '#f2a93b' } as const
 export interface ConstructGun { id: string; sigils: null; dmg: number; burst: number; cd: number; reach: number; stop: number }
 /** a player gun as a construct carries it: its own damage (keeper scale, every pellet), its burst, NO sigils */
 export function constructGun(id: string): ConstructGun {
@@ -71,13 +73,21 @@ export function constructGun(id: string): ConstructGun {
 }
 export type SuitPhase = 'asleep' | 'waking' | 'awake' | 'down'
 export interface Suit { i: number; stand: { x: number; y: number; z: number }; standYaw: number; x: number; y: number; z: number; yaw: number; phase: SuitPhase
-  wakeIn: number | null; wokeAt: number | null; cd: number; gun: ConstructGun; hp: number; body: CrucibleBot }
+  wakeIn: number | null; wokeAt: number | null; cd: number; gun: ConstructGun; hp: number; body: CrucibleBot
+  /** s14c: the point it aims at (its quarry's chest; null = none) and the game time of its last round (the view's aim pose + recoil) */
+  aim: Aim | null; firedAt: number }
+/** s14c: a construct's aim point (world) */
+export interface Aim { x: number; y: number; z: number }
+/** s14c: a holding Guard keeps its gun up this long after its last round (game s), then drops back to its canon stance */
+export const AIM_HOLD = 2.5
+/** s14c: the aim point on a body: its chest */
+export const AIM_UP = 1.2
 export interface Chip { x: number; y: number; z: number; at: number; three: boolean }
 
 export type GuardMode = 'hold' | 'turned' | 'stood'
 export interface Guard { id: GuardId; name: string; x: number; y: number; z: number; post: { x: number; z: number }; floorY: number; yaw: number; cd: number; body: CrucibleBot; gun: ConstructGun; flake: number; hitsTaken: number
   /** s14b: where each hit landed (world, newest last, the last WOUND_KEEP): the view grows a grey wound there (puppet-guards addHit) */
-  wounds: { x: number; y: number; z: number }[] }
+  wounds: { x: number; y: number; z: number }[]; aim: Aim | null; firedAt: number }
 /** s13c: one of a guard's rounds, for the view (from the guard's gun to the body it fired on; hit = it landed on a body this client holds) */
 export interface GuardShot { gi: number; si: number; gun: string; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; at: number; hit: boolean }
 export interface Throne { guards: Guard[]; suits: Suit[]; mode: GuardMode; winner: number; doorOpen: boolean; most: number; shots: number; hits: number; turnedAt: number | null; now: number; fx: GuardShot[]; chips: Chip[]; struck: number }
@@ -105,7 +115,7 @@ export function newThrone(c: Pick<Crucible, 'parts' | 'floors'> & { seed?: strin
   const guards = guardPosts(c).map(p => {
     const g = GUARDS.find(s => s.id === p.id)!
     return { id: p.id, name: g.name, x: p.x, y: p.y, z: p.z, post: { x: p.x, z: p.z }, floorY, yaw: Math.PI, cd: GUARD_COOLDOWN * 0.5, body: guardBody(p.id, g.name, p.x, p.y, p.z),
-      gun: constructGun(THREE_GUNS[p.id]), flake: 0, hitsTaken: 0, wounds: [] }
+      gun: constructGun(THREE_GUNS[p.id]), flake: 0, hitsTaken: 0, wounds: [], aim: null, firedAt: -1e9 }
   })
   return { guards, suits: newSuits(c), mode: 'hold', winner: -1, doorOpen: false, most: 0, shots: 0, hits: 0, turnedAt: null, now: 0, fx: [], chips: [], struck: 0 }
 }
@@ -141,7 +151,7 @@ export function newSuits(c: Pick<Crucible, 'parts' | 'floors'> & { seed?: string
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]] }
   const wakers = new Set(order.slice(0, Math.min(SUIT_WAKES, st.length)))
   return st.map((p, i) => ({ i, stand: { x: p.x, y: p.y, z: p.z }, standYaw: p.yaw, x: p.x, y: p.y, z: p.z, yaw: p.yaw, phase: 'asleep' as SuitPhase,
-    wakeIn: wakers.has(i) ? WAKE_MIN + rng() * (WAKE_WINDOW - WAKE_MIN) : null, wokeAt: null, cd: 0, gun: constructGun(SUIT_GUNS[i % SUIT_GUNS.length]), hp: SUIT_HP,
+    wakeIn: wakers.has(i) ? WAKE_MIN + rng() * (WAKE_WINDOW - WAKE_MIN) : null, wokeAt: null, cd: 0, gun: constructGun(SUIT_GUNS[i % SUIT_GUNS.length]), hp: SUIT_HP, aim: null, firedAt: -1e9,
     body: guardBody('seren', 'suit', p.x, p.y, p.z) })).map(s => { s.body.id = `suit-${s.i}`; return s })
 }
 
@@ -179,6 +189,8 @@ export function stepThrone(t: Throne, a: Arena, dt: number, st: AirlockState | n
   for (const [gi, g] of t.guards.entries()) {
     g.cd -= dt
     const q = quarry(t, g, a.m.bots)
+    // s14c: a turned Guard aims at its quarry the whole hunt; a holding one only while it fires (AIM_HOLD after its last round)
+    g.aim = t.mode === 'turned' ? (q ? aimAt(q) : null) : (t.now - g.firedAt < AIM_HOLD ? g.aim : null)
     if (t.mode === 'turned' && q) {
       g.y = g.floorY   // off the plinth, onto the Throne's floor
       walkAt(g, q, GUARD_SPEED, g.gun.stop, dt)
@@ -195,6 +207,7 @@ export function stepThrone(t: Throne, a: Arena, dt: number, st: AirlockState | n
     if (u.phase === 'down') continue
     if (u.phase === 'asleep') { if (u.wakeIn !== null && t.now - t.turnedAt >= u.wakeIn) { u.phase = 'waking'; u.wokeAt = t.now; u.cd = u.gun.cd * 0.5 } else continue }
     const q = quarryOf(u, a.m.bots, Infinity)
+    u.aim = q ? aimAt(q) : null   // s14c: a suit lifts its gun at its quarry as it wakes, and keeps it up while it hunts
     if (u.phase === 'waking') {
       if (q) u.yaw = Math.atan2(q.x - u.x, q.z - u.z)
       if (t.now - u.wokeAt! >= WAKE_S) { u.phase = 'awake'; u.x = u.stand.x + Math.sin(u.standYaw) * 1.4; u.z = u.stand.z + Math.cos(u.standYaw) * 1.4 }
@@ -210,6 +223,9 @@ export function stepThrone(t: Throne, a: Arena, dt: number, st: AirlockState | n
   }
 }
 
+/** s14c: where a construct aims on a body (its chest) */
+export const aimAt = (q: { x: number; y: number; z: number }): Aim => ({ x: q.x, y: q.y + AIM_UP, z: q.z })
+
 /** walk a construct toward its quarry, stopping `stop` m short; it faces the quarry */
 function walkAt(g: { x: number; z: number; yaw: number }, q: CrucibleBot, speed: number, stop: number, dt: number) {
   const dx = q.x - g.x, dz = q.z - g.z, d = Math.hypot(dx, dz)
@@ -218,14 +234,14 @@ function walkAt(g: { x: number; z: number; yaw: number }, q: CrucibleBot, speed:
 }
 
 /** one trigger pull of a construct's gun at q: the gun's burst, each round drawn (GuardShot), each landing at HIT_NEAR..HIT_FAR by range */
-function fire(t: Throne, a: Arena, g: { x: number; y: number; z: number; yaw: number; cd: number; body: CrucibleBot }, gun: ConstructGun, q: CrucibleBot,
+function fire(t: Throne, a: Arena, g: { x: number; y: number; z: number; yaw: number; cd: number; body: CrucibleBot; aim: Aim | null; firedAt: number }, gun: ConstructGun, q: CrucibleBot,
   gi: number, si: number, mine: (b: CrucibleBot) => boolean, reach: number) {
-  g.cd = gun.cd
+  g.cd = gun.cd; g.aim = aimAt(q); g.firedAt = a.m.t
   g.yaw = Math.atan2(q.x - g.x, q.z - g.z)
   const d = Math.hypot(q.x - g.x, q.z - g.z), p = HIT_NEAR + (HIT_FAR - HIT_NEAR) * Math.min(1, d / Math.max(1, reach))
   for (let k = 0; k < gun.burst; k++) {
     t.shots++
-    const shot: GuardShot = { gi, si, gun: gun.id, x0: g.x + Math.sin(g.yaw) * MUZZLE.out, y0: g.y + MUZZLE.up, z0: g.z + Math.cos(g.yaw) * MUZZLE.out, x1: q.x, y1: q.y + 1.2, z1: q.z, at: a.m.t, hit: false }
+    const shot: GuardShot = { gi, si, gun: gun.id, x0: g.x + Math.sin(g.yaw) * MUZZLE.out, y0: g.y + MUZZLE.up, z0: g.z + Math.cos(g.yaw) * MUZZLE.out, x1: q.x, y1: q.y + AIM_UP, z1: q.z, at: a.m.t, hit: false }
     t.fx.push(shot); if (t.fx.length > SHOT_FX_KEEP) t.fx.splice(0, t.fx.length - SHOT_FX_KEEP)
     if (!mine(q)) continue   // a match room: the client that holds that body runs its own guards' rounds on it (the round is still drawn)
     if (a.rng() < p && hurtBody(a, g.body, q, gun.dmg, { kind: 'gun', id: gun.id })) { t.hits++; shot.hit = true }
