@@ -46,6 +46,12 @@ if (PAIR) {
   const o = C.offerQuarter(KH.id, KM.name, 'nw'); if (!o.ok) throw new Error(`offer ${o.error}`)
   for (const m of C.getCluster(KH.id)!.members) C.consentOffer(m.user_id, 'nw')
   const y = C.answerOffer(KM.id, f.value.cluster_id, 'nw', true, 0, 0); if (!y.ok) throw new Error(`answer ${y.error}`)
+  // s7: a READ-ONLY copy of the real members' cluster_gardens pictures onto the dummies (--host-garden / --mate-garden = a file
+  // holding the row's data string); the dummies' rows go with takeBackCorner at teardown, the real rows are never touched.
+  for (const [k, who] of [['host-garden', KH], ['mate-garden', KM]] as const) {
+    const fp = arg(k); if (!fp) continue
+    const g = C.putGarden(who.id, readFileSync(fp, 'utf8').trim()); if (!g.ok) throw new Error(`${k}: ${(g as { error?: string }).error}`)
+  }
   cookie = mintSession(KH.id, KH.name)
 }
 
