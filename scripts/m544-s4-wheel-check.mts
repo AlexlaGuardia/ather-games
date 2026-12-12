@@ -324,13 +324,20 @@ try {
       const lg = document.querySelector('[data-vx-legend]')!.getBoundingClientRect()
       const items = [...document.querySelectorAll('[data-vx-legend-item], [data-vx-legend-legacy]')].map((e) => e.getBoundingClientRect())
       return {
-        n: hits.length, minHit: Math.min(...hits.map((r) => Math.min(r.width, r.height))), ownIn: own.every(inView),
+        n: hits.length, all: document.querySelectorAll('[data-vx-node] [data-vx-hit]').length, minHit: Math.min(...hits.map((r) => Math.min(r.width, r.height))), ownIn: own.every(inView),
         lg: { t: lg.top, b: lg.bottom, l: lg.left, r: lg.right }, itemsIn: items.every((r) => r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth),
         zoom: Number(document.querySelector('[data-vx-wheel-cut]')!.getAttribute('data-vx-zoom')), sh: innerHeight, sw: innerWidth,
       }
     })
-    ok(m.zoom > 1 && m.ownIn, `s4d 390: opens zoomed on the own spoke (zoom ${m.zoom}, sheds 1-5 + coils in the cut: ${m.ownIn})`)
-    ok(m.n >= 12 && m.minHit >= 24, `s4d 390: every visible node a >= 24 px tap target (${m.n} visible, min ${m.minHit.toFixed(1)} px)`)
+    // s7b (12-12) MOVED: s4d opened a phone cut zoomed on the own spoke (>= 24 px hit discs), which cut the root node off at
+    // 390x700; the wheel now opens WHOLE and a miss picks the nearest node within 12 px (a 24 px reach where the floor allows)
+    ok(m.zoom === 1 && m.ownIn && m.n === m.all, `s7b 390: opens whole (zoom ${m.zoom}, ${m.n} of ${m.all} nodes in the cut, own spoke in: ${m.ownIn})`)
+    {
+      const r5 = await p.evaluate(() => { const r = document.querySelector('[data-vx-node="shed:water:5"] [data-vx-hit]')!.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.height / 2 } })
+      await p.mouse.click(r5.x, r5.y - 10); await sleep(200)
+      const got = await attr(p, '[data-vx-wheel-sel]', 'data-vx-wheel-sel')
+      ok(r5.r < 10 && got === 'shed:water:5', `s7b 390: a click 10 px off shed 5 (hit disc r ${r5.r.toFixed(1)} px) still picks it (${got})`)
+    }
     const vpx = await p.evaluate(() => {
       ;(globalThis as unknown as { __name?: unknown }).__name ??= (f: unknown) => f
       const c = document.querySelector('[data-vx-wheel-cut]')!.getBoundingClientRect()
@@ -349,10 +356,14 @@ try {
   {
     // s4d: the phone column stacks without overlap. s7 (12-12) MOVED 'back' from the bottom to the top of the column
     // (it fell below the fold at 390x844): back, cut, legend, points, picked node
-    const ov = await p.evaluate(() => ['[data-vx-wheel-back]', '[data-vx-wheel-cut]', '[data-vx-legend]', '[data-vx-wheel-points]', '[data-vx-wheel-sel]']
-      .map((q) => { const e = document.querySelector(q)!; const box = (q === '[data-vx-wheel-points]' ? e.parentElement! : e).getBoundingClientRect(); return [box.top, box.bottom] }))
+    // s7b (12-12) MOVED: points + legacy sit on the back row (right of 'back'); with a node picked its panel takes the
+    // legend's slot (legend hidden), so the column is back, cut, picked node, and points never overlaps 'back'
+    const ov = await p.evaluate(() => ['[data-vx-wheel-back]', '[data-vx-wheel-cut]', '[data-vx-wheel-sel]']
+      .map((q) => { const box = document.querySelector(q)!.getBoundingClientRect(); return [box.top, box.bottom] }))
     const stacked = ov.every((r, i) => i === 0 || r[0] >= ov[i - 1][1] - 1)
-    ok(stacked, `s4d 390: no overlap down the column (${ov.map((r) => `${r[0].toFixed(0)}-${r[1].toFixed(0)}`).join(' ')})`)
+    const bk = await p.evaluate(() => { const b = document.querySelector('[data-vx-wheel-back]')!.getBoundingClientRect(), q = document.querySelector('[data-vx-wheel-points]')!.parentElement!.getBoundingClientRect(), l = document.querySelector('[data-vx-legend]')!.getBoundingClientRect()
+      return { side: q.left >= b.right && q.bottom <= b.bottom + 4 && q.right <= innerWidth, legendHidden: l.height === 0 } })
+    ok(stacked && bk.side && bk.legendHidden, `s7b 390: no overlap down the column (${ov.map((r) => `${r[0].toFixed(0)}-${r[1].toFixed(0)}`).join(' ')}), points beside back ${bk.side}, legend yields to the pick ${bk.legendHidden}`)
   }
   await shot(p, 'd-portrait-390')
 

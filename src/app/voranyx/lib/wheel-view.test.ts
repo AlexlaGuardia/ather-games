@@ -131,15 +131,29 @@ for (const niche of ELEMENTS) {
   ok('s4d: unbought wedge', V.unboughtFrac(1, 3) > 0.66 && V.unboughtFrac(1, 3) < 0.67 && V.unboughtFrac(3, 3) === 0 && V.unboughtFrac(0, 2) === 1)
   // hit discs never overlap (min hollow gap is 2*NODE_R+4, asserted above)
   ok('s4d: hit discs fit the closest hollows', 2 * V.HIT_R <= 2 * V.NODE_R + 4)
-  // auto view: desktop-sized cut stays at zoom 1; a phone-sized cut zooms on the own spoke until a hit disc is >= 24 px
-  ok('s4d: big cut: zoom 1', V.autoView(1).z === 1 && V.autoView(1).y === 0)
-  ok('s4d: a desktop cut (k 0.8) stays whole', V.autoView(0.8).z === 1)
-  for (const k of [0.35, 0.42, 0.48, 0.55]) {
-    const v = V.autoView(k)
-    ok(`s4d: k=${k}: hit disc >= ${V.MIN_TAP_PX}px (${(2 * V.HIT_R * k * v.z).toFixed(1)})`, 2 * V.HIT_R * k * v.z >= V.MIN_TAP_PX)
-    // the own spoke stays in view: shed 1 (r 118) .. shed 5 (r 342) within the 760/z window centred at -SPOKE_MID
-    const half = 380 / v.z, c = -v.y / v.z
-    ok(`s4d: k=${k}: own spoke sheds 1..5 in view`, -V.shedR(1) <= c + half && -V.shedR(5) >= c - half)
+  // s7b (MOVED from s4d's phone auto-zoom, which cut the root off at 390x700): the wheel opens whole; a tap that misses
+  // every hit disc picks the nearest node within TAP_REACH_PX on screen
+  ok('s7b: tap reach = half a 24 px target', V.TAP_REACH_PX * 2 === V.MIN_TAP_PX)
+  for (const niche of ELEMENTS) {
+    const L = V.layout(niche)
+    const k = 0.44 // the 390x700 phone cut (~333 px) at zoom 1
+    const reach = V.TAP_REACH_PX / k
+    // every node, tapped dead centre, is itself; tapped 11 px off on the side away from its nearest neighbour, still itself
+    // when that neighbour is >= 2 * 11 px away (its share of the floor reaches that far)
+    let allSelf = true, offSelf = true, n = 0
+    for (const [id, p] of L) {
+      if (V.nearestNode(L, p.x, p.y, reach) !== id) allSelf = false
+      let nb: { x: number; y: number } | null = null, nd = Infinity
+      for (const [j, q] of L) if (j !== id) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < nd) { nd = d; nb = q } }
+      if (!nb || nd * k < 22) continue
+      const ux = (p.x - nb.x) / nd, uy = (p.y - nb.y) / nd, off = 11 / k
+      n++
+      if (V.nearestNode(L, p.x + ux * off, p.y + uy * off, reach) !== id) offSelf = false
+    }
+    ok(`s7b ${niche}: a dead-centre tap picks every node`, allSelf)
+    ok(`s7b ${niche}: an 11 px miss away from the neighbours still picks the node (${n} nodes)`, n > 10 && offSelf)
+    // a tap on empty floor past the reach picks nothing (deselect stays possible)
+    ok(`s7b ${niche}: a tap past the reach picks nothing`, V.nearestNode(L, 0, V.R_RIM + 40, reach) === null)
   }
   // labels: four own nodes, real wheel nodes, named with signed words (feed / coil / deep coil / spare skin: M557 s2)
   for (const niche of ELEMENTS) {

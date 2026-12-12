@@ -13,7 +13,7 @@ import { ELEMENTS, type Element } from './lib/voranyx'
 import { ELEM_COLOR, BLANK } from './lib/serpent'
 import { line, shedsLine, junctionFxKey, type LineKey } from './lib/lines'
 import { PAIR_KEY, ADJ, NODES, SHEDS, levelOf, maxLevel, otherOf, pairElements, quote, shedsOf, stageKey, JUNCTION_SEEDS, type WheelNode, type WheelState, type BuyRefusal } from './lib/wheel'
-import { layout, nodeState, nextCost, refusalCodes, payWith, levelText, unboughtFrac, autoView, labelSpots, LEGEND_WORDS, FACE, HIT_R, SEL_PIP_Y, selCostDist, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
+import { layout, nodeState, nextCost, refusalCodes, payWith, levelText, unboughtFrac, nearestNode, TAP_REACH_PX, labelSpots, LEGEND_WORDS, FACE, HIT_R, SEL_PIP_Y, selCostDist, R_RIM, R_NICHE, type NodeState, type NodeFace, type Pt, type WhyCode } from './lib/wheel-view'
 
 // Signed lark 12-11f (lib/lines.ts) for the chrome + refusals; 12-11g for the legend chips.
 export const WHEEL_UI = {
@@ -239,15 +239,15 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
   const svgRef = useRef<SVGSVGElement>(null)
   // s4b: price text sized so it lands at >= ~12.5 px on screen at any viewport (svg units per px from the cut's real size)
   const [k, setK] = useState(0.8)
-  // s4d: until the player zooms/pans, the view follows the cut's size: a small (phone) cut opens zoomed on the own spoke
-  // so every node is a >= 24 px tap target (autoView, lib/wheel-view.ts)
-  const touched = useRef(false)
+  // s7b: the wheel opens WHOLE at every size (s4d's phone zoom on the own spoke cut the root off at 390x700); a tap that
+  // misses every hit disc picks the nearest node within TAP_REACH_PX (lib/wheel-view nearestNode). A drag never picks.
+  const dragged = useRef(false)
   useEffect(() => {
     const el = svgRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(() => {
       const b = el.getBoundingClientRect()
-      if (b.width > 0 && b.height > 0) { const kk = Math.min(b.width, b.height) / 760; setK(kk); if (!touched.current) setView(autoView(kk)) }
+      if (b.width > 0 && b.height > 0) { const kk = Math.min(b.width, b.height) / 760; setK(kk) }
     })
     ro.observe(el)
     return () => ro.disconnect()
@@ -258,7 +258,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
   // pinch (two pointers) + drag (one)
   const ptrs = useRef(new Map<number, { x: number; y: number }>())
   const pinch = useRef<{ d: number; z: number } | null>(null)
-  const zoomBy = (f: number) => { touched.current = true; setView((v) => { const z = Math.max(0.8, Math.min(3, v.z * f)); return { z, x: (v.x * z) / v.z, y: (v.y * z) / v.z } }) }
+  const zoomBy = (f: number) => { setView((v) => { const z = Math.max(0.8, Math.min(3, v.z * f)); return { z, x: (v.x * z) / v.z, y: (v.y * z) / v.z } }) }
   const sheds = shedsOf(w)
   const stage = stageKey(w)
   const niCol = ELEM_COLOR[w.niche]
@@ -295,6 +295,9 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
 
   const onWheel = (e: React.WheelEvent) => zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12)
   const onDown = (e: React.PointerEvent) => {
+    // a primary pointer starts a new gesture: drop any pointer whose up/cancel never reached us (a stale one turned the
+    // next tap into a 'pinch' and swallowed it)
+    if (e.isPrimary) { ptrs.current.clear(); pinch.current = null; dragged.current = false }
     ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (ptrs.current.size === 2) {
       const [a, b] = [...ptrs.current.values()]
@@ -309,17 +312,25 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
     if (pc && ptrs.current.size >= 2) {
       const [a, b] = [...ptrs.current.values()]
       const d = Math.hypot(a.x - b.x, a.y - b.y)
-      if (pc.d > 0) { touched.current = true; setView((v) => { const z = Math.max(0.8, Math.min(3, (pc.z * d) / pc.d)); return { z, x: (v.x * z) / v.z, y: (v.y * z) / v.z } }) }
+      if (pc.d > 0) { dragged.current = true; setView((v) => { const z = Math.max(0.8, Math.min(3, (pc.z * d) / pc.d)); return { z, x: (v.x * z) / v.z, y: (v.y * z) / v.z } }) }
       return
     }
     const dr = drag.current
     if (dr && (e.buttons || e.pointerType === 'touch')) {
       const dx = e.clientX - dr.x, dy = e.clientY - dr.y
-      if (Math.abs(dx) + Math.abs(dy) > 3) touched.current = true
+      if (Math.abs(dx) + Math.abs(dy) > 3) dragged.current = true
       setView((v) => ({ ...v, x: dr.vx + toSvg(dx), y: dr.vy + toSvg(dy) }))
     }
   }
   const onUp = (e: React.PointerEvent) => { ptrs.current.delete(e.pointerId); if (ptrs.current.size < 2) pinch.current = null; if (!ptrs.current.size) drag.current = null }
+  // a tap on the floor: the nearest node within reach (svg units = TAP_REACH_PX over px per unit), else deselect
+  const onFloorTap = (e: React.MouseEvent) => {
+    const s = svgRef.current, m = s?.getScreenCTM()
+    if (dragged.current) return
+    if (!s || !m) { setSel(null); return }
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
+    setSel(nearestNode(L, (pt.x - view.x) / view.z, (pt.y - view.y) / view.z, TAP_REACH_PX / (m.a * view.z)))
+  }
   const toSvg = (dx: number) => { const s = svgRef.current; return s ? (dx * 760) / s.getBoundingClientRect().width : dx }
 
   // a portal: the cabinet chrome is transformed, which would pin a fixed overlay inside it
@@ -347,7 +358,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
         <div className="relative flex-1 w-full min-h-0 overflow-hidden">
           <svg ref={svgRef} data-vx-wheel-cut data-vx-zoom={view.z.toFixed(2)} viewBox="-380 -380 760 760" overflow="hidden" className="absolute inset-0 w-full h-full select-none touch-none"
             onWheel={onWheel} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onUp}
-            onClick={() => setSel(null)}>
+            onClick={onFloorTap}>
             <defs>
               <filter id="vxw-glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
               <filter id="vxw-crack" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
@@ -358,7 +369,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
               {floor.billows.map((b, i) => <ellipse key={i} cx={b.x} cy={b.y} rx={b.rx} ry={b.ry} fill="#0a0503" opacity={b.o} />)}
               {floor.cracks.map((c, i) => <polyline key={i} points={c} fill="none" stroke={EMBER} strokeWidth={1.4} opacity={0.75} filter="url(#vxw-crack)" />)}
               {/* the cut: the rim, the grooves (dark floor, a dross line in the bottom), lit where the serpent owns both ends */}
-              <circle r={R_RIM} fill="none" stroke="#050201" strokeWidth={10} />
+              <circle data-vx-rim r={R_RIM} fill="none" stroke="#050201" strokeWidth={10} />
               <circle r={R_RIM} fill="none" stroke="#3a2210" strokeWidth={5} />
               <circle r={R_RIM - 3} fill="none" stroke={AMBER} strokeWidth={0.8} opacity={0.35} />
               {edges.map((e, i) => <path key={`d${i}`} d={e.d} fill="none" stroke="#050201" strokeWidth={13} strokeLinecap="round" />)}
@@ -398,7 +409,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
 
       {/* the side panel: points, the picked node, buy, back */}
       <div className="max-md:contents relative z-10 w-full max-w-[360px] md:w-[280px] flex flex-col gap-3 font-mono text-[13px] text-[#e0b888]">
-        <div className="flex flex-col gap-1 max-md:flex-row max-md:items-center max-md:gap-6 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2 max-md:py-1.5 max-md:order-2 max-md:shrink-0 max-md:w-full max-md:max-w-[560px] relative z-10">
+        <div className="flex flex-col gap-1 max-md:flex-row max-md:items-center max-md:gap-4 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2 max-md:py-0 max-md:h-[34px] relative max-md:absolute max-md:top-2 max-md:right-2 z-10">
           <div data-vx-wheel-points={w.points} title={line('voranyx.help.points')} className="flex items-center gap-2 cursor-help">
             <span className="inline-block w-2.5 h-2.5 rotate-45" style={{ background: AMBER, boxShadow: `0 0 8px ${AMBER}` }} />
             <span className="text-[20px] font-bold text-[#fff1d8]">{w.points}</span> {line('voranyx.ui.points')}
@@ -408,7 +419,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
             <span className="text-[17px] font-bold text-[#ffe0b8]">{w.legacy}</span> {line('voranyx.legacy.label')}
           </div>
         </div>
-        <div data-vx-wheel-sel={sel ?? ''} className="max-md:order-2 max-md:shrink-0 max-md:w-full max-md:max-w-[560px] relative z-10 min-h-[150px] max-md:min-h-0 max-md:h-[196px] max-md:overflow-y-auto flex flex-col gap-1.5 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2">
+        <div data-vx-wheel-sel={sel ?? ''} className={`max-md:order-2 max-md:shrink-0 max-md:w-full max-md:max-w-[560px] relative z-10 min-h-[150px] max-md:min-h-0 ${sel ? 'max-md:h-[204px]' : 'max-md:h-[96px]'} max-md:overflow-y-auto flex flex-col gap-1.5 max-md:gap-1 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2 max-md:py-1.5`}>
           {selNode ? (
             <>
               <div className="flex items-center gap-2">
@@ -444,7 +455,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
             <div className="text-[12px] text-[#c49a6a]/80 leading-snug">{line('voranyx.help.sheds')}<br />{line('voranyx.help.legacy')}</div>
           )}
         </div>
-        <div data-vx-legend className="relative z-10 w-full max-md:max-w-[560px] max-md:order-1 max-md:shrink-0 grid grid-cols-3 md:grid-cols-2 gap-x-2 md:gap-x-3 gap-y-1 md:gap-y-1.5 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-2 md:px-3 py-1.5 md:py-2 text-[11px] md:text-[12px]">
+        <div data-vx-legend className={`relative z-10 w-full max-md:max-w-[560px] max-md:order-1 max-md:shrink-0 ${sel ? 'max-md:hidden' : 'max-md:h-[100px] max-md:content-center'} grid grid-cols-3 md:grid-cols-2 gap-x-2 md:gap-x-3 gap-y-1 md:gap-y-1.5 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-2 md:px-3 py-1.5 md:py-2 text-[11px] md:text-[12px]`}>
           {LEGEND_STATES.map((st) => (
             <div key={st} data-vx-legend-item={st} className="flex items-center gap-1.5 md:gap-2 min-w-0">
               <svg viewBox="-17 -17 34 34" className="shrink-0 w-[22px] h-[22px] md:w-[30px] md:h-[30px]" overflow="visible">

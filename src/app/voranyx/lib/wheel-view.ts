@@ -145,14 +145,14 @@ export const unboughtFrac = (lvl: number, ml: number) => (ml <= 0 ? 0 : Math.max
 // every node gets a transparent hit disc this big (svg units): <= half the closest two hollows (2 * NODE_R + 4) so discs never overlap
 export const HIT_R = NODE_R + 2
 export const MIN_TAP_PX = 24
-// the opening view: zoom 1 when a node's hit disc is already >= MIN_TAP_PX on screen; else zoom in on the OWN spoke (up) so it is.
-// k = screen px per svg unit at zoom 1. View = translate(x y) scale(z), in svg units.
-export const SPOKE_MID = 200
-export const PHONE_K = 0.6 // below this the cut is phone-sized (< ~456 px); a desktop cut (mouse, wheel zoom) stays whole
-export function autoView(k: number): { z: number; x: number; y: number } {
-  if (!(k > 0) || k >= PHONE_K || 2 * HIT_R * k >= MIN_TAP_PX) return { z: 1, x: 0, y: 0 }
-  const z = Math.min(3, (MIN_TAP_PX + 2) / (2 * HIT_R * k))
-  return { z, x: 0, y: SPOKE_MID * z }
+// M544 s7b: the wheel always opens WHOLE (zoom 1: root niche + outer rim in the cut, phone included; s4d's phone zoom on the
+// own spoke cut the root off at 390x700). Taps stay reachable instead: a tap that misses every hit disc picks the NEAREST
+// node within TAP_REACH_PX on screen, so a node's tap target is its whole share of the floor up to a 24 px disc.
+export const TAP_REACH_PX = MIN_TAP_PX / 2
+export function nearestNode(L: Map<string, { x: number; y: number }>, x: number, y: number, reach: number): string | null {
+  let best: string | null = null, bd = reach
+  for (const [id, p] of L) { const d = Math.hypot(p.x - x, p.y - y); if (d <= bd) { bd = d; best = id } }
+  return best
 }
 
 // the nodes named on the wheel itself, once each: the own inner feed (clockwise of the own spoke) + both own coils
