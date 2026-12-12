@@ -130,7 +130,8 @@ function FpGloves({ onFp }: { onFp: React.MutableRefObject<((cam: THREE.Perspect
 // ── the pose sliders ────────────────────────────────────────────────────────────────────────────────────────────────────
 type Chan = { id: string; label: string; f: 'p' | 'r' | 's' | 'c'; j: number; min: number; max: number; step: number }
 const P = (lim: number): Chan[] => [0, 1, 2].map(j => ({ id: `p${j}`, label: `move ${'xyz'[j]}`, f: 'p', j, min: -lim, max: lim, step: 0.005 }))
-const R = (lim: number): Chan[] => [0, 1, 2].map(j => ({ id: `r${j}`, label: `turn ${'xyz'[j]}`, f: 'r', j, min: -lim, max: lim, step: 0.01 }))
+// M565 s1: the range ends on a whole step (3.14, not pi), so a slider pulled back to the middle lands on 0, not -0.0016
+const R = (lim: number): Chan[] => [0, 1, 2].map(j => ({ id: `r${j}`, label: `turn ${'xyz'[j]}`, f: 'r', j, min: -Math.floor(lim * 100) / 100, max: Math.floor(lim * 100) / 100, step: 0.01 }))
 function channels(rig: string, track: string): Chan[] {
   if (rig !== 'keeper') return [...R(Math.PI), ...P(1.5)]
   if (track === 'root') return [...P(1.5), ...R(Math.PI), { id: 's', label: 'squash', f: 's', j: 0, min: 0.5, max: 1.5, step: 0.005 }]

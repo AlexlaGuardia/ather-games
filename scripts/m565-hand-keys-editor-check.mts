@@ -75,8 +75,9 @@ try {
     const b = (await hands())?.['hand-r']?.bones ?? {}
     const mine = JOINTS[j].map(n => b[n]), others = JOINTS.filter((_, i) => i !== j).flat().map(n => b[n])
     ok(mine.some(d => d > 10) && others.every(d => d === 0), `${['index', 'middle', 'ring + pinky', 'thumb'][j]} +1 curls its joints (${JOINTS[j].map(n => `${n} ${b[n]}`).join(', ')}), the rest still`)
-    await setInput(`[data-chan=c${j}]`, j === 0 ? '0.8' : '0'); await sleep(300)
+    await setInput(`[data-chan=c${j}]`, '0'); await sleep(300)
   }
+  await setInput('[data-chan=c0]', '0.8')
   await setInput('[data-chan=r0]', '0.5'); await setInput('[data-chan=c3]', '-0.6'); await sleep(500)
   if (shots) await P.screenshot({ path: `${shots}/b-editor-hand-key.png` })
   const k0 = (await st())!.data.tracks['hand-r'].find(k => k.t === 0)
