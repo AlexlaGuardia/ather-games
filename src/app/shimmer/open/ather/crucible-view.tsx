@@ -12,7 +12,7 @@ import { matchCode, matchSearch, squadWish } from './crucible-match'   // BETA M
 import { newMatchNet, tickMatchNet, closeMatchNet, matchRead, matchStartMs } from './crucible-match-net'
 import { airlockTune, airlockAt, shutGates, setGates, stairOpen, setAirlockLive, airlockLive, clockLine, hatchTrim, HATCH_PLATE, TRIM_COL, type AirlockState } from './crucible-airlock'   // BETA M493 s12
 import { pressureStep } from './crucible-pvp'
-import { newThrone, stepThrone, openDoor, vaultDoor, setThroneLive, myResult, squadsStanding, liveResultLine } from './crucible-guards'   // BETA M493 s13
+import { newThrone, stepThrone, openDoor, vaultDoor, setThroneLive, myResult, squadsStanding, liveResultLine, liveShots, turnCueOn, SHOT_FX_S, SHOT_FX_KEEP } from './crucible-guards'   // BETA M493 s13
 
 const TINT: Record<CruciblePartKind, string> = {
   floor: '#8d8f94', outer: '#a6a8ad', door: '#6f6a62', wall: '#9a9ca1', ruin: '#7c7f86',
@@ -155,12 +155,41 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
   // graybox: the constructs a dark dead grey (no colour: canon gives the Three none; dark so they read against the Throne's pale deck)
   const guardMat = useMemo(() => new THREE.MeshLambertMaterial({ color: '#4a4845', emissive: '#151413', flatShading: true }), [])
   useEffect(() => () => { guardGeo.dispose(); guardMat.dispose() }, [guardGeo, guardMat])
+  // s13c (review: the guards did not read as a threat): every round is DRAWN: a muzzle flash at the guard's gun, a tracer to the body it
+  // fired on, a flash where it lands. Unlit hot colours (no tone map) so they read on the pale Throne deck. ONE instanced draw (3 per round).
+  // Turned, the guards' dead grey goes ember (the turn reads on the constructs themselves, not only on the HUD).
+  const fxRef = useRef<THREE.InstancedMesh>(null)
+  const fxGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), [])
+  const fxMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffb347', toneMapped: false, transparent: true, opacity: 0.95, depthWrite: false }), [])
+  useEffect(() => () => { fxGeo.dispose(); fxMat.dispose() }, [fxGeo, fxMat])
+  const fxShown = useRef(0)
+  const HOLD_COL = useMemo(() => ({ c: new THREE.Color('#4a4845'), e: new THREE.Color('#151413') }), [])
+  const TURN_COL = useMemo(() => ({ c: new THREE.Color('#5a3129'), e: new THREE.Color('#8a240c') }), [])
   const scene = useThree(t => t.scene)
   const mine = (b: CrucibleBot) => b === arena.me || (b.bot && (!arena.runs || arena.runs(b)))
   const drawGuards = () => {
     const g = guardsRef.current; if (!g) return
     throne.guards.forEach((q, i) => { o.position.set(q.x, q.y + 1.55, q.z); o.rotation.set(0, q.yaw, 0); o.scale.setScalar(1); o.updateMatrix(); g.setMatrixAt(i, o.matrix) })
     g.instanceMatrix.needsUpdate = true; g.computeBoundingSphere()
+    const col = throne.mode === 'turned' ? TURN_COL : HOLD_COL
+    if (!guardMat.color.equals(col.c)) { guardMat.color.copy(col.c); guardMat.emissive.copy(col.e) }
+    const f = fxRef.current; if (!f) return
+    const live = liveShots(throne), dir = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1)
+    let n = 0
+    const put = (x: number, y: number, zz: number, sx: number, sy: number, sz: number, q?: THREE.Quaternion) => {
+      o.position.set(x, y, zz); if (q) o.quaternion.copy(q); else o.rotation.set(0, 0, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); f.setMatrixAt(n++, o.matrix)
+    }
+    for (const s of live) {
+      const k = 1 - (throne.now - s.at) / SHOT_FX_S   // 1 -> 0 over the round's life
+      dir.set(s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0); const len = dir.length(); if (len < 0.01) continue
+      const q = new THREE.Quaternion().setFromUnitVectors(z, dir.clone().normalize())
+      put((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, (s.z0 + s.z1) / 2, 0.14 * (0.4 + k), 0.14 * (0.4 + k), len, q)   // the tracer
+      put(s.x0, s.y0, s.z0, 0.9 * k + 0.2, 0.9 * k + 0.2, 0.9 * k + 0.2)                                     // the muzzle flash
+      if (s.hit) put(s.x1, s.y1, s.z1, 0.7 * k + 0.2, 0.7 * k + 0.2, 0.7 * k + 0.2)                            // where it lands
+    }
+    fxShown.current = live.length
+    for (let i = n; i < f.count; i++) { o.position.set(0, -1e4, 0); o.scale.setScalar(0); o.updateMatrix(); f.setMatrixAt(i, o.matrix) }
+    f.instanceMatrix.needsUpdate = true; f.computeBoundingSphere()
   }
   /** the wooden door's instance in the floor mesh, scaled to nothing once it is open (its solid is gone from crucible-map's solids()) */
   const hideDoor = () => {
@@ -213,11 +242,14 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       // s13 (scripts/m493-throne-check.mts): the Throne's state; down(id) / downSquad(sq) = automation only (a body drops out, as at 0 hp)
       throne: () => ({ mode: throne.mode, winner: throne.winner, doorOpen: throne.doorOpen, opened: c.opened.size, shots: throne.shots, hits: throne.hits, turnedAt: throne.turnedAt,
         standing: squadsStanding(match.bots), result: myResult(throne, arena.me), line: liveResultLine(), drawn: guardsRef.current?.count ?? 0,
-        guards: throne.guards.map(g => ({ id: g.id, name: g.name, x: g.x, y: g.y, z: g.z, post: g.post })) }),
+        guards: throne.guards.map(g => ({ id: g.id, name: g.name, x: g.x, y: g.y, z: g.z, post: g.post })),
+        // s13c: the rounds drawn right now (the fx mesh's live instances), the last rounds' times, the turn cue + the guards' colour
+        now: throne.now, fx: throne.fx.map(f => ({ at: f.at, hit: f.hit, gi: f.gi })), drawnShots: fxShown.current, cue: turnCueOn(throne),
+        guardCol: '#' + guardMat.color.getHexString() }),
       down: (id: string) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.down = true; return true },
       downSquad: (sq: number) => match.bots.filter(b => b.bot && b.squad === sq).map(b => { b.down = true; return b.id }) }
     return () => { delete w.__crucibleSquads }
-  }, [match, gl, arena, net, c, tune, trim, gateMat, throne])
+  }, [match, gl, arena, net, c, tune, trim, gateMat, throne, guardMat])
   useEffect(() => () => { gateMat.dispose(); trimMat.dispose() }, [gateMat, trimMat])
   useLayoutEffect(() => {
     const t = trimRef.current
@@ -230,6 +262,8 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     {tune.on && <instancedMesh ref={gatesRef} args={[gateGeo, gateMat, c.stairs.length]} frustumCulled={false} name="m493-airlocks" />}
     {/* s13: the Three Puppet Guards (one capsule each, ONE draw call) */}
     <instancedMesh ref={guardsRef} args={[guardGeo, guardMat, throne.guards.length]} frustumCulled={false} name="m493-guards" />
+    {/* s13c: the guards' rounds (muzzle flash, tracer, landing flash), ONE draw call */}
+    <instancedMesh ref={fxRef} args={[fxGeo, fxMat, SHOT_FX_KEEP * 3]} frustumCulled={false} name="m493-guard-shots" />
     {tune.on && <instancedMesh ref={trimRef} args={[gateGeo, trimMat, trim.length]} frustumCulled={false} name="m493-airlock-trim" />}
   </>
 }

@@ -8,7 +8,8 @@ import { newArena, type Arena } from './crucible-pvp'
 import { airlockAt } from './crucible-airlock'
 import { DEFAULT_TUNE } from '../../play3d/crucible-phases'
 import { newThrone, stepThrone, guardPosts, quarry, squadsStanding, myResult, openDoor, vaultDoor, throneSpent, setThroneLive, liveResultLine,
-  HOLD_R, GUARD_STOP, GUARD_RANGE, THRONE, RESULT_WORDS, type Throne } from './crucible-guards'
+  HOLD_R, GUARD_STOP, GUARD_RANGE, THRONE, RESULT_WORDS, liveShots, turnCueOn, SHOT_FX_S, SHOT_FX_KEEP, TURN_CUE_S, MUZZLE, type Throne } from './crucible-guards'
+import { readFileSync } from 'node:fs'
 import { liveClockLine, setAirlockLive } from './crucible-airlock'
 
 let pass = 0
@@ -146,6 +147,45 @@ const early = airlockAt(10), late = airlockAt(DEFAULT_TUNE.glyphSec + 3 * DEFAUL
   setThroneLive(null); setAirlockLive(null)
   ok(liveClockLine(0) === '', 'unmounted: nothing')
 }
+
+// ── s13c: every round is drawn (gun -> body), the turn's cue stands TURN_CUE_S game s, the result word is the signed line ──
+{
+  const { a, t, m } = fresh()
+  const foe = m.bots.find(b => b.bot && b.squad === 1)!, g = t.guards[1]
+  put(foe, g.post.x, g.post.z - 6)
+  run(t, a, 3, early)
+  ok(t.fx.length === t.shots && t.shots >= 2, `each round leaves a drawn shot (${t.fx.length} for ${t.shots} rounds)`)
+  const s0 = t.fx[t.fx.length - 1]
+  ok(Math.abs(s0.x1 - foe.x) < 1e-9 && Math.abs(s0.z1 - foe.z) < 1e-9 && Math.abs(s0.y1 - (foe.y + 1.2)) < 1e-9, 'the shot ends on the body it was fired at')
+  { const sg = t.guards[s0.gi]; ok(Math.abs(Math.hypot(s0.x0 - sg.x, s0.z0 - sg.z) - MUZZLE.out) < 1e-6 && Math.abs(s0.y0 - (sg.y + MUZZLE.up)) < 1e-9, 'the shot starts at the guard\'s gun') }
+  ok(t.fx.filter(f => f.hit).length === t.hits, 'a landed round is marked hit (its flash), a miss is not')
+  ok(liveShots(t, s0.at).includes(s0) && !liveShots(t, s0.at + SHOT_FX_S + 0.01).includes(s0), 'a shot is drawn SHOT_FX_S game s, then gone')
+  run(t, a, 60, early)
+  ok(t.fx.length <= SHOT_FX_KEEP && t.shots > SHOT_FX_KEEP, `the drawn rounds are capped (${t.fx.length} kept of ${t.shots})`)
+  ok(!turnCueOn(t), 'holding: no turn cue')
+}
+{
+  const { a, t, m } = fresh()
+  const far = m.bots.find(b => b.bot && b.squad === 2)!
+  put(far, t.guards[0].post.x - 20, t.guards[0].post.z - 30)
+  run(t, a, 0.2, late)
+  ok(t.mode === 'turned' && turnCueOn(t), 'the guards turn: the cue is up')
+  const tt = t.turnedAt!
+  run(t, a, TURN_CUE_S - 0.5, late)
+  ok(turnCueOn(t), 'the cue holds through its time')
+  ok(t.fx.some(f => f.at >= tt && f.at - tt < 3), 'a turned guard fires within 3 game s of the turn (a drawn round)')
+  run(t, a, 1, late)
+  ok(!turnCueOn(t), `the cue fades after TURN_CUE_S (${TURN_CUE_S} s)`)
+  for (const b of m.bots) if (b.squad !== far.squad) b.down = true
+  run(t, a, 0.2, late)
+  ok(t.mode === 'stood' && !turnCueOn(t), 'decided: no cue')
+}
+// lark 12-12b SIGNED (Magii 2fb708c) rows 1 + 2, word for word from the canon file
+{ const batch = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-12b.md', 'utf8')
+  ok(/SIGNED by Alex 2026-12-12 in the Magii seat: ALL MAIN/.test(batch), 'batch 12-12b not signed ALL MAIN')
+  const main = (row: number) => { const m = batch.match(new RegExp('^\\| ' + row + ' \\|(?:[^|]*\\|){3} `([^`]+)`[^|]*\\|', 'm')); return m ? m[1] : '?' }
+  ok(RESULT_WORDS.won === main(1) && main(1) === 'last team standing', `won not canon "${main(1)}"`)
+  ok(RESULT_WORDS.out === main(2) && main(2) === 'out', `out not canon "${main(2)}"`) }
 
 console.log(`crucible-guards.test: ${pass} pass, ${fails.length} fail`)
 for (const f of fails) console.log('  ✗ ' + f)

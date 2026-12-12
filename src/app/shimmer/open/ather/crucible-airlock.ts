@@ -74,12 +74,15 @@ export function sealIn(st: AirlockState, level: number, tune: ClockTune = DEFAUL
   return f.phase === 'pending' ? f.endsIn + tune.floorSec : f.phase === 'open' ? f.endsIn + warn : f.endsIn
 }
 
-/** the HUD's clock words for the floor the keeper stands on (CRU_CLOCK_UI: lark 12-10e SIGNED by Alex, athernyx 5af3b01; Throne bare m:ss + 'time' stay placeholders) */
+/** the Throne's time spent: the guards' turn (lark 12-12b row 4 SIGNED); also the turn's cue on the screen (crucible-throne-cue.tsx) */
+export const THRONE_SPENT = 'the guards turn'
+/** the HUD's clock words for the floor the keeper stands on (CRU_CLOCK_UI: lark 12-10e SIGNED by Alex, athernyx 5af3b01; the Throne's
+ *  two: lark 12-12b SIGNED, Magii 2fb708c, CANON/game/shimmer-lines-batch-2026-12-12b.md rows 3 + 4) */
 export function clockLine(st: AirlockState, level: number, tune: ClockTune = DEFAULT_TUNE): string {
   if (st.glyph) return `glyph fades in ${mmss(st.glyphIn)}`
   const f = st.floors[level]
   if (!f || f.phase === 'none') return ''
-  if (!SEALS[level]) return f.phase === 'sealed' ? 'time' : mmss(sealIn(st, level, tune))
+  if (!SEALS[level]) return f.phase === 'sealed' ? THRONE_SPENT : `guards turn in ${mmss(sealIn(st, level, tune))}`
   if (f.phase === 'sealing') return `airlocks closing — ${mmss(f.endsIn)}`
   if (f.phase === 'sealed') return 'shut — pressure dropping'
   return `airlocks close in ${mmss(sealIn(st, level, tune))}`

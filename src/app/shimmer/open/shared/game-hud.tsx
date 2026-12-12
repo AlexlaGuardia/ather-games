@@ -326,7 +326,7 @@ function HudTip({ present, hold }: { present: readonly HudTipId[]; hold: boolean
   )
 }
 
-export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entries, sel, onSelect, onEquip, casts, dimmed, input, fight, minimap, status = [], prompts = [], promptLift = 0, cutscene, tipsHold, moments = [] }: {
+export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entries, sel, onSelect, onEquip, casts, dimmed, input: inputIn, fight, minimap, status = [], prompts = [], promptLift = 0, cutscene, tipsHold, moments = [], arena = false }: {
   size: HudSize
   pose: React.RefObject<CompassPose | null>
   marks?: React.RefObject<readonly CompassMark[]>
@@ -362,7 +362,12 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
   tipsHold?: boolean
   /** BETA M540: the MOMENT tips the page is at now (shared/hud-tips.ts › momentsOf): the plot page's gate / Gregory / Wilds / tree / bag */
   moments?: readonly HudTipId[]
+  /** BETA M493 s13c: an ARENA page (the Crucible): its own HUD only. Kept: compass, its minimap, status, health, chord bars, the
+   *  message line, prompts. Dropped: the Ather hotbar (and its 1-8 / wheel keys), the day clock, the XP bar, the tool + mana corner,
+   *  the cast plates, the first-time arrow, the first-view tips */
+  arena?: boolean
 }) {
+  const input = inputIn && !arena
   // M184: the server (no save) draws the three dials EMPTY, and so does the first client render; a page that does not hold
   // the tools itself (the continent) gets the keeper's own after mount, so a newborn sees the same empty dials there
   const noTools = useRef<EquippedTools>({}), ownTools = useRef<EquippedTools>({})
@@ -498,20 +503,20 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
   const compassX = Math.min(Math.max(vw / 2, gapL + half), gapR - half)
   return (
     <div className={`contents ${HEARTH_FONT_VARS}`}>
-      <HearthHotbar face={FACE} size={size} entries={entries} sel={shown} held={null} dimmed={dimmed} onSelect={onSelect} anchor="top-left" />
-      <Messages align="left" style={{ left: 16, top: 12 + tray.h + 10 }} />
+      {!arena && <HearthHotbar face={FACE} size={size} entries={entries} sel={shown} held={null} dimmed={dimmed} onSelect={onSelect} anchor="top-left" />}
+      <Messages align="left" style={{ left: 16, top: arena ? 12 : 12 + tray.h + 10 }} />
       <HearthCompass face={FACE} pose={pose} marks={marks} size={size} centerX={compassX} />
-      <XpBar face={FACE} size={size} centerX={compassX} top={12 + XP_BELOW_COMPASS} />
+      {!arena && <XpBar face={FACE} size={size} centerX={compassX} top={12 + XP_BELOW_COMPASS} />}
       {minimap}
-      <HearthClock face={FACE} box={box} />
+      {!arena && <HearthClock face={FACE} box={box} />}
       <StatusChips items={status} top={statusTop} right={box.right} />
       <div className="fixed bottom-4 left-4 pointer-events-none" style={{ zIndex: 32 }} data-hud="vitals"><HearthVitals face={FACE} vitals={vitals} /></div>
       <ChordBars vitals={vitals} phone={false} />
-      <FirstArrow entries={entries} sel={sel} show={arrowShows({ input, fight })} phone={false} />
-      {tipsHold !== undefined && <HudTip present={['clock', ...status.flatMap(s => (s.tip ? [s.tip] : [])), ...moments]} hold={tipsHold || !input || !!fight || !!cutscene || !!picked} />}
-      <div className="contents" style={{ zIndex: 32 }}><CornerFixed size={size} mana={mana} readouts={readouts} onPick={pick} picked={picked} hint={hint} /></div>
-      {picked && T.current && <ToolPanelView panel={toolPanel(T.current, picked)} phone={false} onClose={closePanel} />}
-      {casts && <CastPlates casts={casts} />}
+      {!arena && <FirstArrow entries={entries} sel={sel} show={arrowShows({ input, fight })} phone={false} />}
+      {tipsHold !== undefined && <HudTip present={arena ? [] : ['clock', ...status.flatMap(s => (s.tip ? [s.tip] : [])), ...moments]} hold={tipsHold || !input || !!fight || !!cutscene || !!picked} />}
+      {!arena && <div className="contents" style={{ zIndex: 32 }}><CornerFixed size={size} mana={mana} readouts={readouts} onPick={pick} picked={picked} hint={hint} /></div>}
+      {picked && T.current && !arena && <ToolPanelView panel={toolPanel(T.current, picked)} phone={false} onClose={closePanel} />}
+      {casts && !arena && <CastPlates casts={casts} />}
       <HudPrompts lines={allPrompts} size={size} vw={vw} vh={vh} lift={promptLift} />
       {cutscene && <CutsceneOverlay {...cutscene} />}
     </div>

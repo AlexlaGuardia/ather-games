@@ -26,10 +26,21 @@ export const GUARD_SPEED = 3.4    // m/s (a turned guard's walk; slower than a k
 export const GUARD_DMG = 8        // a guard's round, raw (a bot's is 6)
 export const GUARD_COOLDOWN = 1.3 // s between a guard's rounds
 export const GUARD_HIT = 0.6      // chance a round lands (flat: they are good shots)
+export const SHOT_FX_S = 0.45     // game s a guard's round stays drawn (s13c: muzzle flash + tracer + a flash where it lands)
+export const SHOT_FX_KEEP = 12    // the most rounds kept for drawing (3 guards x 1.3 s cooldown: never more than ~3 live at once)
+export const TURN_CUE_S = 5       // game s the turn's cue stands on the screen after the guards turn (s13c)
 
 export type GuardMode = 'hold' | 'turned' | 'stood'
 export interface Guard { id: GuardId; name: string; x: number; y: number; z: number; post: { x: number; z: number }; floorY: number; yaw: number; cd: number; body: CrucibleBot }
-export interface Throne { guards: Guard[]; mode: GuardMode; winner: number; doorOpen: boolean; most: number; shots: number; hits: number; turnedAt: number | null }
+/** s13c: one of a guard's rounds, for the view (from the guard's gun to the body it fired on; hit = it landed on a body this client holds) */
+export interface GuardShot { gi: number; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; at: number; hit: boolean }
+export interface Throne { guards: Guard[]; mode: GuardMode; winner: number; doorOpen: boolean; most: number; shots: number; hits: number; turnedAt: number | null; now: number; fx: GuardShot[] }
+/** the rounds still drawn at match time `now` (newest last) */
+export const liveShots = (t: Throne, now = t.now) => t.fx.filter(f => now - f.at >= 0 && now - f.at < SHOT_FX_S)
+/** s13c: is the turn's cue up (the guards turned within TURN_CUE_S game s, and the match is not decided)? */
+export const turnCueOn = (t: Throne) => t.mode === 'turned' && t.turnedAt !== null && t.now - t.turnedAt < TURN_CUE_S
+/** the guard's gun: its chest height, 0.7 m out in front (the capsule's centre is 1.55 m up) */
+export const MUZZLE = { up: 1.9, out: 0.7 }
 
 /** the three plinths before the throne (crucible-map.ts s3), west to east: CADE (flank), SEREN (centre), WREN (flank) */
 export function guardPosts(c: Pick<Crucible, 'parts'>): { id: GuardId; x: number; y: number; z: number }[] {
@@ -49,7 +60,7 @@ export function newThrone(c: Pick<Crucible, 'parts' | 'floors'>): Throne {
     const g = GUARDS.find(s => s.id === p.id)!
     return { id: p.id, name: g.name, x: p.x, y: p.y, z: p.z, post: { x: p.x, z: p.z }, floorY, yaw: Math.PI, cd: GUARD_COOLDOWN * 0.5, body: guardBody(p.id, g.name, p.x, p.y, p.z) }
   })
-  return { guards, mode: 'hold', winner: -1, doorOpen: false, most: 0, shots: 0, hits: 0, turnedAt: null }
+  return { guards, mode: 'hold', winner: -1, doorOpen: false, most: 0, shots: 0, hits: 0, turnedAt: null, now: 0, fx: [] }
 }
 
 /** the squads with a standing body (keepers + bots), ascending */
@@ -76,13 +87,14 @@ export function myResult(t: Throne, me: CrucibleBot | null): MyResult {
  * the Guards stand down, the door opens), then the turn (time spent + 2 or more squads), then each guard moves and fires.
  */
 export function stepThrone(t: Throne, a: Arena, dt: number, st: AirlockState | null, mine: (b: CrucibleBot) => boolean = () => true) {
+  t.now = a.m.t
   const left = squadsStanding(a.m.bots)
   t.most = Math.max(t.most, left.length)
   // a match of one squad (a test page) is never 'won': the end needs a field that was there to thin
   if (t.winner < 0 && left.length === 1 && t.most >= 2) { t.winner = left[0]; t.mode = 'stood'; t.doorOpen = true }
   if (t.mode === 'stood') return
   if (t.mode === 'hold' && throneSpent(st) && left.length >= 2) { t.mode = 'turned'; t.turnedAt = a.m.t }
-  for (const g of t.guards) {
+  for (const [gi, g] of t.guards.entries()) {
     g.cd -= dt
     const q = quarry(t, g, a.m.bots)
     if (t.mode === 'turned' && q) {
@@ -97,8 +109,10 @@ export function stepThrone(t: Throne, a: Arena, dt: number, st: AirlockState | n
     if (t.mode === 'turned' && d > GUARD_RANGE) continue
     g.cd = GUARD_COOLDOWN; t.shots++
     g.yaw = Math.atan2(q.x - g.x, q.z - g.z)
-    if (!mine(q)) continue   // a match room: the client that holds that body runs its own guards' rounds on it
-    if (a.rng() < GUARD_HIT && hurtBody(a, g.body, q, GUARD_DMG, { kind: 'gun', id: BOT_GUN })) t.hits++
+    const shot: GuardShot = { gi, x0: g.x + Math.sin(g.yaw) * MUZZLE.out, y0: g.y + MUZZLE.up, z0: g.z + Math.cos(g.yaw) * MUZZLE.out, x1: q.x, y1: q.y + 1.2, z1: q.z, at: a.m.t, hit: false }
+    t.fx.push(shot); if (t.fx.length > SHOT_FX_KEEP) t.fx.splice(0, t.fx.length - SHOT_FX_KEEP)
+    if (!mine(q)) continue   // a match room: the client that holds that body runs its own guards' rounds on it (the round is still drawn)
+    if (a.rng() < GUARD_HIT && hurtBody(a, g.body, q, GUARD_DMG, { kind: 'gun', id: BOT_GUN })) { t.hits++; shot.hit = true }
   }
 }
 
@@ -128,6 +142,6 @@ export function openDoor(c: Pick<Crucible, 'parts' | 'opened'>): boolean {
 let live: { t: Throne; me: () => CrucibleBot | null } | null = null
 export const throneLive = () => live
 export function setThroneLive(v: typeof live) { live = v }
-/** CRU_RESULT_UI (plain functional labels, owed to @lark): '' while the match is on */
-export const RESULT_WORDS: Record<MyResult, string> = { on: '', won: 'last squad standing', out: 'out' }
+/** CRU_RESULT_UI: lark 12-12b SIGNED (Magii 2fb708c, CANON/game/shimmer-lines-batch-2026-12-12b.md rows 1 + 2); '' while the match is on */
+export const RESULT_WORDS: Record<MyResult, string> = { on: '', won: 'last team standing', out: 'out' }
 export const liveResultLine = () => (live ? RESULT_WORDS[myResult(live.t, live.me())] : '')

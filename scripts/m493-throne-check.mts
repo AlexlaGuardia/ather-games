@@ -7,14 +7,19 @@
 //   g4 THE END: every other squad out -> my squad the winner, status 'last squad standing', the door opens (not solid), guards stand down
 //   g5 a real walk (W held) through the open door into the Vault
 //   g6 control ?crucible=1 without squads: no Throne, no guards   g7 0 page errors
-//   shots -> docs/looks/m493-s13-<date>/ (OPEN them)
+// s13c (review s13 FAIL): REAL health (the keeper is healed to its own max, never a god-mode 1e6), and
+//   h1 the Crucible's HUD only: no Ather hotbar, day clock, cast plates (Q Firewall), Grey matter / Grimoire pills; health shown = the keeper's real hp
+//   s1 the guards' rounds are DRAWN (the shot mesh has live rounds while they fire), a drawn round within 10 game s of the turn
+//   t1 the turn's cue: 'the guards turn' (lark 12-12b row 4) on screen + on the status line; before it, 'guards turn in m:ss'; turned guards go ember
+//   g4 the result word is lark 12-12b row 1: 'last team standing'
+//   shots -> docs/looks/m493-s13c-<date>/ (OPEN them): d-guard-mid-shot, t-turn-cue, h-full-hud + the s13 four
 //   npx tsx scripts/m493-throne-check.mts [--url https://ather.games] [--out docs/looks/m493-s13-2026-12-12] [--gl d3d12]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
 import { mkdirSync, existsSync, readFileSync } from 'node:fs'
 import { installGameClock, waitFor, waitGameSeconds, walkUntilNoProgress } from './lib/game-time.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m493-s13-${new Date().toISOString().slice(0, 10)}`)
+const url = flag('--url', 'https://ather.games'), out = flag('--out', `docs/looks/m493-s13c-${new Date().toISOString().slice(0, 10)}`)
 const GL = flag('--gl', 'swiftshader')
 const glArgs = GL === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = GL === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
@@ -60,6 +65,14 @@ const status = (p: Page) => p.evaluate(() => document.querySelector('[data-hud="
 const hasMini = (p: Page) => p.evaluate(() => !!document.querySelector('canvas[data-map="mini"]')) as Promise<boolean>
 const yawTo = (fx: number, fz: number, tx: number, tz: number) => Math.atan2(-(tx - fx), -(tz - fz))
 const BIOME = /infected|cleared|meadow|wilds|thicket|marsh|grove|camp/i
+// s13c h1: the Ather HUD nodes that must not stand in the Crucible, and the health the HUD shows vs the keeper's own
+const hudRead = (p: Page) => p.evaluate(() => {
+  const k = (window as any).__ather.combat?.()?.keeper, st = document.querySelector('[data-hud="status"]')?.textContent ?? ''
+  return { hotbar: !!document.querySelector('[data-hud="hotbar"]'), clock: !!document.querySelector('[data-hud="clock"]'), casts: !!document.querySelector('[data-hud="casts"]'),
+    firewall: /firewall/i.test(document.body.innerText), grey: /grey matter/i.test(st), grimoire: /grimoire/i.test(st), status: st,
+    vitals: [...document.querySelectorAll('[data-hud="vitals"] span.tabular-nums')].pop()?.textContent?.trim() ?? null, hp: k?.hp ?? null, maxHp: k?.maxHp ?? null }
+}) as Promise<{ hotbar: boolean; clock: boolean; casts: boolean; firewall: boolean; grey: boolean; grimoire: boolean; status: string; vitals: string | null; hp: number | null; maxHp: number | null }>
+const cueText = (p: Page) => p.evaluate(() => document.querySelector('[data-cru-cue="turn"]')?.textContent ?? '') as Promise<string>
 const ATHER_TOAST = /wilds|burrfolk|camp|settlement|moglin|infected|cleared|fair|lingston/i
 type Floor = { level: number; y: number; x0: number; x1: number; z0: number; z1: number }
 
@@ -83,6 +96,10 @@ const up = await waitFor(clk, () => p.evaluate(() => !!(window as any).__crucibl
 ok(up.ok, `g0. the Crucible + squads + Throne are up (${up.gameS.toFixed(0)} game s)`)
 if (!up.ok) { console.log('errors:', errs); await br.close(); process.exit(1) }
 await waitGameSeconds(clk, 4); await hideCard(p)
+// h1 THE CRUCIBLE'S OWN HUD (review s13 (2)): none of the Ather's kit; health = the keeper's real hp (not god mode)
+{ await waitGameSeconds(clk, 1); const h = await hudRead(p)
+  ok(!h.hotbar && !h.clock && !h.casts && !h.firewall && !h.grey && !h.grimoire, `h1. no Ather HUD in the Crucible: hotbar ${h.hotbar}, day clock ${h.clock}, cast plates ${h.casts}, Firewall ${h.firewall}, Grey matter ${h.grey}, Grimoire ${h.grimoire} (status "${h.status.slice(0, 80)}")`)
+  ok(h.hp !== null && h.maxHp !== null && h.maxHp <= 1000 && h.hp > 0 && h.vitals === String(Math.round(h.hp)), `h1. health shown = the keeper's real hp: HUD "${h.vitals}", keeper ${h.hp} / ${h.maxHp}`) }
 const C = await p.evaluate(() => { const c = (window as any).__crucible; return { y: c.y, floors: c.floors, ve: c.vaultEntrance } }) as { y: number; floors: Floor[]; ve: { x: number; y: number; z: number } }
 const TY = C.floors[2].y
 const t0 = await sq(p)
@@ -95,7 +112,8 @@ ok((await doorAt()).includes('vaultdoor') && !t0.doorOpen, `g1. the wooden door 
 await shot(C.ve.x + 3, C.ve.y + 1.7, C.ve.z + 3, yawTo(C.ve.x + 3, C.ve.z + 3, C.ve.x, C.ve.z - 30), 0.02, 'c0-door-shut.jpg')
 // keeper onto the Throne, well clear of every plinth (the guards hold: they must not fire on it)
 const kx = seren.post.x + 40, kz = seren.post.z - 34
-const tough = () => p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) { k.maxHp = 1e6; k.hp = 1e6 } })
+// s13c: REAL health: a heal to the keeper's own max between legs (never the s13 god mode: review s13 'health 999914')
+const tough = () => p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) k.hp = k.maxHp })
 await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), kx, kz, TY + 0.3)
 await tough(); await waitGameSeconds(clk, 2)
 const pv = await p.evaluate(() => (window as any).__crucibleSquads.pvp()) as any
@@ -114,21 +132,50 @@ await waitGameSeconds(clk, 15)
   ok(t.mode === 'hold' && t.hits > 0 && (f1.down || f1.hp + f1.skin < f0.hp + f0.skin), `g2. HOLD: the foe by Seren's plinth worn down (hp+skin ${(f0.hp + f0.skin).toFixed(0)} -> ${f1.down ? 'down' : (f1.hp + f1.skin).toFixed(0)}, level ${f1.level}), guard hits ${t.hits}`)
   ok(t.guards.every((g: any) => Math.hypot(g.x - g.post.x, g.z - g.post.z) < 0.01), `g2. holding guards never leave their plinths`)
   ok(h0 === h1, `g2. my keeper ${Math.hypot(kx - seren.post.x, kz - seren.post.z).toFixed(0)} m from the plinths is not fired on (hp ${h0} -> ${h1})`)
+  const st = await status(p)
+  ok(/Pyramid Zero · Throne · guards turn in \d+:\d\d/.test(st), `t1. before the turn the Throne counts to it (lark 12-12b row 3): "${st.slice(0, 90)}"`)
 }
+// h-full-hud: the whole Crucible HUD on the Throne (real health), the plinths ahead
+await shot(kx, TY + 1.7, kz, yawTo(kx, kz, seren.post.x, seren.post.z), -0.04, 'h-full-hud.jpg')
+await tough()
 // in front of the plinths (the throne faces +z; the plinths stand before it), looking back at the three and the throne behind them
 await shot(seren.post.x + 4, TY + 2.6, seren.post.z + 17, yawTo(seren.post.x + 4, seren.post.z + 17, seren.post.x, seren.post.z - 6), -0.06, 'a-guards-hold-plinths.jpg')
+// s1 + d-guard-mid-shot: a fresh foe held by Seren's plinth, the camera off to the side: the rounds are drawn (muzzle, tracer, landing)
+{ const pv2 = await p.evaluate(() => (window as any).__crucibleSquads.pvp()) as any
+  const foe2 = pv2.bodies.find((b: any) => b.squad !== mySq && !b.down && b.id !== foe.id)
+  await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id); s.place(id, x, y, z) }, foe2.id, seren.post.x + 2, TY, seren.post.z - 8)
+  const cx = seren.post.x + 36, cz = seren.post.z - 2
+  await p.evaluate((x: number, y: number, z: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y); a.pin(true); a.look(yw, -0.08) }, cx, TY + 2.2, cz, yawTo(cx, cz, seren.post.x, seren.post.z - 5))
+  await waitGameSeconds(clk, 1.5); await hideCard(p)
+  const live = await waitFor(clk, () => p.evaluate(() => ((window as any).__crucibleSquads.throne().drawnShots ?? 0) > 0), { gameS: 8, minRealS: 8, capRealS: 200 })
+  if (live.ok) { await p.screenshot({ path: `${out}/d-guard-mid-shot.jpg`, type: 'jpeg', quality: 82 }); console.log('  shot d-guard-mid-shot.jpg') }
+  const t = await sq(p), mesh = await meshCount(p, 'm493-guard-shots')
+  ok(live.ok && t.drawnShots > 0 && mesh >= 3 && t.fx.length > 0, `s1. a holding guard's round is drawn (${t.drawnShots} live, mesh ${mesh}, ${t.fx.length} kept, ${t.shots} fired)`)
+  await p.evaluate(() => (window as any).__ather.pin(false))
+  await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), foe2.id) }
 // g3 THE TURN: the clock past the Throne's time (3 floor windows after the glyph); the held foe drops out first, so my keeper is the
 // only body on the Throne (the turned guards must come for it)
 await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), foe.id)
-await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), kx, kz, TY + 0.3)
+await p.evaluate((x: number, z: number, y: number, yw: number) => (window as any).__ather.tp(x, z, yw, y), kx, kz, TY + 0.3, yawTo(kx, kz, seren.post.x, seren.post.z))
+await p.evaluate((yw: number) => (window as any).__ather.look(yw, -0.03), yawTo(kx, kz, seren.post.x, seren.post.z))
 await tough()
 { const k = await clockOf(p); const G = k.tune.glyphSec, F = k.tune.floorSec
   await p.evaluate((s: number) => (window as any).__crucibleSquads.jump(s), G + 3 * F + 3 - k.elapsed) }
-await waitGameSeconds(clk, 2)
+await waitGameSeconds(clk, 1)
 { const t = await sq(p); const k = await clockOf(p)
-  ok(t.mode === 'turned' && t.standing.length >= 2 && k.floors[2].phase === 'sealed', `g3. Throne time spent (${k.floors[2].phase}) with squads ${JSON.stringify(t.standing)} standing: the guards turn (${t.mode})`) }
+  ok(t.mode === 'turned' && t.standing.length >= 2 && k.floors[2].phase === 'sealed', `g3. Throne time spent (${k.floors[2].phase}) with squads ${JSON.stringify(t.standing)} standing: the guards turn (${t.mode})`)
+  // t1 the turn's cue: on the screen (signed words), on the status line, and on the constructs (ember)
+  const cue = await cueText(p), st = await status(p)
+  await hideCard(p); await p.screenshot({ path: `${out}/t-turn-cue.jpg`, type: 'jpeg', quality: 82 }); console.log('  shot t-turn-cue.jpg')
+  ok(t.cue && cue === 'the guards turn' && /Pyramid Zero · Throne · the guards turn/.test(st) && t.guardCol !== '#4a4845', `t1. the turn's cue: screen "${cue}", status "${st.slice(0, 60)}", guards ${t.guardCol}`) }
 const hT = await hpOf(p)
-await waitGameSeconds(clk, 14)
+// s1 a drawn round within 10 game s of the turn (the hunters close on my keeper, 52 m off, at 3.4 m/s, range 28 m)
+{ const r = await waitFor(clk, () => p.evaluate(() => { const t = (window as any).__crucibleSquads.throne(); return (t.drawnShots ?? 0) > 0 && t.fx.some((f: any) => f.at >= t.turnedAt) }), { gameS: 10, minRealS: 10, capRealS: 300 })
+  const t = await sq(p)
+  ok(r.ok, `s1. a turned guard's round is drawn within 10 game s of the turn (${t.fx.filter((f: any) => f.at >= t.turnedAt).map((f: any) => (f.at - t.turnedAt).toFixed(1)).join(', ')} s after)`) }
+// the hunt: wait for the first blow, then heal (real health: the keeper must not fall and leave the Crucible)
+await waitFor(clk, () => hpOf(p).then(h => h !== null && hT !== null && h < hT), { gameS: 8, minRealS: 8, capRealS: 300 })
+await waitGameSeconds(clk, 1)
 { const t = await sq(p), h = await hpOf(p)
   const moved = t.guards.map((g: any) => Math.hypot(g.x - g.post.x, g.z - g.post.z))
   ok(moved.every((d: number) => d > 3) && t.guards.every((g: any) => Math.abs(g.y - TY) < 0.01), `g3. turned guards left their plinths onto the floor (${moved.map((d: number) => d.toFixed(1)).join(' / ')} m)`)
@@ -143,7 +190,7 @@ await p.evaluate((me: number) => { const s = (window as any).__crucibleSquads; f
 await waitGameSeconds(clk, 2)
 { const t = await sq(p), s = await status(p), shots0 = t.shots
   ok(t.winner === mySq && t.mode === 'stood' && t.result === 'won' && t.standing.join() === String(mySq), `g4. one squad left: winner ${t.winner} (mine ${mySq}), mode ${t.mode}, result ${t.result}`)
-  ok(/Pyramid Zero · Throne · last squad standing/.test(s), `g4. status line: "${s.slice(0, 90)}"`)
+  ok(/Pyramid Zero · Throne · last team standing/.test(s), `g4. status line (lark 12-12b row 1): "${s.slice(0, 90)}"`)
   ok(t.doorOpen && t.opened === 1 && !(await doorAt()).includes('vaultdoor'), `g4. the wooden door opened (not solid: ${JSON.stringify(await doorAt())})`)
   await waitGameSeconds(clk, 4)
   ok((await sq(p)).shots === shots0, `g4. the guards stood down (shots ${shots0} -> ${(await sq(p)).shots})`) }

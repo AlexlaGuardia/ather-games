@@ -40,7 +40,7 @@ ok(clockLine(airlockAt(G), 0) === 'airlocks close in 5:00', `City at release "${
 ok(clockLine(airlockAt(G + F - W + 5), 0) === 'airlocks closing — 0:40', `City sealing "${clockLine(airlockAt(G + F - W + 5), 0)}"`)
 ok(clockLine(airlockAt(G + F + 2), 0) === 'shut — pressure dropping', 'City sealed line')
 ok(clockLine(airlockAt(G + 100), 1) === 'airlocks close in 8:20', `Dawn early (pending) counts to ITS seal "${clockLine(airlockAt(G + 100), 1)}"`)
-ok(clockLine(airlockAt(G + 100), 2) === '13:20' && clockLine(airlockAt(G + 3 * F + 5), 2) === 'time', 'Throne: its time, no airlock words')
+ok(clockLine(airlockAt(G + 100), 2) === 'guards turn in 13:20' && clockLine(airlockAt(G + 3 * F + 5), 2) === 'the guards turn', 'Throne: its time, no airlock words')
 for (const e of [G + 1, G + 77, G + F - W + 3, G + F + 30, G + 2 * F - 10]) for (const l of [0, 1, 2]) {
   const s = airlockAt(e), want = Math.max(0, G + (l + 1) * F - e)
   ok(Math.abs(sealIn(s, l) - want) < 1e-6, `sealIn floor ${l} at ${e}: ${sealIn(s, l)} != ${want}`)
@@ -55,6 +55,13 @@ for (const e of [G + 1, G + 77, G + F - W + 3, G + F + 30, G + 2 * F - 10]) for 
   ok(clockLine(airlockAt(G + F - W + 5), 0) === fill(main(3), '0:40'), `row 3 not canon "${main(3)}"`)
   ok(clockLine(airlockAt(G + F + 2), 0) === main(4), `row 4 not canon "${main(4)}"`)
   ok(clockLine(airlockAt(G + 2 * F - W + 1), 1) === fill(main(3), mmssT(W - 1)) && clockLine(airlockAt(G + 2 * F + 3), 1) === main(4), 'Dawn uses the same signed words') }
+// s13c: the Throne's two clock words are lark 12-12b SIGNED (Magii 2fb708c), rows 3 + 4, word for word from the canon file
+{ const batch = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-12b.md', 'utf8')
+  ok(/SIGNED by Alex 2026-12-12 in the Magii seat: ALL MAIN/.test(batch), 'batch 12-12b not signed ALL MAIN')
+  const main = (row: number) => { const m = batch.match(new RegExp('^\\| ' + row + ' \\|(?:[^|]*\\|){3} `([^`]+)`[^|]*\\|', 'm')); return m ? m[1] : '?' }
+  ok(main(3) === 'guards turn in m:ss' && main(4) === 'the guards turn', `12-12b rows 3/4 read "${main(3)}" / "${main(4)}"`)
+  ok(clockLine(airlockAt(G + 100), 2) === main(3).replace('m:ss', '13:20'), `Throne counting not canon "${main(3)}"`)
+  ok(clockLine(airlockAt(G + 3 * F + 5), 2) === main(4), `Throne spent not canon "${main(4)}"`) }
 // the status line carries it; no clock = the s9 line exactly
 { const fl = [{ level: 0, y: 0, x0: -10, x1: 10, z0: -10, z1: 10 }]
   ok(crucibleWhere(fl, 0, 0, 0) === 'Pyramid Zero · City', 's9 line changed without a clock')

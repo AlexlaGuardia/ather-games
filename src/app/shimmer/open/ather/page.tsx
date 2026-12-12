@@ -383,6 +383,7 @@ import { useSkinCharge, type SkinPool } from '../shared/use-skin-charge'
 import { SKIN_HOLDS } from '../shared/touch-controls'
 import { AtherMiniMap } from './minimap'
 import { CrucibleMiniMap } from './crucible-minimap-view'   // BETA M493 s11
+import { ThroneCue } from './crucible-throne-cue'   // BETA M493 s13c: the guards' turn, on the screen
 import { PartyPings, pingMarks } from '../shared/party-ping-view'   // BETA M347 s1: party pings
 import { MendOrbs } from '../shared/mend-orbs-view'   // BETA M434: Mend's heal drops as orbs the chord can take
 import { BubbleView } from '../shared/bubble-view'   // BETA M451: Threshold's bubble on a keeper
@@ -3219,8 +3220,10 @@ function AtherSliceGame() {
       </Canvas>
       <PerfGauge />
       <CrucibleQueue />   {/* M493 s7: renders only with ?crucibleq=1 */}
+      {crucible && <ThroneCue />}   {/* M493 s13c */}
       {!building && <div style={{ position: 'absolute', left: '50%', top: '50%', width: 4, height: 4, margin: -2, borderRadius: 2, background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 0 1px rgba(0,0,0,0.35)', pointerEvents: 'none' }} />}
-      <GameHud size={hudSize} pose={poseRef} marks={compassMarks} vitals={vitalsRef} mana={manaRef} entries={hotbar} sel={litSlot(stance, inv)} onSelect={i => setStance(st => selectSlot(st, i, getInv()))} onEquip={i => setStance(st => equipSlot(st, i, getInv()))} tools={toolsRef} skills={skillsRef} casts={castHud}
+      <GameHud size={hudSize} pose={poseRef} marks={compassMarks} vitals={vitalsRef} mana={manaRef} entries={hotbar} sel={litSlot(stance, inv)} onSelect={i => setStance(st => selectSlot(st, i, getInv()))} onEquip={i => setStance(st => equipSlot(st, i, getInv()))} tools={toolsRef} skills={skillsRef} casts={hz === 'crucible' ? undefined : castHud}
+        arena={hz === 'crucible'}   // BETA M493 s13c: the Crucible's own HUD only (no Ather hotbar / day clock / kit / Grey matter + Grimoire)
         // never dimmed in the Ather (Alex 11-17: 'the hotbar stays greyed out and doesnt highlight'): the plot uses the bar now
         // (Keepstones, furniture, bait), and HearthHotbar drops the selected slot's light while dimmed (selected = i === sel && !dimmed)
         dimmed={false} input={!panel && !fade && !optionsOpen && !building && !cutOn} fight={!!chud?.champ}
@@ -3234,9 +3237,10 @@ function AtherSliceGame() {
           { label: hud.where },
           ...(zone.kind === 'wilds' && chud ? [{ label: shopName(chud.gun),   /* M152 s2: the shop's casing (a word with a digit kept: 'DB2 Twins', ruled b9d6897) */ value: chud.reloading ? 'reloading' : `${chud.ammo} / ${chud.clip}` }] : []),
           ...(potionCool > 0 ? [{ label: 'Potion', value: `${potionCool} s` }] : []),   // M78: the shared cooldown
-          { label: 'Grey matter', value: garden.grey, accent: true, tip: 'greyMatter' },   // lark 12-10d D7: first-view tips
-          { label: 'Grimoire', value: pagesNow, tip: 'grimoire' },
-          ...(tune && spread ? [{ label: `Tune · day ${Math.floor((clock() - spread.epoch) / GAME_DAY_MS)}`, value: `${allNodes.length - spread.clean.length}/${allNodes.length} grey · [ clear all · ] +1d · ⇧] +5d`, accent: true }] : []),
+          ...(hz === 'crucible' ? [] : [   // M493 s13c: the Ather's purse + book stay in the Ather
+            { label: 'Grey matter', value: garden.grey, accent: true, tip: 'greyMatter' as const },   // lark 12-10d D7: first-view tips
+            { label: 'Grimoire', value: pagesNow, tip: 'grimoire' as const }]),
+          ...(tune && spread && hz !== 'crucible' ? [{ label: `Tune · day ${Math.floor((clock() - spread.epoch) / GAME_DAY_MS)}`, value: `${allNodes.length - spread.clean.length}/${allNodes.length} grey · [ clear all · ] +1d · ⇧] +5d`, accent: true }] : []),
         ]}
         // M218: the E prompt + the waymark refusal used to sit at 58% / 64%, in the middle of the view; the template places them now
         prompts={[
