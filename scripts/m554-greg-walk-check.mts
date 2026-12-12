@@ -58,6 +58,19 @@ const ZG = padGround(LAYER.props, LAND)
 const nodeFree = (x: number, z: number) => !bodyBlocked(((x0: number, z0: number, x1: number, z1: number) => SBOX.filter(b => b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0)) as any, x, LAND(x, z), z, 0.35)
 const fenceD = (pts: readonly { x: number; z: number }[]) => { let m = Infinity; for (let i = 0; i + 1 < pts.length; i++) for (let t = 0; t <= 1; t += 0.02) { const x = pts[i].x + (pts[i + 1].x - pts[i].x) * t, z = pts[i].z + (pts[i + 1].z - pts[i].z) * t; for (const f of FENCES) m = Math.min(m, Math.hypot(f.x - x, f.z - z)) } return m }
 console.log(`  (layer: ${FENCES.length} fence pieces, ${SBOX.length} placed solids)`)
+// M554 N7 'Move the pad' (Alex 12-12, walk 9 N4 + smalls f-bonn-welcome): Bonn has open ground behind her. From a keeper's eye 2.8 m off
+// her, every 30 deg round her where a keeper can stand (0 = towards her road's corner = the side a follower comes in on, 180 = the far
+// side the smalls F shot stood on), a +-35 deg fan of rays at eye height round the line to her: the share that meets a placed solid
+// within PAD_NFILL m of the eye stays <= PAD_FILL (prod 12-12 before the move: road side 0.33, far side 0.40, worst 1.00 at 270)
+{ const PAD_NFILL = 9, PAD_FILL = 0.15, b0 = gladeKeepers().find(k => k.id === 'bonn')!, c0 = gregWalkPlaces().bonnRoad[0], bx = c0.x - b0.x, bz = c0.z - b0.z, bl = Math.hypot(bx, bz)
+  const fills: string[] = []; let worst = 0, road = NaN, far = NaN, nv = 0
+  for (let deg = 0; deg < 360; deg += 30) { const r = deg * Math.PI / 180, k = { x: b0.x + ((bx * Math.cos(r) - bz * Math.sin(r)) / bl) * 2.8, z: b0.z + ((bx * Math.sin(r) + bz * Math.cos(r)) / bl) * 2.8 }
+    if (!nodeFree(k.x, k.z)) { fills.push(`${deg}:wall`); continue }
+    const eye = LAND(k.x, k.z) + 1.5, base = Math.atan2(b0.x - k.x, b0.z - k.z); let hit = 0, n = 0
+    for (let a = -35; a <= 35; a += 5) { n++; const t = base + a * Math.PI / 180, ux = Math.sin(t), uz = Math.cos(t)
+      for (let d = 0.3; d <= PAD_NFILL; d += 0.1) { const x = k.x + ux * d, z = k.z + uz * d; if (SBOX.some(q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && q.y0 < eye && q.y1 > eye - 0.3)) { hit++; break } } }
+    const f = hit / n; nv++; worst = Math.max(worst, f); if (deg === 0) road = f; if (deg === 180) far = f; fills.push(`${deg}:${f.toFixed(2)}`) }
+  ok(nv >= 8 && worst <= PAD_FILL, `N7pad: open ground behind Bonn: no solid within ${PAD_NFILL} m fills the frame from any side (worst ${worst.toFixed(2)} <= ${PAD_FILL}, road side ${road.toFixed(2)}, far side ${far.toFixed(2)}; ${fills.join(' ')})`) }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
@@ -227,6 +240,7 @@ try {
     const dists: Record<string, number> = {}
     const shotAt: Record<string, string> = { 'walk-1': 'c1-stop1-open-ground.png', 'walk-2': 'c2-stop2-the-book.png', 'walk-3': 'c3-stop3-mist.png', 'walk-4': 'd-stop4-bonn-in-sight.png', 'walk-handoff': 'e-handoff.png' }
     let midShot = false, liveRoute: { x: number; z: number }[] | null = null
+    let handAt: { k: { x: number; z: number }; g: { x: number; z: number } } | null = null   // N7 (walk 9 N3): keeper + Greg at the handoff
     const gregNearBonn: { x: number; z: number }[] = []   // N8: Greg's own spots in her garden (his walker, sampled each poll)
     const follow = async () => {
       const w = await GW(); await markLines(); if (!w.greg) return w
@@ -235,7 +249,7 @@ try {
       const k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number } | null, from = k ?? me0 ?? w.greg
       const dx = from.x - w.greg.x, dz = from.z - w.greg.z, d = Math.hypot(dx, dz) || 1
       // s5: the stop's shot BEFORE this poll's set-down (s4 shot after it: the fresh veil outlived walk-1's line, c1 came out lineless)
-      for (const id of w.said) if (shotAt[id] && !(id in dists)) { dists[id] = d; await shot(shotAt[id]) }
+      for (const id of w.said) if (shotAt[id] && !(id in dists)) { dists[id] = d; if (id === 'walk-handoff' && k) handAt = { k: { x: k.x, z: k.z }, g: { x: w.greg.x, z: w.greg.z } }; await shot(shotAt[id]) }
       if (d > 5) { const x = w.greg.x + (dx / d) * 4, z = w.greg.z + (dz / d) * 4; await A('gladeAt', x, z, faceTo(x, z, w.greg.x, w.greg.z)) }
       if (!midShot && w.said.includes('walk-1') && !w.said.includes('walk-2')) { midShot = true; await shot('c1b-walking-with-greg.png') }
       return w
@@ -266,6 +280,9 @@ try {
     for (const id of ['walk-1', 'walk-2', 'walk-3', 'walk-4', 'walk-handoff'] as const) ok(said.includes(id) && WALK_LINES[id].every(l => lineSeen.has(l)), `B: ${id} said + every line on screen: "${WALK_LINES[id].map(l => `${l}${lineSeen.has(l) ? '' : ' [NOT SEEN]'}`).join(' ')}"`)
     const bonn = gladeKeepers().find(k => k.id === 'bonn')!, gEnd = (await GW()).greg
     ok(!!gEnd && Math.hypot(gEnd.x - bonn.x, gEnd.z - bonn.z) < 8, `B: Greg handed over beside Bonn (${gEnd ? Math.hypot(gEnd.x - bonn.x, gEnd.z - bonn.z).toFixed(1) : '?'} m)`)
+    // N7 (walk 9 N3, Alex 12-12 'Greg stops BESIDE Bonn'): at the handoff Greg stands clear of the keeper's sight line to her
+    { const sd = handAt ? (() => { const { k, g } = handAt!, vx = bonn.x - k.x, vz = bonn.z - k.z, t = Math.max(0, Math.min(1, ((g.x - k.x) * vx + (g.z - k.z) * vz) / (vx * vx + vz * vz))); return Math.hypot(k.x + vx * t - g.x, k.z + vz * t - g.z) })() : NaN
+      ok(sd >= 0.8 && (handAt ? Math.hypot(handAt.g.x - bonn.x, handAt.g.z - bonn.z) < 3 : false), `N7hand: Greg hands over beside Bonn, off the keeper's line to her (${sd.toFixed(2)} m off it, >= 0.8; ${handAt ? Math.hypot(handAt.g.x - bonn.x, handAt.g.z - bonn.z).toFixed(1) : '?'} m from her; walk 9: on it)`) }
     // P (s7, walk 8 N5): 7 m off Bonn behind Greg's handoff spot, facing her: the prompt is hers, not `E · talk to Greg`
     { const g = (await GW()).greg ?? bonn, vx = g.x - bonn.x, vz = g.z - bonn.z, vl = Math.hypot(vx, vz) || 1, P7 = { x: bonn.x + (vx / vl) * 7, z: bonn.z + (vz / vl) * 7 }
       await setDown(P7.x, P7.z, faceTo(P7.x, P7.z, bonn.x, bonn.z))

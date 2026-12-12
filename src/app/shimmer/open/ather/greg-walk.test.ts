@@ -1,7 +1,7 @@
 // BETA M554: Greg's walk to Bonn (greg-walk.ts) + its signed lines (greg-walk-lines.ts vs lark 12-11j + 12-11l). Run:
 //   npx tsx src/app/shimmer/open/ather/greg-walk.test.ts
 import { existsSync, readFileSync } from 'node:fs'
-import { walkPlan, walkStep, startWalkState, routeArc, homeWay, gladeTalkPick, ESCORT_SPEED, STOP_R, SETOFF_CUE, HANDOFF_AFTER, BONN_SENT_REACH, type WalkPlan, type WalkState } from './greg-walk'
+import { walkPlan, handSpot, HAND_SIDE, HAND_BACK, walkStep, startWalkState, routeArc, homeWay, gladeTalkPick, ESCORT_SPEED, STOP_R, SETOFF_CUE, HANDOFF_AFTER, BONN_SENT_REACH, type WalkPlan, type WalkState } from './greg-walk'
 import { TTL } from '../shared/hud-say'
 import { PICK_REACH } from '../shared/aim-pick'
 import { GREG_E_REACH } from './glade-cluster'
@@ -154,13 +154,29 @@ const follow = (gap: number): Policy => (_t, g, me) => { const d = Math.hypot(g.
   ok(free(s4b.x, s4b.z) && Math.hypot(s4b.x - corner.x, s4b.z - corner.z) < Math.hypot(s4.x - corner.x, s4.z - corner.z), 'walk-4 stop on the rails slides back toward her road corner, onto clear ground')
   ok(plan.stops.map(s => s.id).join() === base.stops.map(s => s.id).join(), 'same stops in the same order')
   const hb = plan.legs[legsN - 1].at(-1)!
-  ok(Math.abs(Math.hypot(hb.x - P0.bonn.x, hb.z - P0.bonn.z) - 2.6) < 0.01, 'the handoff spot (clear) stays 2.6 m off Bonn')
+  ok(Math.abs(Math.hypot(hb.x - P0.bonn.x, hb.z - P0.bonn.z) - Math.hypot(HAND_SIDE, HAND_BACK)) < 0.01, 'the handoff spot (clear) stays at her shoulder')
   ok(JSON.stringify(walkPlan(gregWalkPlaces(undefined, () => true))) === JSON.stringify(base), 'all clear = the plan as built')
   // the helpers
   const wall = (x: number, z: number) => !(x > -1 && x < 1 && z > -1 && z < 1)
   const q = nearestFree(wall, { x: 0, z: 0 }); ok(wall(q.x, q.z) && Math.hypot(q.x, q.z) <= 1.5, `nearestFree: out of a 2 m box by its nearest side (${q.x.toFixed(2)},${q.z.toFixed(2)})`)
   ok(nearestFree(wall, { x: 5, z: 5 }).x === 5, 'nearestFree: a clear point stays')
   const sl = slideFree(wall, { x: 0, z: 0 }, { x: 0, z: -10 }); ok(sl.x === 0 && sl.z <= -1 && sl.z > -1.3, 'slideFree: slides straight back toward `back`')
+}
+// ── M554 N7 (walk 9 N3, Alex 12-12): Greg hands over BESIDE Bonn, so the keeper behind him sees her
+{
+  const P0 = gregWalkPlaces(), plan = walkPlan(P0), legsN = plan.legs.length
+  const s4 = plan.legs[legsN - 2].at(-1)!, hand = plan.legs[legsN - 1].at(-1)!, B = P0.bonn
+  const L = Math.hypot(B.x - s4.x, B.z - s4.z), ux = (B.x - s4.x) / L, uz = (B.z - s4.z) / L
+  const across = Math.abs((hand.x - B.x) * -uz + (hand.z - B.z) * ux), along = (hand.x - B.x) * ux + (hand.z - B.z) * uz
+  ok(Math.abs(across - HAND_SIDE) < 0.01 && Math.abs(along + HAND_BACK) < 0.01, `handoff at her shoulder: ${across.toFixed(2)} m across his way in, ${(-along).toFixed(2)} m back toward it`)
+  // the keeper 4 m behind him on his last stretch: Greg stands clear of the sight line from the keeper to Bonn
+  const tail = [s4, ...plan.legs[legsN - 1]]; let K = tail[0], acc = 0
+  for (let i = tail.length - 1; i > 0; i--) { const d = Math.hypot(tail[i].x - tail[i - 1].x, tail[i].z - tail[i - 1].z); if (acc + d >= 4) { const t = (4 - acc) / d; K = { x: tail[i].x + (tail[i - 1].x - tail[i].x) * t, z: tail[i].z + (tail[i - 1].z - tail[i].z) * t }; break } acc += d }
+  const segD = (p: Pt, a: Pt, b: Pt) => { const vx = b.x - a.x, vz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / (vx * vx + vz * vz))); return Math.hypot(a.x + vx * t - p.x, a.z + vz * t - p.z) }
+  ok(segD(hand, K, B) >= 0.8, `Greg ${segD(hand, K, B).toFixed(2)} m off the keeper's line to Bonn (>= 0.8: she is in sight past him; walk 9: 0 m, on it)`)
+  const blockedR = (x: number, z: number) => !(x - B.x > 0.5)   // the +1 side blocked -> the other side
+  const h2 = handSpot(B, s4, (x, z) => blockedR(x, z) ? false : true), h1 = handSpot(B, s4)
+  ok(Math.hypot(h1.x - B.x, h1.z - B.z) > 1.7 && (h2.x !== h1.x || !blockedR(h1.x, h1.z)), 'handSpot: a blocked side gives the other shoulder')
 }
 console.log(fails ? `${fails}/${n} FAILED` : `ALL PASS (${n})`)
 if (fails) process.exit(1)

@@ -48,7 +48,17 @@ export interface WalkPlaces {
   inGarden?: (a: Pt, b: Pt) => Pt[] | null
   /** M554 (walk 8 N8): the last stretch into Bonn's garden. `spot` slides a stop standing on what is placed there (her fence, the pad's
    *  walls) back towards her road's corner to clear ground; `way` = the way between two such points round it (null = straight). Absent = straight lines, as built. */
-  inBonns?: { spot: (p: Pt, back: Pt) => Pt; way: (a: Pt, b: Pt) => Pt[] | null }
+  inBonns?: { spot: (p: Pt, back: Pt) => Pt; way: (a: Pt, b: Pt) => Pt[] | null; free?: (x: number, z: number) => boolean }
+}
+
+/** M554 N7 (walk 9 N3, Alex 12-12 'Greg stops BESIDE Bonn'): the handoff spot stands HAND_SIDE m off her ACROSS the line he walks in
+ *  on and HAND_BACK m back toward it, at her shoulder, so the keeper following behind him sees her past him (walk 9: he stopped 2.6 m
+ *  in front of her on that line and she was only the '!' over his head). The first side that is clear ground (inBonns.free), else +1. */
+export const HAND_SIDE = 1.7, HAND_BACK = 0.6
+export function handSpot(bonn: Pt, from: Pt, free?: (x: number, z: number) => boolean): Pt {
+  const L = Math.hypot(bonn.x - from.x, bonn.z - from.z) || 1, ux = (bonn.x - from.x) / L, uz = (bonn.z - from.z) / L
+  const side = (sg: number): Pt => ({ x: bonn.x - uz * sg * HAND_SIDE - ux * HAND_BACK, z: bonn.z + ux * sg * HAND_SIDE - uz * HAND_BACK })
+  return [side(1), side(-1)].find(p => !free || free(p.x, p.z)) ?? side(1)
 }
 
 const inSq = (m: WalkPlaces['middle'], p: Pt) => Math.abs(p.x - m.x) <= m.half && Math.abs(p.z - m.z) <= m.half
@@ -61,7 +71,7 @@ export function walkPlan(P: WalkPlaces): WalkPlan {
   const corner = bIn[bIn.length - 1]
   const mid = Math.max(1, Math.floor(bIn.length * 0.45))           // walk-3: partway down her road, her mist ahead
   const at = (p: Pt) => P.inBonns?.spot(p, corner) ?? p
-  const s3 = bIn[mid], s4 = at(toward(P.bonn, corner, 18)), hand = at(toward(P.bonn, corner, 2.6))
+  const s3 = bIn[mid], s4 = at(toward(P.bonn, corner, 18)), hand = handSpot(P.bonn, s4, P.inBonns?.free)
   const first = P.inGarden?.(P.from, P.gregRoad[0]) ?? [P.gregRoad[0]]
   // walk-1 (12-11l): on his road where it leaves his garden for open ground; walk-2: anywhere after it, no prop = halfway along
   // the Green's edge, between his road and hers (keeps the stops ~40 m apart)

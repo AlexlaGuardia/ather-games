@@ -46,7 +46,7 @@ export function gregWalkPlaces(from: Pt = gregSpot(), free?: (x: number, z: numb
   return {
     from, gregRoad, bonnRoad, middle: f.middle!, bonn: { x: bonn.x, z: bonn.z }, bonnMist: { x: mist.x, z: mist.z }, open: openGround(gregRoad),
     inGarden: (a, b) => routeAround(gregFree, a, b),
-    ...(free ? { inBonns: { spot: (p: Pt, back: Pt) => slideFree(free, p, back), way: (a: Pt, b: Pt) => routeAround(free, a, b) } } : {}),
+    ...(free ? { inBonns: { spot: (p: Pt, back: Pt) => slideFree(free, p, back), way: (a: Pt, b: Pt) => routeAround(free, a, b), free } } : {}),
   }
 }
 
