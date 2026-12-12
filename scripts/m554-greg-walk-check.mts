@@ -253,7 +253,9 @@ try {
       const fd = fenceD(tail); ok(fd >= FENCE_CLEAR - 0.05, `N8: his way into her garden keeps off her fence: ${fd.toFixed(2)} m (>= ${FENCE_CLEAR}; walk 8 ~0.1 m)`)
       // run 1212-111925: one 1 m step read 'blocked' because it was asked at the KEEPER's feet height (by Bonn), not that step's ground
       const pts: number[][] = []; for (let i = 0; i + 1 < tail.length; i++) { const L = Math.hypot(tail[i + 1].x - tail[i].x, tail[i + 1].z - tail[i].z); for (let d = 0; d < L; d += 1) { const x = tail[i].x + (tail[i + 1].x - tail[i].x) * d / L, z = tail[i].z + (tail[i + 1].z - tail[i].z) * d / L; pts.push([x, z, ZG(x, z) + 0.05]) } }
-      const bad = await p.evaluate((ps: number[][]) => ps.filter(([x, z, y]) => (window as any).__lanceProbe?.free(x, z, y) === false), pts) as number[][], blocked = bad.length
+      // run 1212-115351: the one blocked step was the handoff spot itself, where GREG stands (his capsule is a walker solid): skip his body
+      const gNow = (await GW()).greg
+      const bad = (await p.evaluate((ps: number[][]) => ps.filter(([x, z, y]) => (window as any).__lanceProbe?.free(x, z, y) === false), pts) as number[][]).filter(([x, z]) => !gNow || Math.hypot(x - gNow.x, z - gNow.z) > 1.0), blocked = bad.length
       if (blocked) console.log(`  (N8 blocked steps: ${JSON.stringify(bad.map(q => q.map(v => +v.toFixed(1))))})`)
       ok(pts.length > 5 && blocked === 0, `N8: a keeper's body fits all along it (${pts.length - blocked}/${pts.length} 1 m steps clear in the game's own walker world)`)
       const gd = gregNearBonn.length ? Math.min(...gregNearBonn.map(g => fenceD([g, g]))) : NaN
