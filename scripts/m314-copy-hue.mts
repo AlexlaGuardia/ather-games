@@ -5,11 +5,16 @@
 //   OWNER_KEY=... npx tsx scripts/m314-copy-hue.mts [--url https://ather.games] [--row 53] [--out docs/looks/idle-props-2026-11-30/prod-hue]
 //   12-12 Croakavis leg (her own frog rig, ONE copy hopping round her, 8 s idle loop): --row 93
 //   12-12 Arcet leg (her own hover rig, TWO copies flying round her; her lamp shares the aura AFTER the copies: --lamp 282): --row 73
+//   M314 s2 12-12: 'not grey' is RELATIVE to her own body (she is pale: body median sat 0.12): copy median sat / body median sat in [0.75, 1.33]
+//   (a 0.7 ghost over the pale floor keeps most of her chroma; above 1/0.75 the copy is a colour she is not). --mutate-grey paints the copies grey
+//   in the page before the shot: that run MUST fail. Arcet also: her lamp is SOLID (its own mesh, not see-through), and the bounds leg: every
+//   copy vertex inside her culling box + ball over a sampled loop (s1: the copies flew out of it and popped at a screen edge).
 import puppeteer from 'puppeteer-core'
 import sharp from 'sharp'
 import { mkdirSync } from 'fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const LAMP: Record<string, string> = { '73': '282' }   // the aura's lamp vertices after the copies (arcet-idle-copies.json lamp_verts)
+const MUT_GREY = process.argv.includes('--mutate-grey')
 const url = flag('--url', 'https://ather.games'), row = flag('--row', '53'), lamp = +flag('--lamp', LAMP[flag('--row', '53')] ?? '0'), out = flag('--out', 'docs/looks/idle-props-2026-11-30/prod-hue'), KEY = process.env.OWNER_KEY
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 mkdirSync(out, { recursive: true })
@@ -41,6 +46,7 @@ try {
   ok(!!s && !!box, `${s?.title}: rig body up, stage ${JSON.stringify(box)}`)
   while (Date.now() - t0 < 180000 && (s = await st()) && !(s.idle === 'idle_copies' && s.sc > 0.8)) await sleep(60)
   ok(s?.idle === 'idle_copies' && (s?.sc ?? 0) > 0.8, `idle_copies playing with a copy out at full size (scale ${s?.sc.toFixed(2)}) after ${((Date.now() - t0) / 1000).toFixed(0)} s`)
+  if (MUT_GREY) await p.evaluate(() => { const m = (window as any).__spiritModel?.rigs?.get('gallery')?.body?.meshes?.aura?.material; if (m) { m.vertexColors = false; m.color.set('#8a8a8a'); m.emissive.set('#3a3a3a'); m.needsUpdate = true } })   // the mutation: grey copies
   // freeze her, then project: copy vertices (only the copy that is out) + body vertices, in canvas pixels
   const pts = await p.evaluate(async (lamp: number) => { const w = window as any, r = w.__spiritModel?.rigs?.get('gallery')?.body; if (!r) return null
     r.mixer.timeScale = 0; await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res))); await new Promise(res => setTimeout(res, 400))
@@ -66,8 +72,21 @@ try {
   console.log('body hue hist (30 deg bins)', JSON.stringify(hb)); console.log('copy hue hist', JSON.stringify(hc))
   ok(cc.length > 40 && inBand > 0.8, `the copies are HER colours: ${(inBand * 100).toFixed(0)}% of ${cc.length} coloured copy pixels in her body's hue band (bins ${[...band].map(i => i * 30)} deg)`)
   const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0
-  ok(med(cs.map(x => x.s)) > 0.15, `the copies are not grey / taupe (median copy saturation ${med(cs.map(x => x.s)).toFixed(2)}, body ${med(bs.map(x => x.s)).toFixed(2)})`)
+  const cm = med(cs.map(x => x.s)), bm = med(bs.map(x => x.s)), ratio = cm / Math.max(1e-6, bm)
+  ok(bm > 0.05 && ratio >= 0.75 && ratio <= 1 / 0.75, `the copies are not grey / taupe, nor a colour she is not: median copy saturation ${cm.toFixed(3)} = ${ratio.toFixed(2)} x her body's ${bm.toFixed(3)} (in [0.75, 1.33])${MUT_GREY ? ' [MUTATION grey copies: must FAIL]' : ''}`)
   await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('gallery')?.body; if (r) r.mixer.timeScale = 1 })
+  if (row === '73') { // M314 s2: her lamp SOLID, the copies the ghost; bounds: every copy vertex inside her culling box + ball, sampled over the loop
+    const lm = await p.evaluate(() => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body, l = b?.meshes?.lamp?.material, a = b?.meshes?.aura?.material
+      return { lamp: l ? { tr: !!l.transparent, op: l.opacity as number, dw: !!l.depthWrite, vis: !!b.meshes.lamp.visible, tris: (b.meshes.lamp.geometry.getIndex()?.count ?? 0) / 3, hull: !!b.meshes.lampHull } : null, aura: a ? { tr: !!a.transparent, op: a.opacity as number } : null } })
+    ok(!!lm.lamp && !lm.lamp.tr && lm.lamp.op === 1 && lm.lamp.dw && lm.lamp.vis && lm.lamp.tris > 100 && lm.lamp.hull, `her LAMP is solid, not see-through: transparent ${lm.lamp?.tr}, opacity ${lm.lamp?.op}, depth write ${lm.lamp?.dw}, ${lm.lamp?.tris} tris, outlined ${lm.lamp?.hull}`)
+    ok(!!lm.aura && lm.aura.tr && lm.aura.op < 0.9, `only the copies are the ghost: aura transparent ${lm.aura?.tr} opacity ${lm.aura?.op}`)
+    const bd = await p.evaluate(async () => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body, m = b?.meshes?.aura; if (!m) return null
+      const V = b.root.position.constructor, v = new V(), inv = m.matrixWorld.clone(), n = m.geometry.getAttribute('position').count; let out = 0, tot = 0, far = 0, frames = 0
+      for (let f = 0; f < 300 && frames < 24; f++) { await new Promise(res => setTimeout(res, 120)); if (b.state().idle !== 'idle_copies') continue; frames++; m.updateMatrixWorld(true); inv.copy(m.matrixWorld).invert()
+        for (let i = 0; i < n; i += 5) { b.at('aura', i, v); v.applyMatrix4(inv); tot++; far = Math.max(far, v.distanceTo(m.boundingSphere.center)); if (!m.boundingBox.containsPoint(v) || !m.boundingSphere.containsPoint(v)) out++ } }
+      return { out, tot, frames, far, r: m.boundingSphere.radius as number } })
+    ok(!!bd && bd.frames >= 5 && bd.out === 0, `bounds: every copy vertex inside her culling box + ball (${bd?.out} of ${bd?.tot} outside over ${bd?.frames} frames; farthest ${bd?.far.toFixed(2)} vs r ${bd?.r})`)
+  }
   ok(errs.length === 0, `0 page errors (${errs.slice(0, 3).join(' | ')})`)
 } finally { await br.close() }
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS'); process.exit(fails ? 1 : 0)

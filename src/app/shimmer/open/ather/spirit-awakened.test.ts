@@ -250,7 +250,9 @@ for (const n of waterNames) {
     ok(!keyed && (j.animations as { name: string }[]).map(a => a.name).sort().join() === (n === 'luminthar' ? 'idle,idle_forks,lie,run,sit,walk' : n === 'arcet' ? 'idle,idle_copies,lie,run,sit,walk' : 'idle,lie,run,sit,walk'), `${n}: five clips${n === 'luminthar' ? ' + idle_forks (M314)' : n === 'arcet' ? ' + idle_copies (M314)' : ''}, b_hover unkeyed`)
     const m = met(n)
     ok(m.all_lowest_with_aura_glb > 1 && Math.abs(m.hover_low - L.rig!.hover!.low) < 1e-3 && Math.abs(m.hover_top - L.rig!.hover!.top) < 1e-3 && Math.abs(m.glb_long - AWAKEN_LEN[n]) < 1e-3, `${n}: wired numbers = her metrics; every clip (aura too) in the air (lowest ${m.all_lowest_with_aura_glb} glb)`)
-    ok(['min', 'max'].every(k => (m.cull[k] as number[]).every((x, i) => Math.abs(x - (L.rig!.cull as unknown as Record<string, number[]>)[k][i]) < 1e-6)) && Math.abs(m.cull.r - L.rig!.cull!.r) < 1e-6, `${n}: culling = her metrics (r ${m.cull.r})`)
+    const C = L.rig!.cull as unknown as Record<string, number[]> & { r: number }
+    if (n === 'arcet') ok(m.cull.min.every((x: number, i: number) => C.min[i] <= x + 1e-6) && m.cull.max.every((x: number, i: number) => C.max[i] >= x - 1e-6) && C.r >= m.cull.r, `${n}: culling HOLDS her metrics (r ${C.r} >= ${m.cull.r}); M314 s2 MOVED: widened to her flying copies' reach, the tight bound is spirit-idle-copies.test's`)
+    else ok(['min', 'max'].every(k => (m.cull[k] as number[]).every((x, i) => Math.abs(x - C[k][i]) < 1e-6)) && Math.abs(m.cull.r - C.r) < 1e-6, `${n}: culling = her metrics (r ${m.cull.r})`)
     ok(alexSized('awakened:' + n) || (Math.abs(m.hover_m * AWAKEN_GROW[n] - 1.35) < 0.01), `${n}: hangs at Luminarc's family ~1.35 m grown (${m.hover_m} m x ${AWAKEN_GROW[n]})`)
   }
   // silhouette, not a reskin, read off the files: the rest-pose extents of a mesh (accessor min / max)

@@ -6,7 +6,9 @@ import { flapCycles } from './spirit-fly'   // M173
 import { makeClipOffsets } from '../shared/anim-offsets'   // M296 s2: the animation editor's saved clips
 import { RIG_CLIPS, STAND, airCycles, fadeWeights, idleVariant, gaitCycles, strideLen, type RigClip, type RigLook } from './spirit-rig'
 
-export type RigMats = { skin: THREE.Material; glow: THREE.Material | null; halo: THREE.Material; eye: THREE.Material; /** M250: the glow part's outline (null = none: energy has no solid edge); default halo */ glowHalo?: THREE.Material | null }
+export type RigMats = { skin: THREE.Material; glow: THREE.Material | null; halo: THREE.Material; eye: THREE.Material; /** M250: the glow part's outline (null = none: energy has no solid edge); default halo */ glowHalo?: THREE.Material | null
+  /** M314 s2 (Arcet): her own LAMP, when her glow part holds ghost copies first and her lamp after them (glb primitive extras ghostIndices): drawn
+   *  as its own mesh 'lamp' (+ 'lampHull' in halo) with this solid material, so only the copies are see-through */ lamp?: THREE.Material | null }
 /** BETA M250 (Alex 11-28): an element motif reads as ENERGY, not a solid prop. A glow look with `energy` draws its part see-through and
  *  additive (no depth write, no outline hull) and CRACKLES: a strike every few twelfths of a second over a low flicker, opacity with it.
  *  Without `energy` the part keeps the slow sine pulse every glow had. */
@@ -54,6 +56,14 @@ function prepare(scene: THREE.Object3D, glowPart?: string) {
     }
     for (let i = 0; i < pos.count; i++) ext.push({ part, i, p: [pos.getX(i), pos.getY(i), pos.getZ(i)] })
     geos[part] = g
+    // M314 s2 (Arcet 12-12): her glow part = her ghost copies (the first ghostIndices indices) + her own lamp after them. Split the index in two
+    // over the SAME attributes (a vertex index means the same vertex in both): `${part}Lamp` = her lamp, drawn solid by makeRigBody
+    const gi = g.userData?.ghostIndices as number | undefined, ix = g.getIndex()
+    if (part === glowPart && gi && ix && gi < ix.count) {
+      const lg = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) lg.setAttribute(k, a)
+      lg.setIndex(new THREE.BufferAttribute((ix.array as Uint16Array | Uint32Array).slice(gi), 1)); g.setIndex(new THREE.BufferAttribute((ix.array as Uint16Array | Uint32Array).slice(0, gi), 1))
+      geos[`${part}Lamp`] = lg
+    }
   }
   // the few dozen vertices her measured box hangs on (nose, frill tops, tail tip, soles), so the probe need not skin 4k points
   const pick = new Map<string, { part: string; i: number }>()
@@ -92,6 +102,7 @@ export function makeRigBody(gltf: RigGltf, rig: RigLook, mats: RigMats, glowPart
   }
   add('body', 'body', mats.skin); add('bodyHull', 'body', mats.halo)
   if (glowPart) { add(glowPart, glowPart, mats.glow); add(`${glowPart}Hull`, glowPart, mats.glowHalo === undefined ? mats.halo : mats.glowHalo) }
+  if (glowPart && mats.lamp) { add('lamp', `${glowPart}Lamp`, mats.lamp); add('lampHull', `${glowPart}Lamp`, mats.halo) }   // M314 s2: her own lamp, solid + outlined as before the copies
   add('eyes', 'eyes', mats.eye)
   const mixer = new THREE.AnimationMixer(root), act = {} as Record<RigClip, THREE.AnimationAction>
   const has = RIG_CLIPS.filter(c => gltf.animations.some(x => x.name === c))

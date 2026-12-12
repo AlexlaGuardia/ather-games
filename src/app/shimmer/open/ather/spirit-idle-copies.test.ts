@@ -56,7 +56,18 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   const T = idle.duration, L = RIG.loops
   ok(Math.abs(vc.duration - L * T) < 1e-3, `idle_copies = ${L} idle loop(s) (${vc.duration.toFixed(3)} s vs idle ${T.toFixed(3)} s)`)
   for (const c of ['walk', 'run', 'idle', 'sit', 'lie']) ok(!g.animations.find(a => a.name === c)!.tracks.some(t => /^b_e\d_/.test(t.name)), `${c}: no copy track (the copies are an idle move only)`)
-  const b = makeRigBody(g, look.rig!, { skin: m, glow: m, halo: m, eye: m }, look.glow!.part)
+  const lampM = new THREE.MeshBasicMaterial(), b = makeRigBody(g, look.rig!, { skin: m, glow: m, halo: m, eye: m, lamp: G?.lamp ? lampM : null, glowHalo: G?.ghost !== undefined ? null : undefined }   /* as spirit-model: a ghost has no outline */, look.glow!.part)
+  if (name === 'arcet') { // M314 s2 (12-12): her LAMP shares the aura after the copies; it is drawn as its own SOLID mesh, only the copies are the ghost
+    const src = (() => { let r: THREE.Mesh | null = null; g.scene.traverse(o => { if (o.name === 'aura' && (o as THREE.Mesh).isMesh) r = o as THREE.Mesh }); return r as unknown as THREE.Mesh })()
+    const gi = src.geometry.userData.ghostIndices as number, all = src.geometry.getIndex()!.count, lm = b.meshes.lamp, am = b.meshes.aura
+    ok(gi === meta.ghost_indices && gi === NC * meta.copy_tris * 3 && gi < all, `her glb marks where her lamp starts in the aura (ghostIndices ${gi} = ${NC} copies x ${meta.copy_tris} tris x 3, of ${all})`)
+    const li = lm ? Array.from(lm.geometry.getIndex()!.array) : [], ai = Array.from(am.geometry.getIndex()!.array)
+    ok(!!lm && lm.material === lampM && li.length === all - gi && Math.min(...li) >= NC * NV, `her lamp is its own mesh in its own (solid) material: ${li.length / 3} tris, every vertex after the copies (lowest ${Math.min(...li)} >= ${NC * NV})`)
+    ok(ai.length === gi && Math.max(...ai) < NC * NV && am.material === m, `the ghost aura draws only the copies (${ai.length / 3} tris, highest vertex ${Math.max(...ai)} < ${NC * NV})`)
+    ok(!!b.meshes.lampHull && !b.meshes.auraHull, 'her lamp keeps its outline; the ghost copies have none')
+    ok(!!G?.lamp && G.lamp.emissive === '#dcf2ff' && G.lamp.lo === 0.35 && G.lamp.hi === 0.7 && G.lamp.hz === 0.35, `her lamp's glow = the one she had before the copies (${JSON.stringify(G?.lamp)})`)
+    ok(meta.copy_tris >= 7000, `copies rebuilt at a budget that does not shard from behind (${meta.copy_tris} tris per copy, s1 had 3999)`)
+  }
   const roots = KS.map(k => b.bones.find(x => x.name === `b_e${k}_root`)!), cen = KS.map(k => b.bones.find(x => x.name === `b_e${k}_${RIG.centre ?? 'root'}`)!), cpaw = KS.map(k => b.bones.find(x => x.name === `b_e${k}_${RIG.cpaw}`)!)
   const paws = b.bones.filter(x => RIG.paws.test(x.name)), headB = b.bones.find(x => x.name === 'b_head')!
   ok(roots.every(Boolean) && cpaw.every(Boolean) && paws.length === 4 && NC === RIG.nc && !b.bones.some(x => x.name === `b_e${NC}_root`), `${NC} copy skeleton(s) (b_e<k>_*) + her four paws (${roots.filter(Boolean).length}, ${paws.length})`)
@@ -115,15 +126,26 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   { // M314 copydip (11-30): the 30 fps rows above sit ON the clip's keys and only count full-size copies; the dense probe found the copies
     // dipping 12-17 mm under the floor BETWEEN keys and while a copy grows. Step on, 240 samples per loop (dt T/240, off the 1/30 grid most of
     // the time), through her next idle_copies loop, and test EVERY copy vertex whatever its size.
-    const dd = T / 240; let seen = 0, lo = 9, lt = 0, under = 0
+    const dd = T / 240; let seen = 0, lo = 9, lt = 0, under = 0, far = 0
+    const C = look.rig!.cull, reach = new THREE.Box3(), cc = new THREE.Vector3(...(C?.c ?? [0, 0, 0]))
     for (let k = 0; k * dd < (3 + L) * T && !(seen && (b.state() as { idle?: string }).idle !== 'idle_copies'); k++) {
       b.step(dd, 'idle', 0, 1, o); if ((b.state() as { idle?: string }).idle !== 'idle_copies') continue
       seen++; b.root.updateMatrixWorld(true); inv.copy(b.root.matrixWorld).invert(); let fl = 9
-      for (let i = 0; i < NCV; i++) fl = Math.min(fl, b.at('aura', i, v).applyMatrix4(inv).y)
+      for (let i = 0; i < NCV; i++) { b.at('aura', i, v).applyMatrix4(inv); fl = Math.min(fl, v.y); reach.expandByPoint(v); far = Math.max(far, v.distanceTo(cc)) }
       if (fl < -0.0015) under++
       if (fl < lo) { lo = fl; lt = seen * dd }
     }
     ok(seen > 200 * L, `dense pass: saw her next idle_copies loop (${seen} samples)`)
+    if (C && name === 'arcet') { // M314 s2 (12-12): her culling box + ball hold the copies wherever they fly (s1: they flew out of it and popped at a screen edge),
+      // and are no looser than the copies need: each face within 0.1 glb of the copies' reach (or of her own pre-copy box, whichever is further)
+      const OWN = { min: [-0.79, 1.68, -0.8], max: [0.79, 3.59, 0.72], r: 1.37 }   // her own culling before the copies (echo-strip 11-29 metrics: her body over every clip)
+      const mn = [reach.min.x, reach.min.y, reach.min.z], mx2 = [reach.max.x, reach.max.y, reach.max.z]
+      const needMin = mn.map((x, k) => Math.min(x, OWN.min[k])), needMax = mx2.map((x, k) => Math.max(x, OWN.max[k]))
+      const holds = [0, 1, 2].every(k => C.min[k] <= mn[k] && C.max[k] >= mx2[k]), tight = [0, 1, 2].every(k => C.min[k] >= needMin[k] - 0.1 && C.max[k] <= needMax[k] + 0.1)
+      ok(holds, `her culling box holds every copy vertex (box ${JSON.stringify(C.min)}..${JSON.stringify(C.max)}; copies reach ${mn.map(x => x.toFixed(2))}..${mx2.map(x => x.toFixed(2))})`)
+      ok(tight, `her culling box is no looser than the copies need (+0.1 glb a face; need ${needMin.map(x => x.toFixed(2))}..${needMax.map(x => x.toFixed(2))})`)
+      ok(C.r >= far && C.r <= Math.max(far, OWN.r) + 0.1, `her culling ball holds every copy vertex and is not loose (r ${C.r} vs copies' farthest ${far.toFixed(3)} glb from ${C.c})`)
+    }
     if (RIG.hover) ok(lo > herLow - 0.2, `between keys and while they grow the copies stay up level with her (lowest copy vertex ${lo.toFixed(3)} glb at ${lt.toFixed(2)} s, her body ${herLow.toFixed(3)})`)
     else ok(lo >= -0.0015, `between keys and while they grow the copies stay ON the ground (lowest copy vertex ${(lo * 1000).toFixed(2)} mm glb at ${lt.toFixed(2)} s, ${under}/${seen} samples under -1.5 mm)`)
   }

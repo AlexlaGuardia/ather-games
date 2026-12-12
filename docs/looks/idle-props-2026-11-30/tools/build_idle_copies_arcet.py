@@ -18,7 +18,7 @@ SPIRIT = 'arcet'
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(R, f'public/open/spirits/{SPIRIT}-rigged.glb')
 SRC_BYTES = open(sys.argv[1], 'rb').read() if len(sys.argv) > 1 and sys.argv[1] else subprocess.run(['git', '-C', R, 'show', f'878eaa04:public/open/spirits/{SPIRIT}-rigged.glb'], capture_output=True, check=True).stdout
 FPS, REST, NC = 50, 1e-3, 2   # her idle is keyed at 50 fps (0.02 s): her re-keyed idle sits on its own keys (a 30 fps grid moved her body 12.6 mm off it)
-TRIS = {'body': int(os.environ.get('TB', '2600')), 'eyes': int(os.environ.get('TE', '1400'))}   # per copy: her body 12622 + her eyes (eyes, lids, wings, antennae) 4192 tris
+TRIS = {'body': int(os.environ.get('TB', '5000')), 'eyes': int(os.environ.get('TE', '2500'))}   # M314 s2 12-12: 2600 / 1400 showed shards inside the see-through copy from behind (decimation holes); per copy: her body 12622 + her eyes (eyes, lids, wings, antennae) 4192 tris
 COPY_FPS = int(os.environ.get('COPY_FPS', '50'))   # Arcet 12-12: a hoverer's copies have no floor to dip under, so they key on her own 50 fps grid (100 fps = +330 KB for nothing).   # M314 copydip 11-30: the copy channels keyed at 90 fps (her own posed bones stay on the 30 fps grid). A copy's legs play her run at ~2.3 run keys per 30 fps frame, so at 30 fps a paw dipped 12-17 mm under the floor BETWEEN keys (dense probe); 60 fps still -3.1 mm, 90 fps -0.5 mm (997 samples / loop)
 assert COPY_FPS % FPS == 0
 S = 1.0                                         # copy size vs her: canon 'same-sized'
@@ -122,7 +122,9 @@ prim = {'attributes': {'POSITION': add_acc(np.concatenate(PP).astype(np.float32)
                        'JOINTS_0': add_acc(np.concatenate(JJ).astype(np.uint8), 5121, 'VEC4', 34962),
                        'WEIGHTS_0': add_acc(np.concatenate(WW).astype(np.uint8), 5121, 'VEC4', 34962, norm=True),
                        'NORMAL': add_acc(np.concatenate(NN).astype(np.float32), 5126, 'VEC3', 34962)},
-        'indices': add_acc(np.concatenate(FF).astype(np.uint16), 5123, 'SCALAR', 34963)}
+        'indices': add_acc(np.concatenate(FF).astype(np.uint16), 5123, 'SCALAR', 34963),
+        # M314 s2 12-12: her LAMP stays her own solid glow, only the copies are the ghost: the copies' index count, read by spirit-rig-body prepare (GLTFLoader puts primitive extras on geometry.userData)
+        'extras': {'ghostIndices': int(NC * len(f) * 3)}}
 if 'material' in ap: prim['material'] = ap['material']
 J['meshes'].append({'name': 'aura', 'primitives': [prim]}); J['nodes'][NI['aura']]['mesh'] = len(J['meshes']) - 1   # the old lamp-only aura mesh stays in the file, unreferenced (BIN prefix)
 
@@ -241,4 +243,5 @@ meta = dict(spirit=SPIRIT, colour='her own (nearest body / eyes-mesh vertex COLO
             out_frac=round(float(np.mean(np.max([P_[:, 3] for P_ in PATHS], 0) > 0.5 * S)), 3), max_glance_rad=round(float(np.max(np.abs(ys))), 3))
 meta['tris_after'] = meta['tris_before'] + meta['aura_tris']
 meta['copy_fps'] = COPY_FPS
+meta['ghost_indices'] = int(NC * len(f) * 3); meta['tris_budget'] = TRIS
 json.dump(meta, open(os.path.join(D, f'{SPIRIT}-idle-copies.json'), 'w'), indent=1); print(json.dumps(meta))

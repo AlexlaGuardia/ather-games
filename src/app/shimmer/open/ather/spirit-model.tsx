@@ -170,7 +170,7 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo
       glowGeo: glowM ? lin(glowM.geometry) : null, skin, glow, halo, eye, cx, cz, low }
   }, [scene, time, look, acc])
   // M132 s2: a rigged spirit's body: her own bones + mixer, built and thrown away with her
-  const [body, setBody] = useState<RigBody | null>(null), bodyRef = useRef<RigBody | null>(null), glowRef = useRef<THREE.MeshToonMaterial | null>(null)
+  const [body, setBody] = useState<RigBody | null>(null), bodyRef = useRef<RigBody | null>(null), glowRef = useRef<THREE.MeshToonMaterial | null>(null), lampRef = useRef<THREE.MeshToonMaterial | null>(null)
   const step = useMemo(() => ({ x: NaN, z: 0, yaw: 0, v: 0, turn: 0, clip: 'idle' as RigClip, fly: GROUNDED as FlyState, sizeAt: -1, hWorld: 0, len: 0 }), [trot])
   useEffect(() => {
     if (!rig) return
@@ -184,9 +184,11 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo
     rim(skin); if (glow) rim(glow); hullPush(halo, rig.hull)
     if (glow && look.glow?.energy) energize(glow)   // M250: her element is energy: see-through, additive, no outline
     if (glow && look.glow?.ghost !== undefined) ghostify(glow, look.glow.ghost)   // M314: her copies = a ghost of her (own colours, see-through)
-    const b = makeRigBody(gltf, rig, { skin, glow, halo, eye, glowHalo: look.glow?.energy || look.glow?.ghost !== undefined ? null : halo }, look.glow?.part, glbRig('spirit', look.url))
-    bodyRef.current = b; glowRef.current = glow; haloRef.current = halo; setBody(b)
-    return () => { bodyRef.current = null; glowRef.current = null; haloRef.current = null; b.dispose(); for (const m of [skin, glow, halo, eye]) m?.dispose()
+    const L = look.glow?.lamp, lamp = L ? new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradTex(), emissive: L.emissive, emissiveIntensity: L.lo }) : null   // M314 s2: her own lamp stays solid
+    if (lamp) rim(lamp)
+    const b = makeRigBody(gltf, rig, { skin, glow, halo, eye, glowHalo: look.glow?.energy || look.glow?.ghost !== undefined ? null : halo, lamp }, look.glow?.part, glbRig('spirit', look.url))
+    bodyRef.current = b; glowRef.current = glow; lampRef.current = lamp; haloRef.current = halo; setBody(b)
+    return () => { bodyRef.current = null; glowRef.current = null; lampRef.current = null; haloRef.current = null; b.dispose(); for (const m of [skin, glow, halo, eye, lamp]) m?.dispose()
       // M213 fix: the gallery's one canvas outlives each spirit shown in it: free her GPU buffers as she goes (the geometry stays
       // cached and is uploaded again if she comes back)
       if (gallery) for (const m of Object.values(b.meshes)) m.geometry.dispose() }
@@ -251,6 +253,7 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo
     if (water.current && g.current) water.current.w.update(t, g.current, water.current.shell)
     if (parts?.glow && look.glow) { const G = look.glow; parts.glow.emissiveIntensity = G.lo + (G.hi - G.lo) * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 * G.hz)) }
     if (glowRef.current && look.glow) { const G = glowAt(look.glow, t); glowRef.current.emissiveIntensity = G.i; if (look.glow.energy) glowRef.current.opacity = G.o }   // M250: energy crackles
+    if (lampRef.current && look.glow?.lamp) lampRef.current.emissiveIntensity = glowAt(look.glow.lamp, t).i   // M314 s2: her lamp's slow pulse, as before the copies
     if (!g.current) return
     if (!trot && rig && gallery) {   // M213: the gallery plays the clip it is told, walk / run on the spot at the clip's own pace
       const c = clip ?? 'idle', bd = bodyRef.current, gait = c === 'walk' || c === 'run' ? c : null

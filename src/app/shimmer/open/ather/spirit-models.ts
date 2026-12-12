@@ -58,7 +58,8 @@ export type SpiritLook = {
   /** a glb node drawn with its own toon + a pulsing emissive (the Manalotl's frills: the element's expression point) */
   glow?: { part: string; emissive: string; lo: number; hi: number; hz: number; /** BETA M250: the part is ENERGY (lightning, storm): drawn see-through + additive, no outline, and it crackles (spirit-rig-body glowAt / energize; rigged looks) */ energy?: boolean
     /** BETA M314 (Alex 11-30 'her own colours, see-through'): the part is a GHOST of her (her idle copies): her own vertex colours + her body's emissive,
-     *  drawn see-through at this opacity, normal blending (not additive), no outline, no pulse (spirit-rig-body ghostify; rigged looks) */ ghost?: number }
+     *  drawn see-through at this opacity, normal blending (not additive), no outline, no pulse (spirit-rig-body ghostify; rigged looks) */ ghost?: number
+    /** M314 s2 (Arcet 12-12): her own LAMP shares the ghost part (after the copies, glb extras ghostIndices): it keeps her old solid glow (rigged looks) */ lamp?: { emissive: string; lo: number; hi: number; hz: number } }
   sway: SpiritSway
   /** the Vulnyx's ear-tip flick (top of the head, off the tail side) */
   ears?: boolean
@@ -440,6 +441,8 @@ export const CROAK_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 /** M314 (Alex 11-30 'her own colours, see-through'): her aura = her idle copies, drawn as a GHOST of her: her body's emissive colour (lit a little brighter), no pulse (12-12: up here, Croakavis's below uses it) */
 export const COPY_GHOST = 0.7, COPY_GHOST_LIGHT = 0.45   // 0.5 / her own 0.14 read dark mauve over the gallery floor (11-30b pixel check)
 const ghosted = (l: SpiritLook): SpiritLook => ({ ...l, glow: { part: 'aura', emissive: l.skin.emissive, lo: COPY_GHOST_LIGHT, hi: COPY_GHOST_LIGHT, hz: 0.35, ghost: COPY_GHOST } })
+/** M314 s2 (Arcet 12-12): ghosted, but her own lamp (in her aura after the copies) keeps the glow she had: solid, pulsing, outlined */
+const ghostedLamp = (l: SpiritLook): SpiritLook => { const g = ghosted(l), o = l.glow!; return { ...g, glow: { ...g.glow!, lamp: { emissive: o.emissive, lo: o.lo, hi: o.hi, hz: o.hz } } } }
 export const CROAKARA_AW_DIAL: Readonly<Record<string, number>> = { croakgulp: 3.6, croakalys: 3.11, croakavis: 3.29, araeth: 3.38 }
 const croakaraAw = (name: string, aura: string, glbLen: number, hRig: number, rig?: RigLook): SpiritLook => {
   const b = croakForm('mana', 'croakara', '#b49cff', '#e8dcff', glbLen, hRig), base = BASE_PREVIEW.frog!, h = base.h * formAnchor('frog') * CROAKARA_AW_DIAL[name]
@@ -1251,7 +1254,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   elhae: lumAwakened('elhae', '#fff0b0', 1.613, 3.139, { c: [-0.01, 2.15, 0.05], r: 1.5, min: [-0.89, 1.04, -0.66], max: [0.87, 3.26, 0.76] }),
   luminthar: lumAwakened('luminthar', '#cdeeff', 1.792, 3.286, { c: [0, 2.35, -0.01], r: 1.61, min: [-1.1, 1.3, -0.74], max: [1.1, 3.41, 0.72] }, 'storm', true),   // echo-strip 11-29: her forks below are gone from her body (her low is her body); M314: they come back in idle_forks (merged into her aura), crackling as energy (M250)
   lumicelle: lumAwakened('lumicelle', '#d4f0ff', 1.588, 3.356, { c: [0, 2.27, -0.04], r: 1.63, min: [-0.95, 1.06, -0.81], max: [0.95, 3.48, 0.72] }, 'storm'),
-  arcet: ghosted(lumAwakened('arcet', '#dcf2ff', 2.067, 3.471, { c: [0, 2.64, -0.04], r: 1.37, min: [-0.79, 1.68, -0.8], max: [0.79, 3.59, 0.72] }, 'storm')),   // echo-strip 11-29: her two copies are gone from her body (a move, prop-library-2026-11-29): culling = her alone; M314 12-12: they come back in idle_copies (two same-sized copies fly round her, a ghost of her; her lamp shares the aura, so it draws as the ghost too)
+  arcet: ghostedLamp(lumAwakened('arcet', '#dcf2ff', 2.067, 3.471, { c: [0, 2.64, -0.04], r: 2.15, min: [-2.11, 1.68, -2.06], max: [2.05, 3.59, 1.94] }, 'storm')),   // echo-strip 11-29: her copies were stripped (culling = her alone: r 1.37, -0.79..0.79 x, -0.8..0.72 z); M314 12-12: they come back in idle_copies (two same-sized copies fly round her, a ghost of her); s2: culling widened to the copies' reach (+0.03 glb; spirit-idle-copies.test), her lamp drawn solid on its own (ghostedLamp)
   lumiceth: lumAwakened('lumiceth', '#c8ecff', 1.626, 3.253, { c: [0, 2.23, -0.11], r: 1.46, min: [-0.63, 1.09, -0.94], max: [0.63, 3.37, 0.72] }, 'storm'),
   orebrak: lumDino('orebrak', '#ffb040'),
   lumoraya: lumDinoB('lumoraya', '#ffd070'),

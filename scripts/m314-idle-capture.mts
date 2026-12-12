@@ -27,6 +27,8 @@ try {
   let s = await st(); const t0 = Date.now()
   while (Date.now() - t0 < 60000 && !s) { await sleep(500); s = await st() }
   await p.click('[data-gallery-clip="idle"]').catch(() => {})
+  const YAW = Number(flag('--yaw', '0'))   // M314 s2 12-12: turn her (her rig root) on the stage, e.g. --yaw 3.1416 = seen from BEHIND
+  if (YAW) await p.evaluate((y: number) => { const r = (window as any).__spiritModel?.rigs?.get('gallery')?.body; if (r) r.root.rotation.y += y }, YAW)
   ok(!!s && s.idle === 'idle', `${s?.title}: rig body up, plays the plain idle first (${s?.idle})`)
   while (Date.now() - t0 < 150000 && (s = await st()) && s.idle !== CLIP) await sleep(250)
   ok(s?.idle === CLIP, `the idle swapped to ${CLIP} after ${((Date.now() - t0) / 1000).toFixed(0)} s`)
