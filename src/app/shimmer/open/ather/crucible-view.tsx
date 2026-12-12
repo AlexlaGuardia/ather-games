@@ -22,7 +22,7 @@ const TRACER_W = 0.16
 const TRACER_SHORT = 2.5
 /** s14c (review s14b: a pale hexagon by the camera in the wake frames = a round's box seen end-on from inside a metre): no round's tracer,
  *  muzzle flash or landing flash is drawn nearer the camera than this (m): the tracer is clipped where it passes, flashes are skipped */
-export const FX_NEAR = 2.2
+export const FX_NEAR = 3.5
 /** s14c: the dark edge drawn round every round (m added to each side): a pale suit round reads on the pale stone */
 const FX_INK = 0.035
 /** s14c: a turned / firing Guard's gun comes up over this many game s (and drops back the same) */
@@ -326,7 +326,8 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
         if (d2 < R * R) { const h = Math.sqrt(R * R - d2), c0 = tc - h, c1 = tc + h
           if (c1 > a0 && c0 < a1) { if (c0 - a0 >= a1 - c1) a1 = Math.min(a1, c0); else a0 = Math.max(a0, c1) } } }
       const w0 = TRACER_W * (0.6 + 0.4 * k) * (atMe ? 0.5 : 1)
-      if (a1 - a0 > 0.3) {
+      // s14c run 3: even a short at-me tracer read head-on as a white slab (w-wake-4): a round at MY keeper draws only its muzzle flash
+      if (!atMe && a1 - a0 > 0.3) {
         const m = (a0 + a1) / 2
         put(s.x0 + dir.x * m, s.y0 + dir.y * m, s.z0 + dir.z * m, w0, w0, a1 - a0, q, col)
         if (s.si >= 0 && !suitAt) suitAt = { x: s.x0 + dir.x * m, y: s.y0 + dir.y * m, z: s.z0 + dir.z * m }

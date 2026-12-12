@@ -215,7 +215,7 @@ await p.evaluate(() => { const w = window as any; clearInterval(w.__heal); w.__h
   if (live.ok) { await p.screenshot({ path: `${out}/g-guard-fires-close.jpg`, type: 'jpeg', quality: 82 }); console.log(`  shot g-guard-fires-close.jpg (${g?.name} ${g?.gun} at ${d.toFixed(1)} m)`) }
   // s14c (2) THE AIM: the Guard firing has its gun up and on the body it fires at (the barrel within 8 deg + the recoil's kick of its target)
   ok(!!aimNow && aimNow.w >= 0.9 && aimNow.err !== null && aimNow.err < 8 + aimNow.kick, `a2. ${g?.name ?? '-'} aims as it fires: gun up (w ${aimNow?.w}), barrel ${aimNow?.err} deg off its target (< 8 + recoil ${aimNow?.kick})`)
-  ok(t.fxNear.min >= 1.8 && t.transparentNear.length === 0, `a1. no round's box within 1.8 m of the camera (nearest ${Number(t.fxNear.min).toFixed(2)} m of ${t.fxNear.n} boxes), no see-through mesh by it (${JSON.stringify(t.transparentNear)})`)
+  ok(t.fxNear.min >= 3.2 && t.transparentNear.length === 0, `a1. no round's box within 3.2 m of the camera (nearest ${Number(t.fxNear.min).toFixed(2)} m of ${t.fxNear.n} boxes), no see-through mesh by it (${JSON.stringify(t.transparentNear)})`)
   ok(live.ok && d > 0 && d < 10 && !!last?.hit && Math.hypot(last.x1 - cx, last.z1 - cz) > 3, `p1. a Guard's round (landed: ${last?.hit}, on a body ${last ? Math.hypot(last.x1 - cx, last.z1 - cz).toFixed(1) : '-'} m from the camera) drawn at < 10 m from the camera (${g?.name ?? '-'} with the ${g?.gun ?? '-'}, ${d.toFixed(1)} m)`)
   await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
   if (fc) await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), fc.id) }
@@ -318,7 +318,7 @@ await waitGameSeconds(clk, 1)
         let hi = 0, lo = 255; for (let i = 0; i < data.length; i += 3) { const l = (data[i] + data[i + 1] + data[i + 2]) / 3; hi = Math.max(hi, l); lo = Math.min(lo, l) }
         px = { hi: Math.round(hi), lo: Math.round(lo), at: [st.x, st.y], d: st.d } }
       ok(!!px && px.hi >= 205 && px.hi - px.lo >= 110, `a3. a suit's round is SEEN: at its tracer on screen ${JSON.stringify(px)} (pale core >= 205, ink contrast >= 110), colour ${t2.cols.roundSuit}`) }
-    ok(t2.fxNear.min >= 1.8 && t2.transparentNear.length === 0, `a1. suit fire: no round's box within 1.8 m of the camera (nearest ${Number(t2.fxNear.min).toFixed(2)} m), no see-through mesh (${JSON.stringify(t2.transparentNear)})`)
+    ok(t2.fxNear.min >= 3.2 && t2.transparentNear.length === 0, `a1. suit fire: no round's box within 3.2 m of the camera (nearest ${Number(t2.fxNear.min).toFixed(2)} m), no see-through mesh (${JSON.stringify(t2.transparentNear)})`)
     ok(t2.suitAims.length > 0 && t2.suitAims.every((a: any) => a.err < 10), `a2. awake suits face their targets, guns up (${JSON.stringify(t2.suitAims.slice(0, 5))})`)
     ok(t2.fxSi.some((si: number) => si >= 0), `p1. a woken suit fires its (sigil-free) gun: a drawn round (${t2.fxSi.filter((si: number) => si >= 0).length} suit rounds kept; frozen for the shot ${rf.ok})`)
     await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
@@ -336,7 +336,7 @@ await waitGameSeconds(clk, 1)
     }
     await p.evaluate(() => (window as any).__crucibleSquads.wakeShow(null))
     ok(seen.length === 5 && seen.every((t, j) => j === 0 || t > seen[j - 1]), `w1. the wake shot mid-motion: clip times ${seen.join(' / ')} s`)
-    ok(nears.every(n => n >= 1.8) && trans.length === 0, `a1. wake frames: no round's box within 1.8 m of the camera (${nears.map(n => Number(n).toFixed(1)).join(' / ')} m), no see-through mesh (${JSON.stringify(trans)})`)
+    ok(nears.every(n => n >= 3.2) && trans.length === 0, `a1. wake frames: no round's box within 3.2 m of the camera (${nears.map(n => Number(n).toFixed(1)).join(' / ')} m), no see-through mesh (${JSON.stringify(trans)})`)
     await p.evaluate(() => (window as any).__ather.pin(false))
   }
   void heal }   // s14c (s14b g4 red: the match was decided against my keeper once the heal stopped): the check-only heal runs to the end
