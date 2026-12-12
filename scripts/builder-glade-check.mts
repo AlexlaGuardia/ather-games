@@ -9,15 +9,18 @@
 //   D2 (s2b). while the hill is LIVE: a FRESH keeper (no owner key) enters the Glade, warps onto Greg's garden and stands on the hill:
 //      the walker's ground there = gladeZoneGround + the published delta (= the editor's hill - its base), the keeper's feet on it
 //   E. the map buttons switch to the Wilds (its own draft) and the Wilds' draft + live layer never changed
-//   F. ALWAYS (finally): roll back if published, put the Glade's draft back. 0 page errors.
+//   F. ALWAYS (finally): the GUARD saw no real-store write; the REAL glade + ather2 stores and the real glade-edits are unchanged.
+//      0 page errors.
 // (Autosave + the half-land order are proven by builder-check / builder.test.ts.)
-// ★ AFTER A RUN on a map with no history: new files under world/builder/glade/ + world/glade-edits.json, class 'data': coord build
-//   refuses until they are committed or moved out (M94). The check prints them.
-// SETUP: OWNER_KEY from .env or env (run on the BOX; take the browser lock).
-//   npx tsx scripts/builder-glade-check.mts [--url https://ather.games] [--out dir]
+// ★ M446 gn (Alex 12-12: SANDBOXED): every editor + game page runs on scripts/lib/mock-builder-store.mts, seeded by ONE read-only
+//   real GET of 'glade'. Save / Publish / Roll back land in the mock; the game reads the mock glade-edits. Nothing real is written.
+//   --mut-stale-live: game pages get the mock live layer WITHOUT the Glade tile (D + D2 go red).
+// SETUP: OWNER_KEY from .env or env (box or edesk; take the browser lock).
+//   npx tsx scripts/builder-glade-check.mts [--url https://ather.games] [--out dir] [--mut-stale-live]
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { gladeZoneGround } from '../src/app/shimmer/open/ather/glade-cluster'
+import { MockBuilderStore, closeSafely, realGet, storeHash, type Snap as MSnap } from './lib/mock-builder-store.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/builder-glade-check')
 mkdirSync(out, { recursive: true })
@@ -31,7 +34,8 @@ interface Snap { draft: LayerJ; draftAt: number | null; live: LayerJ; index: { l
 const canon = (l: LayerJ) => JSON.stringify(['tiles', 'water', 'falls'].map(p => { const m = (l as Record<string, Maps>)[p] ?? {}; return Object.keys(m).sort().map(t => [t, Object.keys(m[t]).sort().map(k => [k, m[t][k]])]) }))
 const GREG = { x: -100, z: 110 }, VOID = { x: 280, z: -280 }
 
-const pub = async (): Promise<LayerJ> => { const r = await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' }); if (!r.ok) throw new Error(`glade-edits ${r.status}`); return r.json() }
+const MUT = process.argv.includes('--mut-stale-live')
+const realRaw = async (path: string) => { const r = await fetch(`${url}${path}`, { cache: 'no-store' }); if (!r.ok) throw new Error(`${path} ${r.status}`); return r.text() }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = []
 const owner = await br.createBrowserContext()
@@ -39,22 +43,27 @@ const op = await owner.newPage()
 await op.evaluateOnNewDocument('window.__name = (f) => f')
 await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
 await op.goto(`${url}/shimmer/open/glade-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })   // back on the target origin
-// retried: on a DEVWIN every version file written under src/ makes Next recompile the route, and the next GET can 404 (seen 11-22);
-// prod does not hot-reload, so there one try answers
-const bget = (map: string) => op.evaluate(async (m: string) => {
-  for (let i = 0; i < 6; i++) { const r = await fetch(`/shimmer/save-builder?map=${m}`, { cache: 'no-store' }); if (r.ok) return r.json(); await new Promise(z => setTimeout(z, 1500)) }
-  return null }, map) as Promise<Snap | null>
-const bpost = (body: Record<string, unknown>) => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: 'glade', ...b }) }); return r.ok ? r.json() : null }, body) as Promise<Snap | null>
-const start = await bget('glade'), wildsStart = await bget('ather2')
-ok(!!start && !!wildsStart, `owner: GET save-builder answers for glade (${start?.index.versions.length ?? '?'} versions, live v${start?.index.live ?? '-'}) and wilds`)
-if (!start || !wildsStart) { await br.close(); console.log('FAIL (no builder)'); process.exit(1) }
+// READ ONLY: the one real GET per map that seeds the mock (glade) / pins the before-hash (glade, ather2)
+const real0 = await realGet(op, 'glade'), realW0 = await realGet(op, 'ather2')
+ok(!!real0 && !!realW0, `owner: GET save-builder answers for glade (READ ONLY; ${real0?.index.versions.length ?? '?'} versions, live v${real0?.index.live ?? '-'}) and ather2`)
+if (!real0 || !realW0) { await br.close(); console.log('FAIL (no builder)'); process.exit(1) }
+const hG0 = storeHash(real0), hW0 = storeHash(realW0), rawG0 = await realRaw('/shimmer/open/glade-edits'), rawW0 = await realRaw('/shimmer/open/wilds-edits?map=ather2')
+console.log(`  real stores before: glade ${hG0} ather2 ${hW0}; real glade-edits ${rawG0.length} B`)
+const store = new MockBuilderStore([{ ...real0, map: 'glade' } as MSnap], MUT ? { liveFor: l => ({ ...l, tiles: Object.fromEntries(Object.entries(l.tiles ?? {}).filter(([k]) => k !== 'glade')) }) } : {})
+if (MUT) console.log('  MUTATION --mut-stale-live: game pages get the mock Glade live layer WITHOUT its tile')
+const bget = async (m: string) => (store.maps.has(m) ? store.snapshot(m) : null) as unknown as Snap | null
+// the public layer as a keeper's page reads it: a fetch THROUGH the interception (the mock glade-edits)
+const mp = await owner.newPage(); await store.attach(mp)
+await mp.goto(`${url}/shimmer/open/glade-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+const pub = () => mp.evaluate(async () => (await fetch('/shimmer/open/glade-edits', { cache: 'no-store' })).json()) as Promise<LayerJ>
+const start = (await bget('glade'))!
 const liveBefore = await pub(), liveV0 = start.index.live
-let published = false
 
 async function openEditor() {
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 900 })
   p.on('pageerror', e => errs.push('editor: ' + String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await store.attach(p)   // ★ before the first goto: every store write of this page lands in the mock
   const r = await p.goto(`${url}/shimmer/dev?mode=terrain&map=glade`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "glade"', { timeout: 240000, polling: 500 })
   return { p, status: r?.status() }
@@ -92,13 +101,13 @@ try {
   // ── C ──
   ok(await p.evaluate('window.__terrain.save()') === true, 'Save: the draft is written')
   ok(canon(await pub()) === canon(liveBefore), 'the LIVE Glade layer is unchanged: players see nothing until Publish')
-  await p.close()
+  await closeSafely(p)
   const E2 = await openEditor(); p = E2.p
   const hill2 = await p.evaluate(`window.__terrain.heightAt(${g.x}, ${g.z})`) as number
   ok(Math.abs(hill2 - hill) < 0.05, `RELOAD: the draft restores the hill (${hill2.toFixed(2)} vs ${hill.toFixed(2)} m)`)
 
   // ── D ──
-  const pubOk = await p.evaluate(`window.__terrain.publish('check: builder-glade-check')`); published = pubOk === true
+  const pubOk = await p.evaluate(`window.__terrain.publish('check: builder-glade-check')`), published = pubOk === true
   const afterPub = await bget('glade'), livePub = await pub()
   ok(published && (afterPub?.index.live ?? 0) > (liveV0 ?? 0), `PUBLISH: ok ${pubOk}, live v${liveV0 ?? '-'} -> v${afterPub?.index.live}`)
   const nPub = Object.keys(livePub.tiles?.glade ?? {}).length, nBefore = Object.keys(liveBefore.tiles?.glade ?? {}).length
@@ -110,6 +119,7 @@ try {
     kp.on('pageerror', e => errs.push('game: ' + String(e).slice(0, 200)))
     await kp.evaluateOnNewDocument('window.__name = (f) => f')
     await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
+    await store.attach(kp)   // the game reads the MOCK glade-edits (and its store writes are guarded)
     const A = (fn: string, ...a: unknown[]) => kp.evaluate((f: string, x: unknown[]) => (window as any).__ather?.[f]?.(...x), fn, a)
     await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=13`, { waitUntil: 'load', timeout: 240000 })
     await kp.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await new Promise(r => setTimeout(r, 2000))
@@ -124,13 +134,12 @@ try {
     ok(Math.hypot(st.px - GREG.x, st.pz - GREG.z) < 1.5 && Math.abs(st.py - gy) < 0.3, `the keeper stands ON the hill (feet ${st.py?.toFixed(2)} m at ${st.px?.toFixed(1)}, ${st.pz?.toFixed(1)})`)
     await A('look', Math.PI, -0.25); await new Promise(r => setTimeout(r, 1500))
     await kp.screenshot({ path: `${out}/game-on-hill.png` })
-    await kc.close()
+    await closeSafely(kp); await kc.close()
   }
   const back = liveV0 ?? 1
   const rbOk = await p.evaluate(`window.__terrain.rollback(${back})`)
   const afterRb = await bget('glade')
   ok(rbOk === true && afterRb?.index.versions.at(-1)?.from === back, `ROLL BACK to v${back}: ok ${rbOk}, now v${afterRb?.index.live}`)
-  published = !(rbOk === true)
   ok(canon(await pub()) === canon(liveBefore), 'the live Glade layer is back, byte-for-byte')
   ok((afterRb?.index.versions.length ?? 0) > (afterPub?.index.versions.length ?? 0), `the history GREW (${afterPub?.index.versions.length} -> ${afterRb?.index.versions.length})`)
 
@@ -138,17 +147,19 @@ try {
   await p.click('[data-testid="map-ather2"]')   // M446: the Wilds button = the v2 map 'ather2' (M396 s2; 'wilds' = v1, unlisted)
   await p.waitForFunction('window.__terrain?.map === "ather2" && window.__terrain?.ready === true', { timeout: 240000, polling: 500 })
   ok(new URL(p.url()).searchParams.get('map') === 'ather2', 'the Wilds button switches the editor to the Wilds (url says map=ather2)')
-  await p.close()
+  await closeSafely(p)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 finally {
+  // ── F. (M446 gn mock) nothing to put back: the REAL stores + real live routes must be exactly as before ──
   try {
-    if (published) { const r = await bpost({ action: 'rollback', v: liveV0 ?? 1 }); ok(!!r, `cleanup: rolled the check's publish back to v${liveV0 ?? 1}`) }
-    const r = await bpost({ action: 'draft', layer: start.draft })
-    const now = await bget('glade'), w = await bget('ather2')
-    ok(!!r && !!now && canon(now.draft) === canon(start.draft), "the Glade's draft is back exactly as it was")
-    ok(!!w && canon(w.draft) === canon(wildsStart.draft) && canon(w.live) === canon(wildsStart.live), "the Wilds' draft and live layer never changed")
-    ok(canon(await pub()) === canon(liveBefore), 'the live Glade layer is as before the check')
-  } catch (e) { ok(false, `RESTORE FAILED: ${String(e)} - roll back from the editor's history by hand`) }
+    await closeSafely(mp); await new Promise(r => setTimeout(r, 1000))
+    ok(store.violations.length === 0, `GUARD: no request tried to write a real store (${store.violations.length}${store.violations.length ? ': ' + store.violations.slice(0, 3).join(' | ') : ''})`)
+    ok(['glade:draft', 'glade:publish', 'glade:rollback'].every(x => store.posts.includes(x)), `the editor's writes went to the mock store (${store.posts.length}: ${[...new Set(store.posts)].join(', ')})`)
+    const hG1 = storeHash(await realGet(op, 'glade')), hW1 = storeHash(await realGet(op, 'ather2'))
+    ok(hG1 === hG0, `the REAL glade store is untouched (${hG1})`)
+    ok(hW1 === hW0, `the REAL ather2 store is untouched (${hW1})`)
+    ok((await realRaw('/shimmer/open/glade-edits')) === rawG0 && (await realRaw('/shimmer/open/wilds-edits?map=ather2')) === rawW0, `the REAL glade-edits + ather2 live routes byte-identical (${rawG0.length} B, ${rawW0.length} B)`)
+  } catch (e) { ok(false, `REAL-STORE READ FAILED: ${String(e)}`) }
   await br.close()
 }
 ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)

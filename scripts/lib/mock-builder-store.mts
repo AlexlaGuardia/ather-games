@@ -3,7 +3,8 @@
 // that drives the editor must never write it, nor any other real store. This answers the editor's store IO inside the browser:
 //   GET  /shimmer/save-builder?map=M         -> the mock snapshot of M (seeded once from a READ-ONLY real GET)
 //   POST /shimmer/save-builder {draft|publish|rollback|check} -> applied to the mock with the GAME's own planPublish / planRollback
-//   GET  /shimmer/open/wilds-edits?map=ather2 (and no ?map = 'wilds') -> the mock LIVE layer, so a game page walks on a mock publish
+//   GET  /shimmer/open/wilds-edits?map=ather2 (and no ?map = 'wilds'), /shimmer/open/glade-edits, /shimmer/open/nyx-edits -> the mock
+//        LIVE layer of that map, so a game page walks on a mock publish
 // ★ THE GUARD: every other non-GET to /shimmer/save-* (any real store: save-map, save-wilds-edit, ...) and any save-builder POST for a
 //   map that was not seeded is ABORTED (it never leaves the browser) and recorded in `violations`; a check fails when that is non-empty.
 //   Close an editor page with closeSafely(): the unload flush (TerrainEditor M85 s3) then still meets the interception.
@@ -78,8 +79,9 @@ export class MockBuilderStore {
       if (b.action === 'check') return { kind: 'respond', status: 200, body: { ok: true, map: m, guarded: true, mock: true } }
       return { kind: 'respond', status: 400, body: { error: 'mock: unknown action' } }
     }
-    if (u.pathname === '/shimmer/open/wilds-edits' && method === 'GET') {
-      const m = u.searchParams.get('map') === 'ather2' ? 'ather2' : 'wilds'
+    const lm = /^\/shimmer\/open\/(glade|nyx)-edits$/.exec(u.pathname)   // M446 gn: the Glade's + Nyx's public live layers
+    if ((u.pathname === '/shimmer/open/wilds-edits' || lm) && method === 'GET') {
+      const m = lm ? lm[1] : u.searchParams.get('map') === 'ather2' ? 'ather2' : 'wilds'
       if (!this.maps.has(m)) return { kind: 'continue' }
       const live = this.maps.get(m)!.live
       return { kind: 'respond', status: 200, body: this.opts.liveFor ? this.opts.liveFor(live) : live }
