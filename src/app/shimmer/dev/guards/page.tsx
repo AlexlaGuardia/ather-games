@@ -5,6 +5,7 @@
  * Brief /root/athernyx/CANON/design-briefs/puppet-guards.md. Glbs public/open/guards/, loader open/shared/puppet-guards.ts.
  * Query (the look sheet's shots, scripts/m493-guards-check.mts): ?only=<seren|cade|wren|suit>&yaw=<rad> one figure, frozen;
  * ?flake=<0..1> the hit tell (colour flaked to the construct grey); ?wake=<0..1> the suit's clip at that point; ?guns=0 empty hands.
+ * ?hits=<n> (s3): n rounds landed on the FRONT of each of the Three through addHit(worldPoint): wounds round each hit, merging.
  */
 import { useEffect, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
@@ -13,7 +14,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { KeeperDoll } from '../../open/shared/keeper-doll'
 import { EYE_STAND } from '../../open/shared/locomotion'
-import { GUARD_IDS, SUIT_ID, guardUrl, GUARD_SOCKET, GUARD_GUN, WAKE_CLIP, dressGuard, armGuard, type DressedGuard } from '../../open/shared/puppet-guards'
+import { GUARD_IDS, SUIT_ID, guardUrl, GUARD_SOCKET, GUARD_GUN, WAKE_CLIP, dressGuard, armGuard, surfaceSamples, spreadSites, type DressedGuard } from '../../open/shared/puppet-guards'
 
 type Fig = typeof GUARD_IDS[number] | typeof SUIT_ID
 const FIGS: Fig[] = [...GUARD_IDS, SUIT_ID]
@@ -41,7 +42,7 @@ function Probe({ list }: { list: Loaded[] }) {
   useEffect(() => {
     (window as unknown as { __guardsBench?: unknown }).__guardsBench = {
       loaded: list.length, calls: () => gl.info.render.calls,
-      figs: list.map(l => ({ id: l.id, tris: l.d.tris, socket: !!l.d.root.getObjectByName(GUARD_SOCKET), gun: l.d.root.getObjectByName(GUARD_SOCKET)?.children.find(c => c.name.startsWith('gun:'))?.name ?? null, flake: l.d.flake.value, clip: l.clip?.name ?? null,
+      figs: list.map(l => ({ id: l.id, tris: l.d.tris, socket: !!l.d.root.getObjectByName(GUARD_SOCKET), gun: l.d.root.getObjectByName(GUARD_SOCKET)?.children.find(c => c.name.startsWith('gun:'))?.name ?? null, flake: l.d.flake.value, hits: l.d.hits().length, coverage: +l.d.coverage().toFixed(3), clip: l.clip?.name ?? null,
         height: (() => { const b = new THREE.Box3().setFromObject(l.d.root); return +(b.max.y - b.min.y).toFixed(3) })() })),
     }
   }, [list, gl])
@@ -64,14 +65,29 @@ function LookAt({ y }: { y: number }) {
 const FACE_Y: Record<Fig, number> = { seren: 1.66, cade: 1.66, wren: 1.55, suit: 1.9 }
 
 export default function GuardBench() {
-  const [q, setQ] = useState<{ only: Fig | null; yaw: number; flake: number; wake: number; guns: boolean; face: boolean } | null>(null)
+  const [q, setQ] = useState<{ only: Fig | null; yaw: number; flake: number; hits: number; wake: number; guns: boolean; face: boolean } | null>(null)
   const [eye, setEye] = useState(false)
   useEffect(() => {
     const s = new URLSearchParams(location.search), o = s.get('only') as Fig | null
-    setQ({ only: o && FIGS.includes(o) ? o : null, yaw: Number(s.get('yaw') ?? 0), flake: Number(s.get('flake') ?? 0), wake: Number(s.get('wake') ?? 0), guns: s.get('guns') !== '0', face: s.get('face') === '1' })
+    setQ({ only: o && FIGS.includes(o) ? o : null, yaw: Number(s.get('yaw') ?? 0), flake: Number(s.get('flake') ?? 0), hits: Math.max(0, Math.min(40, Number(s.get('hits') ?? 0) | 0)), wake: Number(s.get('wake') ?? 0), guns: s.get('guns') !== '0', face: s.get('face') === '1' })
   }, [])
   const list = useGuards(q?.guns ?? true)
   useEffect(() => { for (const l of list) if (l.id !== SUIT_ID) l.d.setFlake(q?.flake ?? 0) }, [list, q?.flake])
+  const [hitsLanded, setHitsLanded] = useState(0)
+  useEffect(() => {   // ?hits: rounds on the figure's front (it faces +z), spread out, landed through the WORLD-point API the Throne uses
+    if (!list.length) return
+    const t = setTimeout(() => {   // after the first frame, so the figures hang in their yawed groups
+      for (const l of list) {
+        if (l.id === SUIT_ID) continue
+        l.d.clearHits()
+        const front = surfaceSamples(l.d.root).filter(p => p.z > 0.04)
+        l.d.root.updateWorldMatrix(true, false)
+        for (const p of spreadSites(front, q?.hits ?? 0)) l.d.addHit(l.d.root.localToWorld(p.clone()), 1)
+      }
+      setHitsLanded(n => n + 1)
+    }, 50)
+    return () => clearTimeout(t)
+  }, [list, q?.hits])
   useEffect(() => {   // the suit's wake clip, frozen at ?wake (0 = still on the stand)
     for (const l of list) if (l.mixer && l.clip) { const a = l.mixer.clipAction(l.clip); a.play(); l.mixer.setTime(l.clip.duration * Math.min(0.999, Math.max(0, q?.wake ?? 0))) }
   }, [list, q?.wake])
@@ -99,7 +115,7 @@ export default function GuardBench() {
           {shown.map(l => <group key={l.id} position={[X[l.id], 0, 0]} rotation={[0, q.yaw, 0]}><primitive object={l.d.root} /></group>)}
           {!q.only && <group position={[-2.35, 0, 0.1]} rotation={[0, 0.3, 0]}><KeeperDoll action="idle" limbs fps={0} speed={1} /></group>}
           {q.only ? <LookAt y={q.face ? FACE_Y[q.only] : 0.95} /> : eye ? <EyeCam dist={5.6} /> : <OrbitControls target={[0.2, 0.95, 0]} maxPolarAngle={Math.PI / 2 - 0.02} />}
-          <Probe list={list} />
+          <Probe list={list} key={hitsLanded} />
         </Canvas>
       </div>
     </div>
