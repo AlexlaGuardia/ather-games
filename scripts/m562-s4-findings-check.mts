@@ -120,6 +120,34 @@ let moved = 0, a0 = await R()
 for (let i = 0; i < 6; i++) { await waitGameSeconds(clk, 0.25); const b = await R(); moved += Math.abs(a0.x - b.x) + Math.abs(a0.y - b.y) + Math.abs(a0.z - b.z); a0 = b }
 check('(g) global Pause set on Rest; the Actions mitt still plays', g && moved > 0.01, `paused-on-rest=${g} moved ${moved.toFixed(4)} m`)
 
+// ── (h-j) rotation sliders labelled by what they do; Rest's missing roll (REST_YAW) ──
+type Q = [number, number, number, number]
+const qR = () => p.evaluate(() => (window as any).__openHands.R().q) as Promise<Q>
+const axisOf = (a: Q, b: Q) => { const m = (x: Q, y: Q): Q => [x[3] * y[0] + x[0] * y[3] + x[1] * y[2] - x[2] * y[1], x[3] * y[1] - x[0] * y[2] + x[1] * y[3] + x[2] * y[0], x[3] * y[2] + x[0] * y[1] - x[1] * y[0] + x[2] * y[3], x[3] * y[3] - x[0] * y[0] - x[1] * y[1] - x[2] * y[2]]
+  let d = m(b, [-a[0], -a[1], -a[2], a[3]]); if (d[3] < 0) d = d.map(v => -v) as Q; const n = Math.hypot(d[0], d[1], d[2]) || 1; return [d[0] / n, d[1] / n, d[2] / n] }
+await click('[data-preview="rest"]'); await sleep(300)
+const labels = async () => Object.fromEntries(await p.$$eval('[data-label]', ls => ls.map(l => [l.getAttribute('data-label'), (l.textContent ?? '').trim()])))
+const lr = await labels()
+check('(i) Rest: PITCH = flip, ROLL = turn, REST_YAW = roll (measured words)', lr.PITCH === 'flip' && lr.ROLL === 'turn' && lr.REST_YAW === 'roll', JSON.stringify({ PITCH: lr.PITCH, ROLL: lr.ROLL, REST_YAW: lr.REST_YAW }))
+await click('[data-preview="hold"]'); await sleep(300)
+const lh = await labels()
+check('(i) Hold: PITCH = flip, YAW = roll, ROLL = turn', lh.HOLD_PITCH === 'flip' && lh.HOLD_YAW === 'roll' && lh.HOLD_ROLL === 'turn', JSON.stringify({ P: lh.HOLD_PITCH, Y: lh.HOLD_YAW, R: lh.HOLD_ROLL }))
+for (const [tab, k] of [['jump', 'JUMP_PITCH'], ['cast', 'CAST_PITCH']]) { await click(`[data-preview="${tab}"]`); await sleep(250); const l = await labels(); check(`(i) ${tab}: ${k} = flip`, l[k] === 'flip', l[k]) }
+const vals = JSON.parse(await p.$eval('[data-values]', el => el.textContent ?? '{}')) as Record<string, number>
+const shipped = JSON.parse(readFileSync('docs/handoff/hands-tune-2026-12-11.json', 'utf8')) as Record<string, number>
+check('(j) defaults unchanged: the 12-11 tune + REST_YAW 0 in Copy values', vals.REST_YAW === 0 && Object.entries(shipped).every(([k, v]) => Math.abs(vals[k] - v) < 1e-4), `REST_YAW=${vals.REST_YAW}`)
+await click('[data-preview="rest"]'); await waitGameSeconds(clk, 1)
+const q0 = await qR()
+await setRange('[data-knob="REST_YAW"]', 0.3); await waitGameSeconds(clk, 1.5)
+const q1 = await qR(), ax = axisOf(q0, q1)
+check('(j) REST_YAW rolls the right glove about the view\'s forward axis; the other two stay put', Math.abs(ax[2]) > 0.99 && Math.abs(ax[0]) < 0.02 && Math.abs(ax[1]) < 0.12, ax.map(v => v.toFixed(3)).join(','))
+check('(j) REST_YAW saves in the one tune', (await tune())?.REST_YAW === 0.3, String((await tune())?.REST_YAW))
+await click('[data-preview="actions"]'); await sleep(300); await click('[data-action="rinstick.cast"]'); await sleep(300); await click('[data-key="0"]'); await sleep(200)
+const la = await labels()
+check('(i) Actions key 1 + rod grip: every rotation knob named flip / turn / roll', ['pitch', 'roll', 'yaw', 'ROD_TILT', 'ROD_TURN', 'ROD_ROLL'].every(k => ['flip', 'turn', 'roll'].includes(la[k])), JSON.stringify(Object.fromEntries(['pitch', 'roll', 'yaw', 'ROD_TILT', 'ROD_TURN', 'ROD_ROLL'].map(k => [k, la[k]]))))
+await p.screenshot({ path: `${out}/actions-labels.jpg`, type: 'jpeg', quality: 80 })
+await click('[data-preview="rest"]'); await sleep(300); await p.screenshot({ path: `${out}/rest-labels.jpg`, type: 'jpeg', quality: 80 })
+
 check('no page errors', errs.length === 0, errs.join(' | '))
 await p.evaluate(() => { localStorage.removeItem('open:hands-tune.v1'); localStorage.removeItem('open:hands-actions.v1') })
 await br.close()

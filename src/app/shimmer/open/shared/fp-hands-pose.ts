@@ -31,18 +31,40 @@ export function slerpQ(a: Quat, b: Quat, t: number, side?: 1 | -1): Quat {
   const th = Math.acos(Math.max(-1, Math.min(1, d))), sn = Math.sin(th), wa = Math.sin((1 - t) * th) / sn, wb = Math.sin(t * th) / sn
   return [a[0] * wa + bb[0] * wb, a[1] * wa + bb[1] * wb, a[2] * wa + bb[2] * wb, a[3] * wa + bb[3] * wb]
 }
+/** M562 s4 (Alex 12-12: "the tilt is more of a flat turn.. the roll is a virticle flip"): what one Euler angle of an XYZ attitude
+ *  (q = eulerQ(x, y, z), as every glove pose here) DOES on screen, measured, not named: the camera-space axis a small change of
+ *  that angle turns the glove about. Camera X (across the screen) = 'flip' (nose up and down), camera Y (up) = 'turn' (a flat
+ *  turn), camera Z (the view's forward) = 'roll' (side to side). The first-person rig hangs every glove off the camera. */
+export type RotWord = 'flip' | 'turn' | 'roll'
+export function rotAxis(x: number, y: number, z: number, which: 'x' | 'y' | 'z', parent?: Quat): [number, number, number] {
+  const e = 1e-3, a = eulerQ(x, y, z), b = eulerQ(x + (which === 'x' ? e : 0), y + (which === 'y' ? e : 0), z + (which === 'z' ? e : 0))
+  // d = b * a^-1 (the change, in the parent = camera frame)
+  const ia: Quat = [-a[0], -a[1], -a[2], a[3]]
+  const d: Quat = [b[3] * ia[0] + b[0] * ia[3] + b[1] * ia[2] - b[2] * ia[1], b[3] * ia[1] - b[0] * ia[2] + b[1] * ia[3] + b[2] * ia[0], b[3] * ia[2] + b[0] * ia[1] - b[1] * ia[0] + b[2] * ia[3], b[3] * ia[3] - b[0] * ia[0] - b[1] * ia[1] - b[2] * ia[2]]
+  const n = Math.hypot(d[0], d[1], d[2]) || 1, sg = d[3] < 0 ? -1 : 1
+  const v: [number, number, number] = [sg * d[0] / n, sg * d[1] / n, sg * d[2] / n]
+  if (!parent) return v
+  // a nested attitude (the rod in the mitt): the change seen from the camera is the same axis, turned by the parent
+  const [px, py, pz, pw] = parent, tx = 2 * (py * v[2] - pz * v[1]), ty = 2 * (pz * v[0] - px * v[2]), tz = 2 * (px * v[1] - py * v[0])
+  return [v[0] + pw * tx + (py * tz - pz * ty), v[1] + pw * ty + (pz * tx - px * tz), v[2] + pw * tz + (px * ty - py * tx)]
+}
+export function rotWord(x: number, y: number, z: number, which: 'x' | 'y' | 'z', parent?: Quat): RotWord {
+  const v = rotAxis(x, y, z, which, parent).map(Math.abs)
+  return v[0] >= v[1] && v[0] >= v[2] ? 'flip' : v[1] >= v[2] ? 'turn' : 'roll'
+}
 /** the angle (radians) between two orientations */
 export const angleQ = (a: Quat, b: Quat) => 2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3])))
 const smooth = (t: number) => t * t * (3 - 2 * t)
 /** which way round the Hold turn goes, fixed from the tuned rest + hold attitudes (their arc is ~178 deg, so the run / jump / cast
  *  offsets could otherwise tip the "shortest" side mid-blend and swing the glove the other way). Read per step: Alex tunes live. */
-const holdSide = (): 1 | -1 => { const a = eulerQ(FP.PITCH, 0, FP.ROLL), b = eulerQ(FP.HOLD_PITCH, FP.HOLD_YAW, FP.HOLD_ROLL); return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1 }
+const holdSide = (): 1 | -1 => { const a = eulerQ(FP.PITCH, FP.REST_YAW, FP.ROLL), b = eulerQ(FP.HOLD_PITCH, FP.HOLD_YAW, FP.HOLD_ROLL); return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -1 : 1 }
 /** the right mitt's attitude `w` (0..1, already eased) of the way into the Hold, from the angles it would have at rest (run /
  *  jump / cast / chop offsets included): rest attitude slerped toward the same offsets on the Hold numbers, the fixed way round.
  *  HOLD_YAW (Alex 11-21: the twist the Hold lacked) is the hold attitude's Y angle, composed in the same XYZ order
  *  (q = qx(pitch) * qy(yaw) * qz(roll)); the rest attitude has none, so yaw 0 = the pose before the twist existed. */
 export function holdTurn(pitch: number, roll: number, w: number): Quat {
-  const a = eulerQ(pitch, 0, roll)
+  // M562 s4: the rest attitude's own Euler Y (REST_YAW, 0 by default); the hold attitude keeps HOLD_YAW absolute, as before
+  const a = eulerQ(pitch, FP.REST_YAW, roll)
   return w > 0 ? slerpQ(a, eulerQ(pitch + (FP.HOLD_PITCH - FP.PITCH), FP.HOLD_YAW, roll + (FP.HOLD_ROLL - FP.ROLL)), w, holdSide()) : a
 }
 export interface FpInput {
@@ -62,6 +84,10 @@ export interface FpState { phase: number; run: number; air: number; low: number;
 /** The tunable numbers (the /shimmer/dev/hands tuner writes these; the defaults are what ships). Metres / radians. */
 export interface FpTune {
   X: number; REST_Y: number; Z: number; PITCH: number; ROLL: number; SCALE: number
+  /** M562 s4 (Alex 12-12: "we are still missing the horizontal roll"): the rest glove's Euler Y (between PITCH and ROLL, the
+   *  XYZ order holdTurn uses). Measured: at the shipped PITCH it spins the glove about its fingers = the screen's forward axis,
+   *  the side-to-side roll Rest lacked (PITCH = flip, ROLL = flat turn). 0 = the look before it existed. */
+  REST_YAW: number
   DROP_Y: number; SWING_Z: number; STRIDE_M: number
   JUMP_Y_R: number; JUMP_Y_L: number; JUMP_SPREAD: number; JUMP_PITCH: number
   CAST_X: number; CAST_Y: number; CAST_PITCH: number
@@ -80,6 +106,7 @@ export const FP_DEFAULTS: Readonly<FpTune> = {
   X: 0.345, REST_Y: -0.415, Z: -0.425,    // rest: apart, height, distance
   PITCH: -1.67,            // rest tilt
   ROLL: 0.03,              // the cuffs turned outward (a hand's cuff hangs at -y; +roll swings it toward +x)
+  REST_YAW: 0,             // M562 s4: the side-to-side roll about the fingers (0 = the 12-11 look)
   SCALE: 2,
   DROP_Y: 0.185,            // how far a hand drops on its step at a full run: clean out of view below the frame
   SWING_Z: 0.105,          // the hand that stays up comes a touch forward
@@ -134,7 +161,7 @@ export function resetFpTune(): void { try { localStorage.removeItem(FP_TUNE_KEY)
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 const approach = (cur: number, to: number, rate: number, dt: number) => cur + (to - cur) * (1 - Math.exp(-rate * dt))
-const rest = (side: 1 | -1): HandPose => ({ x: side * FP.X, y: FP.REST_Y, z: FP.Z, pitch: FP.PITCH, roll: side * FP.ROLL, q: eulerQ(FP.PITCH, 0, side * FP.ROLL) })
+const rest = (side: 1 | -1): HandPose => ({ x: side * FP.X, y: FP.REST_Y, z: FP.Z, pitch: FP.PITCH, roll: side * FP.ROLL, q: eulerQ(FP.PITCH, side * FP.REST_YAW, side * FP.ROLL) })
 export const newFpState = (): FpState => ({ phase: 0, run: 0, air: 0, low: 0, wasAir: false, landAt: -Infinity, chop: 0, hold: 0, R: rest(1), L: rest(-1) })
 /** How far the right mitt has turned to present (0..1), written each step by the rig; the held item grows in with it. */
 export const fpLive = { hold: 0 }
@@ -199,6 +226,6 @@ export function stepFpHands(s: FpState, i: FpInput, dt: number): { R: HandPose; 
     s.L[k] = approach(s.L[k], tL[k], FP.EASE, dt)
   }
   const e = 1 - Math.exp(-FP.EASE * dt)   // the same ease as every other output, on the sphere
-  s.R.q = slerpQ(s.R.q, qA, e); s.L.q = slerpQ(s.L.q, eulerQ(tL.pitch, 0, tL.roll), e)
+  s.R.q = slerpQ(s.R.q, qA, e); s.L.q = slerpQ(s.L.q, eulerQ(tL.pitch, -FP.REST_YAW, tL.roll), e)   // M562 s4: the left mirrors the roll
   return { R: s.R, L: s.L }
 }

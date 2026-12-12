@@ -19,7 +19,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { OpenHands, type OpenHandsApi } from '../../open/shared/open-hands'
 import { HeldRod, resetRodGrip } from '../../open/shared/held-rod'
 import { ACTIONS, ACTION_IDS, ACTION_DEFAULTS, MELEE_POOL, EASES, POSE_FIELDS, loadActions, setAction, resetAction, exportAction, sampleAction, actionDuration, keyStart, type ActionKey, type Ease, type HandAction } from '../../open/shared/fp-actions'
-import { FP, FP_DEFAULTS, fpLive, setFpTune, resetFpTune, loadFpTune, type FpTune, type FpInput } from '../../open/shared/fp-hands-pose'
+import { FP, FP_DEFAULTS, fpLive, rotWord, eulerQ, setFpTune, resetFpTune, loadFpTune, type FpTune, type FpInput, type Quat } from '../../open/shared/fp-hands-pose'
 import { EYE_STAND } from '../../open/shared/locomotion'
 import { HeldItem } from '../../open/ather/held-item'
 
@@ -28,15 +28,31 @@ type Preview = 'rest' | 'run' | 'jump' | 'cast' | 'hold' | 'hidden' | 'actions'
 const PREVIEWS: { id: Preview; label: string }[] = [
   { id: 'rest', label: 'Rest' }, { id: 'run', label: 'Run' }, { id: 'jump', label: 'Jump' }, { id: 'cast', label: 'Cast' }, { id: 'hold', label: 'Hold' }, { id: 'hidden', label: 'Hidden' }, { id: 'actions', label: 'Actions' },
 ]
-type Knob = { k: keyof FpTune; label: string; min: number; max: number; step: number }
+/** M562 s4 (Alex 12-12: "the tilt is more of a flat turn.. the roll is a virticle flip.. and we are still missing the horizontal
+ *  roll"): a rotation knob is LABELLED BY WHAT IT DOES on screen, measured from the glove's attitude as it stands (fp-hands-pose
+ *  rotWord: flip = nose up and down, turn = a flat turn, roll = side to side), never by its key's name. `rot` = which Euler
+ *  angle (XYZ) of its group's attitude the knob is. */
+type Knob = { k: keyof FpTune; label: string; min: number; max: number; step: number; rot?: 'x' | 'y' | 'z' }
+const ROD_KEY0 = () => { const k = ACTIONS['rinstick.cast']?.keys[0]; return k ? eulerQ(k.pitch, k.yaw, k.roll) : undefined }
+/** each rotating group's attitude [x, y, z] (+ the parent it hangs in), as the game composes it */
+const ATTITUDE: Partial<Record<GroupId, () => { e: [number, number, number]; parent?: Quat }>> = {
+  rest: () => ({ e: [FP.PITCH, FP.REST_YAW, FP.ROLL] }),
+  jump: () => ({ e: [FP.PITCH + FP.JUMP_PITCH, FP.REST_YAW, FP.ROLL - 0.35] }),
+  cast: () => ({ e: [FP.PITCH + FP.CAST_PITCH, FP.REST_YAW, FP.ROLL - 0.8] }),
+  hold: () => ({ e: [FP.HOLD_PITCH, FP.HOLD_YAW, FP.HOLD_ROLL] }),
+  // the rod rides the mitt: read in the rinstick cast's first key (the grip), the way it sits as the cast starts
+  rod: () => ({ e: [FP.ROD_TILT, FP.ROD_TURN, FP.ROD_ROLL], parent: ROD_KEY0() }),
+}
+const knobLabel = (g: GroupId, n: Knob) => { const at = n.rot && ATTITUDE[g]?.(); return at ? rotWord(at.e[0], at.e[1], at.e[2], n.rot!, at.parent) : n.label }
 type GroupId = 'rest' | 'fingers' | 'run' | 'stride' | 'jump' | 'cast' | 'hold' | 'item' | 'rod'
 const GROUPS: Record<GroupId, { title: string; note: string; knobs: Knob[] }> = {
   rest: { title: 'Rest', note: 'both hands, mirrored', knobs: [
     { k: 'X', label: 'apart', min: 0.05, max: 0.5, step: 0.005 },
     { k: 'REST_Y', label: 'height', min: -0.6, max: -0.1, step: 0.005 },
     { k: 'Z', label: 'distance', min: -0.9, max: -0.3, step: 0.005 },
-    { k: 'PITCH', label: 'tilt', min: -3.1, max: 3.1, step: 0.01 },
-    { k: 'ROLL', label: 'roll (cuffs out)', min: -3.1, max: 3.1, step: 0.01 },
+    { k: 'PITCH', label: 'tilt', min: -3.1, max: 3.1, step: 0.01, rot: 'x' },
+    { k: 'ROLL', label: 'roll (cuffs out)', min: -3.1, max: 3.1, step: 0.01, rot: 'z' },
+    { k: 'REST_YAW', label: 'roll', min: -3.1, max: 3.1, step: 0.01, rot: 'y' },   // M562 s4: the side-to-side roll Rest lacked
     { k: 'SCALE', label: 'size', min: 0.5, max: 2, step: 0.01 },
   ] },
   // M562 s2 (Alex 12-11 eve): one open/close per finger, both mitts (the modelled hand's joints, hand-model curledPose)
@@ -57,20 +73,20 @@ const GROUPS: Record<GroupId, { title: string; note: string; knobs: Knob[] }> = 
     { k: 'JUMP_Y_R', label: 'right up', min: 0, max: 0.4, step: 0.005 },
     { k: 'JUMP_Y_L', label: 'left up', min: 0, max: 0.4, step: 0.005 },
     { k: 'JUMP_SPREAD', label: 'spread', min: -0.1, max: 0.2, step: 0.005 },
-    { k: 'JUMP_PITCH', label: 'tilt', min: -1, max: 1.5, step: 0.01 },
+    { k: 'JUMP_PITCH', label: 'tilt', min: -1, max: 1.5, step: 0.01, rot: 'x' },
   ] },
   cast: { title: 'Cast', note: 'the glove raised to aim', knobs: [
     { k: 'CAST_X', label: 'x', min: -0.2, max: 0.5, step: 0.005 },
     { k: 'CAST_Y', label: 'height', min: -0.5, max: 0, step: 0.005 },
-    { k: 'CAST_PITCH', label: 'tilt', min: -1, max: 1.5, step: 0.01 },
+    { k: 'CAST_PITCH', label: 'tilt', min: -1, max: 1.5, step: 0.01, rot: 'x' },
   ] },
   hold: { title: 'Hold', note: 'the right mitt turned to present a hotbar item', knobs: [
     { k: 'HOLD_X', label: 'x', min: -0.2, max: 0.5, step: 0.005 },
     { k: 'HOLD_Y', label: 'height', min: -0.6, max: 0, step: 0.005 },
     { k: 'HOLD_Z', label: 'distance', min: -0.9, max: -0.3, step: 0.005 },
-    { k: 'HOLD_PITCH', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01 },
-    { k: 'HOLD_ROLL', label: 'roll (turn)', min: -Math.PI, max: Math.PI, step: 0.01 },
-    { k: 'HOLD_YAW', label: 'twist', min: -Math.PI, max: Math.PI, step: 0.01 },
+    { k: 'HOLD_PITCH', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01, rot: 'x' },
+    { k: 'HOLD_ROLL', label: 'roll (turn)', min: -Math.PI, max: Math.PI, step: 0.01, rot: 'z' },
+    { k: 'HOLD_YAW', label: 'twist', min: -Math.PI, max: Math.PI, step: 0.01, rot: 'y' },
   ] },
   item: { title: 'Held item', note: 'floating over the mitt', knobs: [
     { k: 'ITEM_UP', label: 'float up', min: -0.1, max: 0.6, step: 0.005 },
@@ -86,9 +102,9 @@ const GROUPS: Record<GroupId, { title: string; note: string; knobs: Knob[] }> = 
     { k: 'ROD_X', label: 'across', min: -0.3, max: 0.3, step: 0.002 },
     { k: 'ROD_Y', label: 'along', min: -0.3, max: 0.3, step: 0.002 },
     { k: 'ROD_Z', label: 'out', min: -0.3, max: 0.3, step: 0.002 },
-    { k: 'ROD_TILT', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01 },
-    { k: 'ROD_TURN', label: 'turn', min: -Math.PI, max: Math.PI, step: 0.01 },
-    { k: 'ROD_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
+    { k: 'ROD_TILT', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01, rot: 'x' },
+    { k: 'ROD_TURN', label: 'turn', min: -Math.PI, max: Math.PI, step: 0.01, rot: 'y' },
+    { k: 'ROD_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01, rot: 'z' },
     { k: 'ROD_LEN', label: 'length', min: 0.2, max: 0.8, step: 0.005 },
   ] },
 }
@@ -117,7 +133,7 @@ function TuneGroup({ id, onChange }: { id: GroupId; onChange: () => void }) {
       <span style={{ fontSize: 10, color: '#8b8598', marginLeft: 6 }}>{g.note}</span>
       {g.knobs.map(n => (
         <label key={n.k} style={{ display: 'grid', gridTemplateColumns: `${LABEL_COL}px 1fr 46px`, gap: 6, alignItems: 'center', fontSize: 11, marginTop: 4 }}>
-          <span style={{ color: '#b5afc2' }}>{n.label}</span>
+          <span data-label={n.k} style={{ color: '#b5afc2' }}>{knobLabel(id, n)}</span>
           <input type="range" data-knob={n.k} min={n.min} max={n.max} step={n.step} value={FP[n.k]}
             onChange={e => { setFpTune({ [n.k]: Number(e.target.value) }); onChange() }} />
           <span style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: FP[n.k] === FP_DEFAULTS[n.k] ? '#8b8598' : '#e8b04a' }}>{FP[n.k].toFixed(3)}</span>
@@ -261,13 +277,14 @@ function ActionProp({ clock }: { clock: React.RefObject<Clock> }) {
   return item === 'rinstick' ? <HeldRod /> : null   // the game's own rod (open/shared/held-rod.tsx)
 }
 
-const KEY_KNOBS: { k: (typeof POSE_FIELDS)[number] | 'ms' | 'hold'; label: string; min: number; max: number; step: number }[] = [
+const KEY_KNOBS: { k: (typeof POSE_FIELDS)[number] | 'ms' | 'hold'; label: string; min: number; max: number; step: number; rot?: 'x' | 'y' | 'z' }[] = [
   { k: 'x', label: 'x', min: -0.3, max: 0.6, step: 0.005 },
   { k: 'y', label: 'height', min: -0.7, max: 0.1, step: 0.005 },
   { k: 'z', label: 'distance', min: -1, max: -0.2, step: 0.005 },
-  { k: 'pitch', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01 },
-  { k: 'roll', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
-  { k: 'yaw', label: 'twist', min: -Math.PI, max: Math.PI, step: 0.01 },
+  // M562 s4: labelled by what each does to THIS key's attitude (eulerQ(pitch, yaw, roll)), see knobLabel
+  { k: 'pitch', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01, rot: 'x' },
+  { k: 'roll', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01, rot: 'z' },
+  { k: 'yaw', label: 'twist', min: -Math.PI, max: Math.PI, step: 0.01, rot: 'y' },
   { k: 'ms', label: 'move (ms)', min: 0, max: 1500, step: 10 },
   { k: 'hold', label: 'hold (ms)', min: 0, max: 1500, step: 10 },
 ]
@@ -326,7 +343,7 @@ function ActionsPanel({ clock, onTune }: { clock: React.RefObject<Clock>; onTune
       <span className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#c8b98a' }}>Key {Math.min(sel, a.keys.length - 1) + 1}</span>
       {KEY_KNOBS.map(n => (
         <label key={n.k} style={{ display: 'grid', gridTemplateColumns: `${LABEL_COL}px 1fr 46px`, gap: 6, alignItems: 'center', fontSize: 11, marginTop: 4 }}>
-          <span style={{ color: '#b5afc2' }}>{n.label}</span>
+          <span data-label={n.k} style={{ color: '#b5afc2' }}>{n.rot ? rotWord(k.pitch, k.yaw, k.roll, n.rot) : n.label}</span>
           <input type="range" data-keyknob={n.k} min={n.min} max={n.max} step={n.step} value={k[n.k]} onChange={e => editKey({ [n.k]: Number(e.target.value) })} />
           <span data-keyval={n.k} style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: dk && dk[n.k] === k[n.k] ? '#8b8598' : '#e8b04a' }}>{n.k === 'ms' || n.k === 'hold' ? k[n.k] : k[n.k].toFixed(3)}</span>
         </label>
