@@ -73,6 +73,11 @@ export const HOME_COPY = {
   deleteAsk: 'Delete {name}?',
   keepDeck: 'Keep',
   lastDeck: 'You need at least one deck.',
+  // M571 (hub b Social tab): the friends list the account already has (/api/friends, shared with Ather). Placeholders for @lark.
+  socialFriends: 'Friends',
+  socialOnline: '{n} online',
+  socialNoFriends: 'No friends yet.',
+  socialSignIn: 'Sign in to see your friends.',
 } as const
 export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''))
 

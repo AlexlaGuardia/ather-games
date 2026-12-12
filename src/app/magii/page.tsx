@@ -726,7 +726,7 @@ export default function MagiiPage() {
           shop={<StoreShelf marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} />}
           deckPanel={<DeckBuilder real={wallet.real} onDeck={setMyDeck} />}
           onDeck={setMyDeck} onMarks={wallet.sync}
-          taverns={<TavernsPanel real={wallet.real} localGames={st.gamesPlayed} busy={tavernBusy} refusal={tavernNote ?? quick.refused}
+          taverns={<TavernsPanel look="hub" real={wallet.real} localGames={st.gamesPlayed} busy={tavernBusy} refusal={tavernNote ?? quick.refused}
             onSit={(id, s0, g) => { void sitTavern(id, s0, g) }} />}
           notes={<>
             {buyInNote && <p className="text-[11px] text-red-400/80 font-display mt-2" data-buyin-refused>Not enough for that buy-in.</p>}

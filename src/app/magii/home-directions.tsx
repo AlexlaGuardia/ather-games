@@ -11,6 +11,8 @@ import { STAKES } from '@/lib/purse-rules'
 import { hearthBody } from '../shimmer/ui/hearth-fonts'
 import { CardsTab, useMyDecks, type MyDecks } from './cards-tab'
 import type { ChosenDeck } from './deck-builder'
+import { useAccount } from '@/lib/accounts/use-account'
+import { KEEP_COPY } from './lib/keep'
 import { DailyPanel } from './daily-panel'   // M503 s8: the daily packet + 7-day streak (real)   // Nunito 800: the rounded bold face the hub kit wants (already self-hosted)
 
 // BETA M503 s1 (magi lane, 2026-12-08): THREE main-screen directions for Alex to judge, behind ?home=a|b|c on /magi.
@@ -313,10 +315,10 @@ function DoorHome({ p, data, prog, purseWord, setSheet }: Common) {
 // outline #1b0f06, flat fills, a light top edge). Inline SVG: no new art pipeline. Placeholder art for Alex's look.
 type HubTab = 'shop' | 'cards' | 'play' | 'taverns' | 'social'
 
-function TabPage({ k, title, wide, children }: { k: HubTab; title: string; wide?: boolean; children: ReactNode }) {
+function TabPage({ k, title, wide, fill: grow, children }: { k: HubTab; title: string; wide?: boolean; fill?: boolean; children: ReactNode }) {
   return (
     <div className="absolute inset-x-0 top-0 bottom-[70px] overflow-y-auto overscroll-contain" data-home-tabpage={k}>
-      <div className={`${wide ? 'max-w-xl' : 'max-w-md'} mx-auto px-3 pt-2 pb-4`}>
+      <div className={`${wide ? 'max-w-xl' : 'max-w-md'} mx-auto px-3 pt-2 pb-4 ${grow ? 'min-h-full flex flex-col' : ''}`}>
         <p className="mh-out text-white text-[22px] font-black mb-2">{title}</p>
         {children}
       </div>
@@ -325,7 +327,7 @@ function TabPage({ k, title, wide, children }: { k: HubTab; title: string; wide?
 }
 
 const INK = '#1b0f06'
-function TabIcon({ k, on }: { k: HubTab; on: boolean }) {
+function TabIcon({ k, on, size = 30 }: { k: HubTab; on: boolean; size?: number }) {
   const sw = 2.2
   const body = (() => {
     switch (k) {
@@ -369,11 +371,109 @@ function TabIcon({ k, on }: { k: HubTab; on: boolean }) {
     }
   })()
   return (
-    <svg viewBox="0 0 32 32" width={30} height={30} aria-hidden data-home-tab-icon={k}
+    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden data-home-tab-icon={size === 30 ? k : undefined}
       style={{ filter: on ? 'drop-shadow(0 0 5px rgba(255,224,138,.75)) drop-shadow(0 2px 0 #1b0f06)' : 'drop-shadow(0 2px 0 #1b0f06) saturate(.7) brightness(.85)',
         transform: on ? 'scale(1.12)' : undefined, transition: 'transform .12s' }}>
       {body}
     </svg>
+  )
+}
+
+// ── M571: what fills the Cards (signed out) and Social tabs. Only what the game already has: the collection's real cards,
+// the account's real friends list (/api/friends, the same one Ather uses), the hub's own Google sign-in. No new system.
+function SignInBtn() {
+  const { signIn } = useAccount()
+  return (
+    <button onClick={signIn} data-home-signin className="mh-btn h-[44px] px-4 text-[15px] shrink-0">
+      <span className="mh-out text-white">{KEEP_COPY.signInBtn}</span>
+    </button>
+  )
+}
+
+/** the picked collection's 24 cards, laid out the way the deck grid is (one row per element, its two runes x three
+ *  spirits): what a signed-out player can see before building anything. Names + blurb = the shipped collection data. */
+function DeckPreview({ id }: { id: string }) {
+  const e = getCollectionEntry(id)
+  const els: string[] = []
+  for (const r of e.collection.runes) if (!els.includes(r.element)) els.push(r.element)
+  // one copy of each card, in the collection's own order (rune, then spirit): buildDeck shuffles, so sort it back
+  const key = (c: CardType) => e.collection.runes.findIndex(r => r.element === c.element && r.rune === c.rune) * 10
+    + (e.collection.runes.find(r => r.element === c.element && r.rune === c.rune)?.spirits.indexOf(c.spirit) ?? 0)
+  const cards = buildDeck(e.collection, () => 0.5).filter(c => c.id.endsWith('-0')).sort((a, b) => key(a) - key(b))
+  return (
+    <div className="mh-panel px-2.5 py-3" data-home-deck-preview={e.id} style={{ ['--acc' as string]: e.accent }}>
+      <p className="mh-out text-white text-[17px] font-black leading-tight px-1">{e.collection.name}</p>
+      <p className="text-[12px] text-white/75 font-bold px-1 mt-0.5">{e.blurb}</p>
+      <div className="flex flex-col gap-2 mt-2.5">
+        {els.map(el => (
+          <div key={el} data-home-preview-row={el}>
+            <p className="flex items-center gap-1.5 px-1 mb-1">
+              <span className="w-2.5 h-2.5 rounded-full border border-[#1b0f06]" style={{ background: cards.find(c => c.element === el)?.color }} aria-hidden />
+              <span className="mh-out text-white text-[12px] font-extrabold">{el}</span>
+            </p>
+            {/* zoom: six 56 px cards fit a 390 phone's panel (Card's sm size is fixed) */}
+            <div className="grid grid-cols-6 gap-1 justify-items-center" style={{ zoom: 0.92 }}>
+              {cards.filter(c => c.element === el).map(c => <Card key={c.id} card={c} size="sm" />)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+type FriendRow = { user_id: string; username: string; status: string; incoming: boolean; online?: boolean }
+function SocialTab({ real }: { real: boolean }) {
+  const [friends, setFriends] = useState<FriendRow[] | null>(null)
+  useEffect(() => {
+    if (!real) { setFriends(null); return }
+    let alive = true
+    fetch('/api/friends', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => {
+      if (alive) setFriends(Array.isArray(j?.friends) ? j.friends : [])
+    }).catch(() => { if (alive) setFriends([]) })
+    return () => { alive = false }
+  }, [real])
+  const mates = (friends ?? []).filter(f => f.status === 'accepted').sort((a, b) => Number(!!b.online) - Number(!!a.online))
+  const online = mates.filter(f => f.online).length
+  return (
+    <div className="flex-1 flex flex-col gap-2.5" data-home-social data-social-friends={friends ? mates.length : ''} data-social-signed={real ? 1 : 0}>
+      {/* the tab's own icon, big, in the hero glow: keeps a short list from leaving the phone empty */}
+      <div className="relative flex-1 min-h-[150px] max-h-[460px] flex items-center justify-center" style={{ ['--acc' as string]: '#7fe0d2' }} data-social-hero>
+        <div className="mh-hero-fx" aria-hidden><div className="mh-hero-glow" /><div className="mh-hero-rays" /></div>
+        <div className="relative z-[2]"><TabIcon k="social" on={false} size={132} /></div>
+      </div>
+      <div className="mh-panel px-3 py-3" data-social-list>
+        <div className="flex items-baseline justify-between px-1">
+          <span className="mh-out text-white text-[17px] font-black">{HOME_COPY.socialFriends}</span>
+          {real && friends && mates.length > 0 && <span className="mh-out text-[#9fe7dc] text-[12px] font-extrabold">{fill(HOME_COPY.socialOnline, { n: online })}</span>}
+        </div>
+        {!real ? (
+          <div className="flex items-center gap-3 mt-2">
+            <p className="flex-1 text-[13px] text-white/80 font-bold leading-snug">{HOME_COPY.socialSignIn}</p>
+            <SignInBtn />
+          </div>
+        ) : !friends ? (
+          <p className="text-white/60 text-center py-3">…</p>
+        ) : mates.length === 0 ? (
+          <p className="text-[13px] text-white/75 font-bold mt-2 px-1" data-social-empty>{HOME_COPY.socialNoFriends}</p>
+        ) : (
+          <div className="flex flex-col gap-1.5 mt-2 max-h-[300px] overflow-y-auto">
+            {mates.map(f => (
+              <div key={f.user_id} className="flex items-center gap-2.5 rounded-xl border-2 border-[#1b0f06] bg-[#24183a] px-2 py-1.5" data-social-friend={f.username}>
+                <div className="relative w-9 h-9 rounded-lg border-[3px] border-[#1b0f06] flex items-center justify-center" style={{ background: 'linear-gradient(#7fe0d2,#2fb3a2)' }}>
+                  <span className="mh-out text-white text-[17px] font-black">{f.username.slice(0, 1).toUpperCase()}</span>
+                  <i className="absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 border-[#1b0f06]" style={{ background: f.online ? '#5fe08a' : '#6b5d75' }} aria-hidden data-social-online={f.online ? 1 : 0} />
+                </div>
+                <span className="mh-out text-white text-[15px] font-extrabold truncate">{f.username}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="mh-panel px-4 py-3 text-center" data-social-soon>
+        <p className="mh-out text-white text-[15px] font-extrabold">{HOME_COPY.socialSoon}</p>
+      </div>
+    </div>
   )
 }
 
@@ -399,21 +499,15 @@ function HubHome({ p, data, prog, setSheet, my }: Common) {
         <div className="absolute inset-x-0 top-0 bottom-[70px] overflow-y-auto overscroll-contain" data-home-cards-tab data-home-tabpage="cards">
           <div className="max-w-md mx-auto px-3 pt-2 pb-4">
             <p className="mh-out text-white text-[22px] font-black mb-2">{HOME_COPY.cards}</p>
-            <CardsTab real={p.real} my={my} collectionsPicker={<DeckPicker {...p} />} />
+            <CardsTab real={p.real} my={my} signIn={<SignInBtn />}
+              collectionsPicker={<><DeckPicker {...p} /><DeckPreview id={p.selectedId} /></>} />
           </div>
         </div>
       )}
       {/* M570: Store / Taverns / Social are full tabs too (the Store was a pop-up sheet: Alex 12-12) */}
       {tab === 'shop' && <TabPage k="shop" title={HOME_COPY.store} wide>{p.shop}</TabPage>}
       {tab === 'taverns' && <TabPage k="taverns" title={HOME_COPY.taverns} wide>{p.taverns}</TabPage>}
-      {tab === 'social' && (
-        <TabPage k="social" title={HOME_COPY.social}>
-          <div className="mh-panel px-4 py-6 text-center" data-home-social>
-            <p className="mh-out text-white text-[17px] font-extrabold">{HOME_COPY.socialSoon}</p>
-            <p className="text-[13px] text-white/70 font-bold mt-2">{HOME_COPY.socialStub}</p>
-          </div>
-        </TabPage>
-      )}
+      {tab === 'social' && <TabPage k="social" title={HOME_COPY.social} fill><SocialTab real={p.real} /></TabPage>}
       {/* M503 s3: the Play screen is FIXED (no scroll): the hero block takes what is left and shrinks first */}
       {tab === 'play' && (
       <div className="h-full flex flex-col px-3 pt-2 pb-[82px] max-w-md mx-auto">

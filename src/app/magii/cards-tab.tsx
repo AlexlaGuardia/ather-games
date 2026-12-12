@@ -112,7 +112,8 @@ function SleeveMenu({ real }: { real: boolean }) {
   )
 }
 
-export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: MyDecks; collectionsPicker: React.ReactNode }) {
+export function CardsTab({ real, my, collectionsPicker, signIn }: { real: boolean; my: MyDecks; collectionsPicker: React.ReactNode
+  /** M571: the signed-out panel's Sign in button (hub b passes the hub's own Google sign-in) */ signIn?: React.ReactNode }) {
   const { decks, owned, coll, post } = my
   const [view, setView] = useState<number | null>(null)
   const viewed = decks?.find(d => d.n === view) ?? decks?.find(d => d.active) ?? decks?.[0] ?? null
@@ -170,7 +171,10 @@ export function CardsTab({ real, my, collectionsPicker }: { real: boolean; my: M
   if (!real) {
     return (
       <div className="flex flex-col gap-3" data-cards-tab="signed-out">
-        <p className="mh-out text-white text-[14px] font-extrabold text-center" data-cards-signin>{HOME_COPY.signInDecks}</p>
+        <div className="mh-panel px-3 py-2.5 flex items-center gap-3">
+          <p className="flex-1 mh-out text-white text-[15px] font-extrabold leading-tight" data-cards-signin>{HOME_COPY.signInDecks}</p>
+          {signIn}
+        </div>
         {collectionsPicker}
       </div>
     )
