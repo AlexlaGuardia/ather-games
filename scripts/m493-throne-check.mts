@@ -150,7 +150,9 @@ await tough(); await waitGameSeconds(clk, 1.5)
 await p.evaluate((x: number, z: number) => { const w = window as any; clearInterval(w.__vwalk); w.__vwalk = setInterval(() => { const s = w.__ather.state(); w.__ather.look(Math.atan2(-(x - s.px), -(z - s.pz)), -0.1) }, 33) }, C.ve.x, C.ve.z - 30)
 await p.keyboard.down('KeyW'); await waitGameSeconds(clk, 6); await p.keyboard.up('KeyW')
 { const s = await p.evaluate(() => { const w = window as any; clearInterval(w.__vwalk); return w.__ather.state() }) as { px: number; py: number; pz: number }
-  ok(C.ve.z - s.pz > 8 && Math.abs(s.py - C.ve.y) < 0.6, `g5. walked through the open door into the Vault (${(C.ve.z - s.pz).toFixed(1)} m past the entrance, py ${s.py.toFixed(2)})`) }
+  // the door plane is 4 m in from the entrance; past it by 4 m+ = through. y: on the Vault floor or on something standing on it (run 1
+  // 1212-104054 ended on the pedestal, +1.4 m), never below it
+  ok(C.ve.z - s.pz > 8 && s.py > C.ve.y - 0.6 && s.py < C.ve.y + 2, `g5. walked through the open door into the Vault (${(C.ve.z - s.pz).toFixed(1)} m past the entrance, ${(s.py - C.ve.y).toFixed(2)} m over its floor)`) }
 await shot(C.ve.x + 3, C.ve.y + 1.7, C.ve.z + 3, yawTo(C.ve.x + 3, C.ve.z + 3, C.ve.x, C.ve.z - 30), 0.02, 'c-door-open-vault.jpg')
 await p.close()
 // g6 control: the Crucible without squads = no guards, no Throne
