@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>M561 emote sounds: pick one per emote</title>
+<title>M561 emote sounds: pick GG / thanks / oops</title>
 <meta name="robots" content="noindex">
 <style>
   body { margin: 0; padding: 24px 32px; background: #1d1a16; color: #efe6d4; font: 15px/1.4 system-ui, sans-serif; }
@@ -23,23 +23,29 @@
   button.take[data-picked="1"] { background: #6d8a4a; border-color: #9cc06c; }
   button.take.playing { outline: 2px solid #e7c46a; }
   label.pick { margin-right: 14px; color: #b9ab92; font-size: 13px; }
+  .picked { display: inline-block; padding: 4px 10px; border-radius: 6px; background: #6d8a4a; color: #fff; font-size: 13px; font-weight: 600; margin-right: 10px; }
+  .old { color: #8c7f6a; font-size: 12px; margin: 0 6px 0 8px; }
+  tr.open td:first-child .slot::after { content: ' (open)'; color: #e7c46a; font-weight: 400; font-size: 12px; }
   #summary { margin-top: 18px; padding: 10px 14px; background: #2b261f; border-radius: 6px; font-family: ui-monospace, monospace; }
 </style>
 </head>
 <body>
-<h1>Emote sounds: one pick per emote</h1>
-<p class="sub">Click A / B / C to hear a take (the emote restarts with it); tick pick under the one you like. The line at the bottom collects your picks. 3 ElevenLabs takes per emote, Creator plan. Nothing here is in the game yet.</p>
+<h1>Emote sounds: GG / thanks / oops still open</h1>
+<p class="sub">Five emotes are picked (green label). GG, thanks and oops have 3 new takes (4 / 5 / 6) up front; the old A / B / C stay playable. Click a take to hear it (the emote restarts with it); tick pick under the one you like. The line at the bottom collects your picks. ElevenLabs takes, Creator plan. Nothing here is in the game yet.</p>
 <table>
   <thead><tr><th>Emote</th><th>40 px</th><th>80 px</th><th>Takes</th></tr></thead>
   <tbody id="rows"></tbody>
 </table>
 <div id="summary"></div>
 <script>
+// open slots first (fresh takes 4-6 up front, old A-C after); picked slots below with a fixed label (12-11 night picks)
 const SLOTS = [
-  ['happy', 'Manalotl'], ['laugh', 'Croakling'], ['sad', 'Lepara'], ['angry', 'Noctyx'],
-  ['wow', 'Athowl'], ['gg', 'Vulnyx'], ['thanks', 'Shellmere'], ['oops', 'Dewbear'],
+  ['gg', 'Vulnyx'], ['thanks', 'Shellmere'], ['oops', 'Dewbear'],
+  ['happy', 'Manalotl'], ['laugh', 'Croakling'], ['sad', 'Lepara'], ['angry', 'Noctyx'], ['wow', 'Athowl'],
 ];
-const TAKES = ['A', 'B', 'C'];
+const OLD = [['A', 1], ['B', 2], ['C', 3]];
+const NEW = [['4', 4], ['5', 5], ['6', 6]];
+const PICKED = { happy: 'B', laugh: 'A', sad: 'C', angry: 'A', wow: 'B' };
 const BASE = '/open/spirits/emotes/';
 const picks = {};
 const tbody = document.getElementById('rows');
@@ -47,23 +53,32 @@ let current = null;
 for (const [slot, spirit] of SLOTS) {
   const tr = document.createElement('tr');
   tr.dataset.slot = slot;
+  const fixed = PICKED[slot];
+  if (!fixed) tr.classList.add('open');
   tr.innerHTML = `<td><div class="slot">${slot === 'gg' ? 'GG' : slot}</div><div class="spirit">${spirit}</div></td>
     <td><div class="chip" style="background-image:url(${BASE}${slot}-40.png)"></div></td>
     <td><div class="chip big" style="background-image:url(${BASE}${slot}-80.png)"></div></td><td></td>`;
   const cell = tr.lastElementChild;
-  TAKES.forEach((t, i) => {
+  if (fixed) { const l = document.createElement('span'); l.className = 'picked'; l.textContent = `picked ${fixed}`; cell.appendChild(l); }
+  const takes = fixed ? OLD : [...NEW, null, ...OLD];
+  takes.forEach(tk => {
+    if (!tk) { const o = document.createElement('span'); o.className = 'old'; o.textContent = 'old:'; cell.appendChild(o); return; }
+    const [t, n] = tk;
     const b = document.createElement('button');
     b.className = 'take'; b.textContent = t;
-    b.dataset.take = `${BASE}sfx/${slot}-${i + 1}.mp3`;
+    if (fixed) b.dataset.picked = t === fixed ? '1' : '0';
+    b.dataset.take = `${BASE}sfx/${slot}-${n}.mp3`;
     const a = new Audio(b.dataset.take); a.preload = 'auto';
     b.audio = a;
     b.onclick = () => {
       if (current && current !== a) current.pause();
       a.currentTime = 0; current = a;
       tr.querySelectorAll('.chip').forEach(c => { c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; });
-      b.classList.add('playing'); a.onended = () => b.classList.remove('playing');
+      b.classList.add('playing'); a.onended = a.onpause = () => b.classList.remove('playing');
       a.play();
     };
+    cell.appendChild(b);
+    if (fixed) return;
     const lab = document.createElement('label'); lab.className = 'pick';
     lab.innerHTML = `<input type="radio" name="pick-${slot}" value="${t}"> pick`;
     lab.querySelector('input').onchange = () => {
@@ -71,12 +86,12 @@ for (const [slot, spirit] of SLOTS) {
       cell.querySelectorAll('button.take').forEach(x => x.dataset.picked = x === b ? '1' : '0');
       summary();
     };
-    cell.appendChild(b); cell.appendChild(lab);
+    cell.appendChild(lab);
   });
   tbody.appendChild(tr);
 }
 function summary() {
-  document.getElementById('summary').textContent = 'Picks: ' + SLOTS.map(([s]) => `${s} ${picks[s] || '-'}`).join(' · ');
+  document.getElementById('summary').textContent = 'Picks: ' + SLOTS.map(([s]) => PICKED[s] ? `${s} ${PICKED[s]} (picked)` : `${s} ${picks[s] || '-'}`).join(' · ');
 }
 summary();
 </script>
