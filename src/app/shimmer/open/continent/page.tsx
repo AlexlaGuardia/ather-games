@@ -15,7 +15,7 @@ import { getLook } from '../shared/look-store'
 import { OwnerReady } from '../shared/owner-ready'
 import { tuneAllowed } from '../shared/tune-gate'
 import { GateRings } from '../shared/gate-rings'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useMenuLock } from '../shared/menu-lock'
 import { useInv, hotbarEntries, getInv, setInv } from '../shared/bag'
 import { useChainYard, getChain, chainVeyraSend, useChain } from '../shared/opening-chain-store'   // M73 s3
@@ -45,7 +45,7 @@ import { pitstopsUnlocked, visitNear } from './pitstops'
 import { startOnRoad, startOnRoute } from './start-spot'
 import { tickIdleCam, installIdleInput, noteKeeperAt } from '../shared/idle-mode'
 import { Towns } from '../towns/Towns'
-import { MarketView, DeedCard } from '../business/market-view'
+import { MarketView, DeedCard, takeDoorLineBack } from '../business/market-view'
 import { ShipyardPlots, parkedCourserSpot, type DeedYardState, type CarLink } from './shipyard-plot'
 import { inShipyardPlot } from '../business/shipyards'
 import { useIsOwner } from '@/app/_components/useIsOwner'
@@ -2027,6 +2027,10 @@ function ContinentRideGame() {
   const [vesselShop, setVesselShop] = useState(false)   // the Passage's vessel counter (vessel-shop.tsx)
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.code === 'Escape') setVesselShop(false) }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [])
   const optionsOpen = useOptionsOpen()   // Options (options.tsx): O, Esc once the mouse is free, the pack's gear
+  // M510 N7 (12-12 prod run: the door line stood one frame under Veyra's talk; MarketView's frame loop takes it back a frame late,
+  // the canvas commits after the page): a talk / card / panel that turns the doors off takes the door line back before it paints
+  const doorsOff = !!(deed || talk || showMap || garage || bagOpen || vesselShop || optionsOpen || openingDue)
+  useLayoutEffect(() => { if (doorsOff) takeDoorLineBack() }, [doorsOff])
   const padGlyph = usePadGlyph()   // M186 s2: with a pad in hand the prompts name its button, not 'E'
   // M80: hold F (phone: SHIELD) charges the keeper's own Mana Skin, on foot and out of every menu
   const skinOk = useRef(false); skinOk.current = !!hud.foot && !bagOpen && !vesselShop && !deed && !optionsOpen && !showMap && !garage && !ferrying

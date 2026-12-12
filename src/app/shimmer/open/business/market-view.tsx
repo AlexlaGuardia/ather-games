@@ -29,6 +29,10 @@ const doorDirV = new THREE.Vector3()   // M60
 
 const WALK_OFF = 8
 
+/** M510 w9 N7: the door line up now (taken back when the door is left / a talk opens). Module-level so the PAGE can take it back in
+ *  the same commit as the talk it opens (12-12 prod run: the frame loop's take-back came one frame late, under Veyra's talk) */
+const doorLine: { said: string | null } = { said: null }
+export function takeDoorLineBack() { if (doorLine.said) { hudUnsay(doorLine.said, 'item'); doorLine.said = null } }
 export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, onWalkOff, hide, skip }: {
   R: Region; focus: React.MutableRefObject<THREE.Vector3>; owned: Owned[]
   /** on foot and no menu over the world */
@@ -50,7 +54,6 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
   // M448 s4: each town's own dress reach (its farthest lit door + a margin: Veradyn's outlying stand-ins stand 730 m and 2.2 km out)
   const towns = useMemo(() => R.meta.places.filter(p => doorsCached(R, p.id).length).map(p => ({ id: p.id, x: p.x, z: p.z, reach: dressReach(R, p.id) })), [R])
   const reach = useRef<Door | null>(null)
-  const said = useRef<string | null>(null)   // M510 w9 N7: the door line up now (taken back when the door is left / a talk opens)
   const acc = useRef(0)
   const enabledRef = useRef(enabled); enabledRef.current = enabled
   const ownedIds = useMemo(() => new Set(owned.map(o => o.lotId)), [owned])
@@ -99,8 +102,8 @@ export function MarketView({ R, focus, owned, enabled, onOpen, onReach, open, on
       onReach?.(hit?.key ?? null)
       // M510 walk 9 N7: a door line is a transient hint, not a log line: when the crosshair leaves the door, or a talk / panel opens
       // (enabled false = no hit), it is taken back at once instead of riding the log through the talk it opened
-      if (said.current) { hudUnsay(said.current, 'item'); said.current = null }
-      if (hit) { said.current = hit.offer ? (ownedIds.has(hit.key) ? `${hit.name} · yours · E for the deed` : `${hit.name} · for sale · E to look`) : doorPrompt(hit.name, padGlyphNow()); hudSay(said.current, 'item') }   // M568: lark 12-12e door.prompt
+      if (doorLine.said) { hudUnsay(doorLine.said, 'item'); doorLine.said = null }
+      if (hit) { doorLine.said = hit.offer ? (ownedIds.has(hit.key) ? `${hit.name} · yours · E for the deed` : `${hit.name} · for sale · E to look`) : doorPrompt(hit.name, padGlyphNow()); hudSay(doorLine.said, 'item') }   // M568: lark 12-12e door.prompt
     }
   })
 
