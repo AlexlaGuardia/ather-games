@@ -173,7 +173,6 @@ export function stepThrone(t: Throne, a: Arena, dt: number, st: AirlockState | n
   if (t.winner < 0 && left.length === 1 && t.most >= 2) { t.winner = left[0]; t.mode = 'stood'; t.doorOpen = true }
   if (t.mode === 'stood') return
   if (t.mode === 'hold' && throneSpent(st) && left.length >= 2) { t.mode = 'turned'; t.turnedAt = a.m.t }
-  if (t.chips.length && t.now - t.chips[0].at > CHIP_S * 4) t.chips = t.chips.filter(ch => t.now - ch.at < CHIP_S)
   for (const [gi, g] of t.guards.entries()) {
     g.cd -= dt
     const q = quarry(t, g, a.m.bots)

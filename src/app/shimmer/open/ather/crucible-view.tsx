@@ -290,10 +290,10 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       throne: () => ({ mode: throne.mode, winner: throne.winner, doorOpen: throne.doorOpen, opened: c.opened.size, shots: throne.shots, hits: throne.hits, turnedAt: throne.turnedAt,
         standing: squadsStanding(match.bots), result: myResult(throne, arena.me), line: liveResultLine(), drawn: guardRefs.current.filter(Boolean).length,
         guards: throne.guards.map((g, i) => ({ id: g.id, name: g.name, x: g.x, y: g.y, z: g.z, post: g.post, gun: g.gun.id, sigils: g.gun.sigils, flake: g.flake, hitsTaken: g.hitsTaken,
-          shown: figMats[i].userData.flake.value, tris: (figGeos[i].attributes.position.count / 3) | 0 })),
+          shown: figMats[i].userData.flake.value, tris: ((figGeos[i].index?.count ?? figGeos[i].attributes.position.count) / 3) | 0 })),
         // s14: the suits (phase, wake time after the turn, gun, sigils, where), the drawn suit count, chips flying, every material's colour
         suits: throne.suits.map(u => ({ i: u.i, phase: u.phase, wakeIn: u.wakeIn, wokeAt: u.wokeAt, gun: u.gun.id, sigils: u.gun.sigils, hp: u.hp, x: u.x, y: u.y, z: u.z, stand: u.stand })),
-        suitsDrawn: suitsRef.current?.count ?? 0, chips: liveChips(throne).length, struck: throne.struck,
+        suitsDrawn: suitsRef.current?.count ?? 0, chips: liveChips(throne, fxFreeze.current ?? throne.now).length, struck: throne.struck,
         cols: { suit: '#' + suitMat.color.getHexString(), stand: '#' + standMat.color.getHexString(), chip: '#' + chipMat.color.getHexString(), roundSuit: ROUND_COL.suit, roundThree: ROUND_COL.three,
           figures: throne.guards.map((_, i) => '#' + figMats[i].color.getHexString()) },
         // s13c: the rounds drawn right now (the fx mesh's live instances), the last rounds' times, the turn cue + the guards' colour
