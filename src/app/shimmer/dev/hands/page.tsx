@@ -44,6 +44,16 @@ const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[] }[] = 
     { k: 'CURL_FLIPPER', label: 'ring + pinky', min: -1, max: 1, step: 0.01 },
     { k: 'CURL_THUMB', label: 'thumb', min: -1, max: 1, step: 0.01 },
   ] },
+  // M562 s2 (Alex 12-11 eve): the rinnstick moved on its own, the hand stays (the rod rides the right mitt, so these are mitt-local)
+  { title: 'Rinnstick', note: 'the rod in the right mitt; the hand stays', show: 'rod', knobs: [
+    { k: 'ROD_X', label: 'across', min: -0.3, max: 0.3, step: 0.002 },
+    { k: 'ROD_Y', label: 'along', min: -0.3, max: 0.3, step: 0.002 },
+    { k: 'ROD_Z', label: 'out', min: -0.3, max: 0.3, step: 0.002 },
+    { k: 'ROD_TILT', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01 },
+    { k: 'ROD_TURN', label: 'turn', min: -Math.PI, max: Math.PI, step: 0.01 },
+    { k: 'ROD_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
+    { k: 'ROD_LEN', label: 'length', min: 0.2, max: 0.8, step: 0.005 },
+  ] },
   { title: 'Run', note: 'they take turns dropping out of view', show: 'run', knobs: [
     { k: 'DROP_Y', label: 'drop', min: 0, max: 0.8, step: 0.005 },
     { k: 'SWING_Z', label: 'forward', min: 0, max: 0.15, step: 0.005 },
@@ -75,16 +85,6 @@ const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[] }[] = 
     { k: 'ITEM_TILT', label: 'tip to eye', min: -1, max: 1.5, step: 0.01 },
     { k: 'ITEM_SPIN', label: 'spin (rad/s)', min: 0, max: 4, step: 0.05 },
     { k: 'ITEM_BOB', label: 'bob', min: 0, max: 0.03, step: 0.001 },
-  ] },
-  // M562 s2 (Alex 12-11 eve): the rinnstick moved on its own, the hand stays (the rod rides the right mitt, so these are mitt-local)
-  { title: 'Rinnstick', note: 'the rod in the right mitt; the hand stays', show: 'rod', knobs: [
-    { k: 'ROD_X', label: 'across', min: -0.3, max: 0.3, step: 0.002 },
-    { k: 'ROD_Y', label: 'along', min: -0.3, max: 0.3, step: 0.002 },
-    { k: 'ROD_Z', label: 'out', min: -0.3, max: 0.3, step: 0.002 },
-    { k: 'ROD_TILT', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01 },
-    { k: 'ROD_TURN', label: 'turn', min: -Math.PI, max: Math.PI, step: 0.01 },
-    { k: 'ROD_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
-    { k: 'ROD_LEN', label: 'length', min: 0.2, max: 0.8, step: 0.005 },
   ] },
 ]
 /** Things to hold in the Hold preview: a piece, a Keepstone, a potion, a dish. */
