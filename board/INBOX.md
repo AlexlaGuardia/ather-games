@@ -488,3 +488,4 @@
   - [walk 8] fixed since walk 7: Greg prompt label (M553), chip tips after the talks, map pop not seen; still: CLICK TO RESUME pill, 'E to go in'.
 
 - 2026-12-12 05:1x (Alex, hands tuner): "the sliders displayed should be 1. a default set of sliders to control the hands in that tabs action.. 2. a set of sliders specific to that action/tab". Rinnstick tab duplicates Actions > Grip. Expected M563 to catch tool issues like this. -> M562 s3
+- 2026-12-12 08:1x (Alex, hands tuner): "the tilt, is more of a flat turn.. the roll is a virticle flip.. and we are still missing the horizontal roll" -> M562 s4 (added to play-M562s4 in flight)
