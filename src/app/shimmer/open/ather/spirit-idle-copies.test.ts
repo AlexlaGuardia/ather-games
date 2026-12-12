@@ -23,7 +23,7 @@ const SPIRITS = ['vulnavex', 'arcvex', 'vulnoris', 'vulnisk', 'croakavis', 'arce
 type Rig = { paws: RegExp; cpaw: string; outside: number[]; inside: number[]; head: number[]; nc: number; loops: number; hover?: true; centre?: string; parts?: string[]; trail?: true }
 const FOX: Rig = { paws: /^b_(fl|fr|hl|hr)_paw$/, cpaw: 'fl_paw', outside: [0.2, 0.4, 4.45, 4.6], inside: [1.2, 2.0, 2.8], head: [1.0, 1.5, 2.0, 2.5, 3.0], nc: 2, loops: 1 }
 const RIGS: Record<(typeof SPIRITS)[number], Rig> = { vulnavex: FOX, arcvex: FOX, vulnoris: FOX, vulnisk: FOX,
-  croakavis: { paws: /^b_(paw|foot)_[lr]$/, cpaw: 'paw_l', outside: [0.2, 0.4, 5.6, 5.8], inside: [1.6, 2.6, 3.6], head: [1.4, 2.0, 2.6, 3.2, 3.8], nc: 1, loops: 1 },
+  croakavis: { paws: /^b_(paw|foot)_[lr]$/, cpaw: 'paw_l', parts: ['body', 'eyes'] /* 12-12: the copy carries her lure (eyes mesh) */, outside: [0.2, 0.4, 5.6, 5.8], inside: [1.6, 2.6, 3.6], head: [1.4, 2.0, 2.6, 3.2, 3.8], nc: 1, loops: 1 },
   // the hover rig: 'paws' = her four wing roots (they hang off her chest: the idle's); cpaw = a copy's fore wing (it BEATS); centre = a copy's hips (her root is on the ground)
   arcet: { paws: /^b_(fw|hw)_[lr]$/, cpaw: 'fw_l', outside: [0.1, 0.25, 4.65, 4.7], inside: [1.5, 2.5, 3.5], head: [1.2, 1.8, 2.4, 3.0, 3.6], nc: 2, loops: 2, hover: true, centre: 'hips', parts: ['body', 'eyes'], trail: true } }   // M314 s3: an afterimage TRAIL behind her, not a lap round her
 let si = 0
@@ -65,14 +65,28 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
     ok(!!lm && lm.material === lampM && li.length === all - gi && Math.min(...li) >= NC * NV, `her lamp is its own mesh in its own (solid) material: ${li.length / 3} tris, every vertex after the copies (lowest ${Math.min(...li)} >= ${NC * NV})`)
     ok(ai.length === gi && Math.max(...ai) < NC * NV && am.material === m, `the ghost aura draws only the copies (${ai.length / 3} tris, highest vertex ${Math.max(...ai)} < ${NC * NV})`)
     ok(!!b.meshes.lampHull && !b.meshes.auraHull, 'her lamp keeps its outline; the ghost copies have none')
-    const dm = b.meshes.auraDepth
-    ok(!!G?.front && !!dm && dm.material === depthM && dm.renderOrder === 1 && dm.geometry === am.geometry, `a copy draws only its FRONT surface: a depth-only pass of the copies after her body (renderOrder ${dm?.renderOrder}), not the shards behind it`)
     ok(!!G?.lamp && G.lamp.emissive === '#dcf2ff' && G.lamp.lo === 0.35 && G.lamp.hi === 0.7 && G.lamp.hz === 0.35, `her lamp's glow = the one she had before the copies (${JSON.stringify(G?.lamp)})`)
     { // M314 s3: 'fading copies': each copy fainter than the one before (vertex alpha x the ghost opacity), her own lamp + body solid
       const ac = src.geometry.getAttribute('color'), al = KS.map(k => { let t = 0; for (let i = k * NV; i < (k + 1) * NV; i++) t += ac.getW(i); return t / NV })
       ok(al.every((a, k) => k === 0 ? a > 0.95 : a < al[k - 1] - 0.2) && al[NC - 1] > 0.3, `each copy fainter than the one before: vertex alpha ${al.map(a => a.toFixed(2))} x ghost ${G?.ghost} (her body 1)`)
     }
     ok(meta.copy_tris >= 7000, `copies rebuilt at a budget that does not shard from behind (${meta.copy_tris} tris per copy, s1 had 3999)`)
+  }
+  { // M314 12-12 (Alex: 'the front pass on ALL ghosts'): every ghost copy (fox line, Croakavis, Arcet) draws only its FRONT surface
+    const am = b.meshes.aura, dm = b.meshes.auraDepth
+    ok(!!G?.front && !!dm && dm.material === depthM && dm.renderOrder === 1 && dm.geometry === am.geometry, `a copy draws only its FRONT surface: a depth-only pass of the copies after her body (renderOrder ${dm?.renderOrder}), not the shards behind it`)
+  }
+  if (name === 'croakavis') { // M314 12-12 (Alex: 'the copy carries her LURE too'): her lure is in her EYES mesh (all b_lure* weight); the copy holds every lure triangle
+    const mesh = (n: string) => { let r: THREE.Mesh | null = null; g.scene.traverse(o => { if (o.name === n && (o as THREE.Mesh).isMesh) r = o as THREE.Mesh }); return r as unknown as THREE.Mesh }
+    const sk = mesh('aura') as unknown as THREE.SkinnedMesh, names = sk.skeleton.bones.map(x => x.name)
+    const lureW = (geo: THREE.BufferGeometry, i: number, pre: string) => { const sj = geo.getAttribute('skinIndex'), sw = geo.getAttribute('skinWeight'); let w = 0
+      for (let c = 0; c < 4; c++) if (new RegExp(`^${pre}lure\\d?$`).test(names[sj.getComponent(i, c)] ?? '')) w += sw.getComponent(i, c); return w }
+    const lureTris = (geo: THREE.BufferGeometry, pre: string) => { const ix = geo.getIndex()!, P = geo.getAttribute('position'), out: string[] = []
+      for (let t = 0; t < ix.count; t += 3) { const vs = [0, 1, 2].map(k => ix.getX(t + k)); if (vs.every(i => lureW(geo, i, pre) > 0.5)) out.push(vs.map(i => [P.getX(i), P.getY(i), P.getZ(i)].map(x => x.toFixed(4)).join()).sort().join('|')) }
+      return out }
+    const eyeL = lureTris(mesh('eyes').geometry, 'b_'), copyL = new Set(lureTris(mesh('aura').geometry, 'b_e0_'))
+    const missing = eyeL.filter(k => !copyL.has(k)).length
+    ok(eyeL.length > 500 && missing === 0 && copyL.size === eyeL.length && meta.lure_tris === eyeL.length, `her copy carries her LURE: all ${eyeL.length} lure triangles of her eyes mesh are in the copy, on the copy's own lure bones (${missing} missing, copy has ${copyL.size}; build ${meta.lure_tris})`)
   }
   const roots = KS.map(k => b.bones.find(x => x.name === `b_e${k}_root`)!), cen = KS.map(k => b.bones.find(x => x.name === `b_e${k}_${RIG.centre ?? 'root'}`)!), cpaw = KS.map(k => b.bones.find(x => x.name === `b_e${k}_${RIG.cpaw}`)!)
   const paws = b.bones.filter(x => RIG.paws.test(x.name)), headB = b.bones.find(x => x.name === 'b_head')!

@@ -7,6 +7,7 @@ rig, 19 bones), written to the live glb. Adapted from build_idle_copies_vulnavex
 - The copy rides its own copy of her skeleton (b_e0_<bone>, rest scale 1e-3 on b_e0_root, a child of b_root, 0.4 up inside her) and HOPS a lap
   round her on her RUN clip (rotation AND translation tracks: the frog's run keys paw / foot / throat / lid translations, and a pitching root
   rotation, composed under the copy's heading). Fade = scale + slide out of / back into her, as the foxes.
+- LURE (M314 s2, Alex 12-12): the copy carries her lure too (taken whole from the eyes mesh: it is 100% lure-weighted there), so it is all of her.
 - POSE: she glances at it as it peels off (head up flinch), neck + head follow it round, her lure lifts + swishes while it hops (the frog has no
   tail). Arms + legs hang off chest / hips, so her paws keep the idle's.
 src = her live echo-stripped glb at 878eaa04 (git show), old BIN = byte prefix (asserted), body / eyes unchanged."""
@@ -68,6 +69,18 @@ COL = BC[near].astype(np.uint8)   # her OWN colours (11-30b): the nearest body v
 N = np.zeros_like(v); fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
 for i in range(3): np.add.at(N, f[:, i], fn)
 N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+# M314 s2 (Alex 12-12 'the copy carries her LURE too'): her lure lives in the EYES mesh (every vertex weighted 100% to b_lure / b_lure2 / b_lure3,
+# none mixed with the eyes), so the decimated body alone had none. The copy takes the lure's triangles whole (not decimated: a thin stalk shards)
+NB = len(v)
+ep = J['meshes'][J['nodes'][NI['eyes']]['mesh']]['primitives'][0]
+EP = acc(J, BIN, ep['attributes']['POSITION']).astype(float); EF = acc(J, BIN, ep['indices']).reshape(-1, 3); EJ = acc(J, BIN, ep['attributes']['JOINTS_0']); EW = acc(J, BIN, ep['attributes']['WEIGHTS_0'])
+LJ = [sk['joints'].index(NI[b]) for b in ('b_lure', 'b_lure2', 'b_lure3')]
+lw = sum(((EJ.astype(int) == j) * (EW / 255.0)).sum(1) for j in LJ)
+LT = (lw[EF] > 0.5).all(1); LV = np.unique(EF[LT]); assert ((lw > 0.99) | (lw < 0.01)).all() and len(LV) > 0, 'the lure is not a clean part of the eyes mesh'
+remap = -np.ones(len(EP), np.int64); remap[LV] = np.arange(len(LV)) + NB
+v = np.concatenate([v, EP[LV]]); f = np.concatenate([f, remap[EF[LT]]])
+COL = np.concatenate([COL, acc(J, BIN, ep['attributes']['COLOR_0'])[LV].astype(np.uint8)]); N = np.concatenate([N, acc(J, BIN, ep['attributes']['NORMAL'])[LV].astype(float)])
+LURE_TRIS = int(LT.sum())
 
 # ---- the copy skeletons: b_e<k>_<bone>, the same rest locals, under b_e<k>_root (child of b_root), rest scale 1e-3 ----
 nb0 = len(J['nodes']); cmap = []   # cmap[k][original node] = copy node
@@ -104,8 +117,8 @@ def add_acc(arr, ctype, typ, target=None, norm=False, mm=False):
 sk['inverseBindMatrices'] = add_acc(np.concatenate([IBM] * (1 + NC)).astype(np.float32), 5126, 'MAT4')   # a copy's bind = hers (b_root rest = identity)
 PP, CC, JJ, WW, NN, FF = [], [], [], [], [], []
 for k in range(NC):
-    PP.append(v); CC.append(COL); NN.append(N); WW.append(BW[near]); FF.append(f + k * len(v))
-    JJ.append((BJ[near].astype(int) + nj0 * (1 + k)).astype(np.uint8))
+    PP.append(v); CC.append(COL); NN.append(N); WW.append(np.concatenate([BW[near], EW[LV]])); FF.append(f + k * len(v))
+    JJ.append((np.concatenate([BJ[near], EJ[LV]]).astype(int) + nj0 * (1 + k)).astype(np.uint8))
 assert nj0 * (1 + NC) <= 255 and NC * len(v) < 65535
 prim = {'attributes': {'POSITION': add_acc(np.concatenate(PP).astype(np.float32), 5126, 'VEC3', 34962, mm=True),
                        'COLOR_0': add_acc(np.concatenate(CC), 5121, 'VEC4', 34962, norm=True),
@@ -241,4 +254,5 @@ meta = dict(spirit=SPIRIT, colour='her own (nearest body vertex COLOR_0), drawn 
 meta['tris_after'] = meta['tris_before'] + meta['aura_tris']
 if WALK_LIFT: meta['walk_lift_glb'] = WALK_LIFT
 meta['copy_fps'] = COPY_FPS
+meta['lure_tris'] = LURE_TRIS; meta['lure_verts'] = int(len(LV)); meta['copy_body_tris'] = int(len(f)) - LURE_TRIS
 json.dump(meta, open(os.path.join(D, f'{SPIRIT}-idle-copies.json'), 'w'), indent=1); print(json.dumps(meta))

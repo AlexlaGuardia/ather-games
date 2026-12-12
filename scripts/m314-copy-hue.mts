@@ -115,6 +115,19 @@ try {
       return { out, tot, frames, far, r: m.boundingSphere.radius as number } })
     ok(!!bd && bd.frames >= 5 && bd.out === 0, `bounds: every copy vertex inside her culling box + ball (${bd?.out} of ${bd?.tot} outside over ${bd?.frames} frames; farthest ${bd?.far.toFixed(2)} vs r ${bd?.r})`)
   }
+  { // M314 12-12 (Alex: the front pass on ALL ghosts, fox line + Croakavis): every ghost aura draws only its front surface (depth-only pre-pass after her body)
+    const fr = await p.evaluate(() => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body, a = b?.meshes?.aura, d = b?.meshes?.auraDepth
+      return { tr: !!a?.material?.transparent, op: a?.material?.opacity as number, depth: !!d && d.material.colorWrite === false && d.renderOrder === 1 && d.geometry === a.geometry && d.visible } })
+    ok(fr.tr && fr.op < 0.9 && fr.depth, `the copies are a ghost that shows only its FRONT surface: aura transparent ${fr.tr} opacity ${fr.op}, depth-only pre-pass (renderOrder 1, same geometry) ${fr.depth}`)
+  }
+  if (row === '93') { // M314 12-12 (Alex: Croakavis keeps ONE copy and the copy carries her LURE): the copy holds every lure vertex of her eyes mesh, on its own lure bones
+    const lu = await p.evaluate(() => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body; if (!b) return null
+      const cnt = (part: string, re: RegExp) => { const m = b.meshes[part], g = m.geometry, sj = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), names = m.skeleton.bones.map((x: any) => x.name); let n = 0
+        for (let i = 0; i < g.getAttribute('position').count; i++) { let w = 0; for (let c = 0; c < 4; c++) if (re.test(names[sj.getComponent(i, c)] ?? '')) w += sw.getComponent(i, c); if (w > 0.5) n++ } return n }
+      const copies = b.bones.filter((x: any) => /^b_e\d_root$/.test(x.name)).length
+      return { eyes: cnt('eyes', /^b_lure\d?$/), copy: cnt('aura', /^b_e0_lure\d?$/), copies } })
+    ok(!!lu && lu.copies === 1 && lu.eyes > 300 && lu.copy === lu.eyes, `ONE copy (${lu?.copies}) and it carries her LURE: ${lu?.copy} copy vertices on b_e0_lure* = her own ${lu?.eyes} lure vertices`)
+  }
   ok(errs.length === 0, `0 page errors (${errs.slice(0, 3).join(' | ')})`)
 } finally { await br.close() }
 console.log(fails ? `FAILED ${fails}` : 'ALL PASS'); process.exit(fails ? 1 : 0)

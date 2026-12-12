@@ -441,9 +441,9 @@ export const CROAK_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // potion bottles hanging from her globe (lure tip). glbLen + the clip timing (hRig = rig metrics height_m) are her metrics'.
 /** M314 (Alex 11-30 'her own colours, see-through'): her aura = her idle copies, drawn as a GHOST of her: her body's emissive colour (lit a little brighter), no pulse (12-12: up here, Croakavis's below uses it) */
 export const COPY_GHOST = 0.7, COPY_GHOST_LIGHT = 0.45   // 0.5 / her own 0.14 read dark mauve over the gallery floor (11-30b pixel check)
-const ghosted = (l: SpiritLook): SpiritLook => ({ ...l, glow: { part: 'aura', emissive: l.skin.emissive, lo: COPY_GHOST_LIGHT, hi: COPY_GHOST_LIGHT, hz: 0.35, ghost: COPY_GHOST } })
+const ghosted = (l: SpiritLook): SpiritLook => ({ ...l, glow: { part: 'aura', emissive: l.skin.emissive, lo: COPY_GHOST_LIGHT, hi: COPY_GHOST_LIGHT, hz: 0.35, ghost: COPY_GHOST, front: true } })   // M314 12-12 (Alex): every ghost draws only its front surface (Arcet's s2 depth pass), no far-side shards from behind
 /** M314 s2 (Arcet 12-12): ghosted, but her own lamp (in her aura after the copies) keeps the glow she had: solid, pulsing, outlined */
-const ghostedLamp = (l: SpiritLook): SpiritLook => { const g = ghosted(l), o = l.glow!; return { ...g, glow: { ...g.glow!, front: true, lamp: { emissive: o.emissive, lo: o.lo, hi: o.hi, hz: o.hz } } } }
+const ghostedLamp = (l: SpiritLook): SpiritLook => { const g = ghosted(l), o = l.glow!; return { ...g, glow: { ...g.glow!, lamp: { emissive: o.emissive, lo: o.lo, hi: o.hi, hz: o.hz } } } }
 export const CROAKARA_AW_DIAL: Readonly<Record<string, number>> = { croakgulp: 3.6, croakalys: 3.11, croakavis: 3.29, araeth: 3.38 }
 const croakaraAw = (name: string, aura: string, glbLen: number, hRig: number, rig?: RigLook): SpiritLook => {
   const b = croakForm('mana', 'croakara', '#b49cff', '#e8dcff', glbLen, hRig), base = BASE_PREVIEW.frog!, h = base.h * formAnchor('frog') * CROAKARA_AW_DIAL[name]
