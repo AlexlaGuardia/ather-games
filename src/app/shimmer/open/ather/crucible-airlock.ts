@@ -15,6 +15,7 @@
 // PURE (no react, no three). Test: crucible-airlock.test.ts.
 import { crucibleAt, DEFAULT_TUNE, TUNING, type ClockTune, type LevelPhase } from '../../play3d/crucible-phases'
 import type { Crucible, CrucibleStair, CruciblePart } from './crucible-map'
+import { liveResultLine } from './crucible-guards'   // BETA M493 s13
 
 export interface AirlockTune extends ClockTune { on: boolean }
 
@@ -136,4 +137,5 @@ let live: { st: AirlockState; tune: ClockTune } | null = null
 export const airlockLive = () => live
 export function setAirlockLive(v: { st: AirlockState; tune: ClockTune } | null) { live = v }
 /** the status line's clock part for a floor (page.tsx appends it to 'Pyramid Zero · City'); '' with no clock */
-export const liveClockLine = (level: number) => (live ? clockLine(live.st, level, live.tune) : '')
+/** s13: once my match is decided (crucible-guards.ts: won / out) that word stands in place of the clock */
+export const liveClockLine = (level: number) => liveResultLine() || (live ? clockLine(live.st, level, live.tune) : '')

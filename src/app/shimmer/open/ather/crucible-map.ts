@@ -101,6 +101,8 @@ export interface Crucible {
   solids: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => CruciblePart[]
   /** BETA M493 s12: the airlocks shut right now (live; solids() includes them) */
   gates: CruciblePart[]
+  /** BETA M493 s13: parts opened in play (the wooden Vault door on the last squad: crucible-guards.ts openDoor); solids() skips them */
+  opened: Set<CruciblePart>
   /** the City floor's walking surface at (x, z), or null off the floor */
   groundAt: (x: number, z: number) => number | null
 }
@@ -342,6 +344,7 @@ export function buildCrucible(seed: string, at: { x: number; z: number; y: numbe
   })
   let stamp = 0
   const seen = new Uint32Array(parts.length)
+  const opened = new Set<CruciblePart>()   // s13: the wooden door once the last squad stands
   const gates: CruciblePart[] = []   // s12: the shut airlocks (crucible-airlock.ts fills / empties this; solid while in it)
   const solids = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): CruciblePart[] => {
     if (x1 < ox || z1 < oz || x0 > ox + nb * B || z0 > oz + nb * B) return []
@@ -353,13 +356,14 @@ export function buildCrucible(seed: string, at: { x: number; z: number; y: numbe
           if (seen[idx] === stamp) continue
           seen[idx] = stamp
           const p = parts[idx]
+          if (opened.size && opened.has(p)) continue
           if (p.x0 <= x1 && p.x1 >= x0 && p.z0 <= z1 && p.z1 >= z0 && p.y0 <= y1 && p.y1 >= y0) out.push(p)
         }
     for (const p of gates) if (p.x0 <= x1 && p.x1 >= x0 && p.z0 <= z1 && p.z1 >= z0 && p.y0 <= y1 && p.y1 >= y0) out.push(p)
     return out
   }
   const groundAt = (x: number, z: number) => (Math.abs(x - at.x) <= H && Math.abs(z - at.z) <= H ? fy : null)
-  return { seed, cx: at.x, cz: at.z, y: fy, half: H, parts, pads, stairs, floors, doors, centre: P(0, fy, 0), vaultEntrance, props: dressed.clusters, solids, groundAt, gates }
+  return { seed, cx: at.x, cz: at.z, y: fy, half: H, parts, pads, stairs, floors, doors, centre: P(0, fy, 0), vaultEntrance, props: dressed.clusters, solids, groundAt, gates, opened }
 }
 
 /** The walker's shape with the City's parts added to its solids (null = the shape as it was). */

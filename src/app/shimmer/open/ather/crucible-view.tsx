@@ -6,12 +6,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { walkGrid, padRoute, climbRoute, crucibleSpawnPad, type Crucible, type CruciblePartKind, type WalkGrid } from './crucible-map'
-import { seatMatch, stepSquads, squadSummary, crucibleSquads } from './crucible-squads'
-import { newArena, setArena, activeArena, stepArena, BODY_HP } from './crucible-pvp'   // BETA M493 s5
+import { seatMatch, stepSquads, squadSummary, crucibleSquads, type CrucibleBot } from './crucible-squads'
+import { newArena, setArena, activeArena, stepArena, levelAt, BODY_HP } from './crucible-pvp'   // BETA M493 s5
 import { matchCode, matchSearch, squadWish } from './crucible-match'   // BETA M493 s6
 import { newMatchNet, tickMatchNet, closeMatchNet, matchRead, matchStartMs } from './crucible-match-net'
 import { airlockTune, airlockAt, shutGates, setGates, stairOpen, setAirlockLive, airlockLive, clockLine, hatchTrim, HATCH_PLATE, TRIM_COL, type AirlockState } from './crucible-airlock'   // BETA M493 s12
 import { pressureStep } from './crucible-pvp'
+import { newThrone, stepThrone, openDoor, vaultDoor, setThroneLive, myResult, squadsStanding, liveResultLine } from './crucible-guards'   // BETA M493 s13
 
 const TINT: Record<CruciblePartKind, string> = {
   floor: '#8d8f94', outer: '#a6a8ad', door: '#6f6a62', wall: '#9a9ca1', ruin: '#7c7f86',
@@ -146,6 +147,27 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     t.instanceMatrix.needsUpdate = true; t.computeBoundingSphere()
   }
   useEffect(() => () => { setAirlockLive(null); setGates(c, []) }, [c])
+  // BETA M493 s13: THE THRONE (crucible-guards.ts): the Three Puppet Guards on their plinths, their turn, the last squad, the door
+  const throne = useMemo(() => newThrone(c), [c, match])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setThroneLive({ t: throne, me: () => arena.me }); return () => { setThroneLive(null); c.opened.clear() } }, [throne, arena, c])
+  const guardsRef = useRef<THREE.InstancedMesh>(null)
+  const guardGeo = useMemo(() => new THREE.CapsuleGeometry(0.5, 1.7, 2, 8), [])
+  // graybox: the constructs a pale dead grey, lit a little from inside so they read against the Throne's stone
+  const guardMat = useMemo(() => new THREE.MeshLambertMaterial({ color: '#c4c2bd', emissive: '#2c2b29', flatShading: true }), [])
+  useEffect(() => () => { guardGeo.dispose(); guardMat.dispose() }, [guardGeo, guardMat])
+  const scene = useThree(t => t.scene)
+  const mine = (b: CrucibleBot) => b === arena.me || (b.bot && (!arena.runs || arena.runs(b)))
+  const drawGuards = () => {
+    const g = guardsRef.current; if (!g) return
+    throne.guards.forEach((q, i) => { o.position.set(q.x, q.y + 1.35, q.z); o.rotation.set(0, q.yaw, 0); o.scale.setScalar(1); o.updateMatrix(); g.setMatrixAt(i, o.matrix) })
+    g.instanceMatrix.needsUpdate = true; g.computeBoundingSphere()
+  }
+  /** the wooden door's instance in the floor mesh, scaled to nothing once it is open (its solid is gone from crucible-map's solids()) */
+  const hideDoor = () => {
+    const m = scene.getObjectByName('m493-crucible') as THREE.InstancedMesh | undefined, d = vaultDoor(c); if (!m || !d) return
+    const i = c.parts.indexOf(d); if (i < 0) return
+    o.position.set(d.x0, d.y0, d.z0); o.rotation.set(0, 0, 0); o.scale.setScalar(0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.instanceMatrix.needsUpdate = true
+  }
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1); if (net) tickMatchNet(net, dt)
     let st: AirlockState | null = null
@@ -159,6 +181,9 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     stepSquads(match, dt, arena.runs, st ? (lv => stairOpen(st!, { level: lv })) : undefined)
     stepArena(arena, dt)
     if (st) pressureStep(arena, dt, lv => st!.floors[lv]?.dps ?? 0)
+    stepThrone(throne, arena, dt, st, mine)
+    if (throne.doorOpen && openDoor(c)) hideDoor()
+    drawGuards()
     place()
   })
   // read-only probe (scripts/m493-squads-check.mts)
@@ -173,7 +198,7 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
         me: arena.me && { squad: arena.me.squad, level: arena.me.level, down: !!arena.me.down } }),
       // automation only: hold one bot still (a long wait timer: its brain leaves it standing) so a check can aim at it
       hold: (id: string, s = 600) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.mode = 'wait'; b.wait = s; return true },
-      place: (id: string, x: number, y: number, z: number) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.x = x; b.y = y; b.z = z; return true },
+      place: (id: string, x: number, y: number, z: number) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.x = x; b.y = y; b.z = z; b.level = levelAt(c.floors, y); return true },   // s13: + its floor
       // s6 (scripts/m493-match-check.mts): the match room's book (null = no &match)
       match: () => (net ? matchRead(net) : null),
       // s12 (scripts/m493-airlock-check.mts): the clock, the shut airlocks, the pressure; jump = automation only (adds seconds)
@@ -184,9 +209,15 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
         trim: (() => { const t = trimRef.current, m = new THREE.Matrix4(), v = new THREE.Vector3(); let shown = 0
           if (t) for (let i = 0; i < t.count; i++) { t.getMatrixAt(i, m); v.setFromMatrixScale(m); if (v.x * v.y * v.z > 0) shown++ }
           return { shown, total: trim.length, perHatch: c.stairs.length ? trim.length / c.stairs.length : 0, plate: '#' + gateMat.color.getHexString() } })() } },
-      jump: (s: number) => { skew.current += s; return skew.current } }
+      jump: (s: number) => { skew.current += s; return skew.current },
+      // s13 (scripts/m493-throne-check.mts): the Throne's state; down(id) / downSquad(sq) = automation only (a body drops out, as at 0 hp)
+      throne: () => ({ mode: throne.mode, winner: throne.winner, doorOpen: throne.doorOpen, opened: c.opened.size, shots: throne.shots, hits: throne.hits, turnedAt: throne.turnedAt,
+        standing: squadsStanding(match.bots), result: myResult(throne, arena.me), line: liveResultLine(), drawn: guardsRef.current?.count ?? 0,
+        guards: throne.guards.map(g => ({ id: g.id, name: g.name, x: g.x, y: g.y, z: g.z, post: g.post })) }),
+      down: (id: string) => { const b = match.bots.find(o => o.id === id); if (!b || !b.bot) return false; b.down = true; return true },
+      downSquad: (sq: number) => match.bots.filter(b => b.bot && b.squad === sq).map(b => { b.down = true; return b.id }) }
     return () => { delete w.__crucibleSquads }
-  }, [match, gl, arena, net, c, tune, trim, gateMat])
+  }, [match, gl, arena, net, c, tune, trim, gateMat, throne])
   useEffect(() => () => { gateMat.dispose(); trimMat.dispose() }, [gateMat, trimMat])
   useLayoutEffect(() => {
     const t = trimRef.current
@@ -197,6 +228,8 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
     <instancedMesh ref={ref} args={[geo, mat, net ? match.bots.length : bots.length]} frustumCulled={false} name="m493-squads" />
     {/* s12: the airlocks, one box per stair, scaled to nothing while open (ONE draw call, the unit cube of the floor mesh) */}
     {tune.on && <instancedMesh ref={gatesRef} args={[gateGeo, gateMat, c.stairs.length]} frustumCulled={false} name="m493-airlocks" />}
+    {/* s13: the Three Puppet Guards (one capsule each, ONE draw call) */}
+    <instancedMesh ref={guardsRef} args={[guardGeo, guardMat, throne.guards.length]} frustumCulled={false} name="m493-guards" />
     {tune.on && <instancedMesh ref={trimRef} args={[gateGeo, trimMat, trim.length]} frustumCulled={false} name="m493-airlock-trim" />}
   </>
 }
