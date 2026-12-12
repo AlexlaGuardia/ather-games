@@ -181,7 +181,7 @@ import { ShopPanel } from '../business/shop-panel'   // M114 s2: a Shop zone ope
 import { useLedger } from '../trade-ui'
 import { loadSpot, saveSpot, clearSpot, makeSpot, resumeFrom, gateHopLoad } from './last-spot'   // where you were (a reload in the Wilds resumes there)
 import { GladeGreg, type GregTourState, type GregLive, type GregEscort } from './glade-greg'
-import { walkPlan, gladeTalkPick, walkQuest } from './greg-walk'   // BETA M554: Greg walks the newborn to Bonn (s7: + who E talks to round Bonn)
+import { walkPlan, gladeTalkPick, walkQuest, walkEndsAtDone } from './greg-walk'   // BETA M554: Greg walks the newborn to Bonn (s7: + who E talks to round Bonn)
 import { gregWalkPlaces, walkFree, nearestFree } from './greg-walk-places'
 import { WALK_LINES, WALK_SPEAKER, WALK_SETOFF, type WalkTrigger } from './greg-walk-lines'
 import { biomeGround } from './hollow-goop'   // M34: what a Hollow's sheen borrows
@@ -2647,7 +2647,7 @@ function AtherSliceGame() {
         const g = gregLive.current, k = poseRef.current
         if (Math.hypot(g.x - k.x, g.z - k.z) < 40) {
           L.started = true
-          setGwalk({ plan: walkPlan(gregWalkPlaces({ x: g.x, z: g.z }, gregWalkFreeRef.current)), onSay: gwalkSay, onSetoff: gwalkSetoff, onDone: () => setGwalk(null) })
+          setGwalk({ plan: walkPlan(gregWalkPlaces({ x: g.x, z: g.z }, gregWalkFreeRef.current)), onSay: gwalkSay, onSetoff: gwalkSetoff, onDone: w => { if (walkEndsAtDone(w)) setGwalk(null) } })   // smalls 12-12b: past the handoff he stays at her shoulder until she is heard (`!sent` above)
         }
       }
       // checks: read the walk; again() = a second walk from where Greg stands (the check's run-ahead leg, without a second newborn)

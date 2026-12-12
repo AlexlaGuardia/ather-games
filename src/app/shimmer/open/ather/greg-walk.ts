@@ -54,7 +54,12 @@ export interface WalkPlaces {
 /** M554 N7 (walk 9 N3, Alex 12-12 'Greg stops BESIDE Bonn'): the handoff spot stands HAND_SIDE m off her ACROSS the line he walks in
  *  on and HAND_BACK m back toward it, at her shoulder, so the keeper following behind him sees her past him (walk 9: he stopped 2.6 m
  *  in front of her on that line and she was only the '!' over his head). The first side that is clear ground (inBonns.free), else +1. */
-export const HAND_SIDE = 1.7, HAND_BACK = 0.6
+export const HAND_SIDE = 2.3, HAND_BACK = 0.6   // smalls 12-12b: 1.7 -> 2.3 (f-bonn-welcome: from a keeper 2.8 m off her, 30 deg round from him, 11.7 -> 13.8 deg off her line)
+
+/** M554 smalls 12-12b (f-bonn-welcome: Greg hidden right behind Bonn, he was already walking home across her back): a walk that reached
+ *  its handoff does NOT end at its last line. He stays at her shoulder, facing the keeper, through her welcome; the page ends the walk
+ *  when she has been heard (`sent` goes false) and he walks home then. Only a let-go walk (the keeper ran on) ends here. */
+export const walkEndsAtDone = (s: WalkState): boolean => s.letGo
 export function handSpot(bonn: Pt, from: Pt, free?: (x: number, z: number) => boolean): Pt {
   const L = Math.hypot(bonn.x - from.x, bonn.z - from.z) || 1, ux = (bonn.x - from.x) / L, uz = (bonn.z - from.z) / L
   const side = (sg: number): Pt => ({ x: bonn.x - uz * sg * HAND_SIDE - ux * HAND_BACK, z: bonn.z + ux * sg * HAND_SIDE - uz * HAND_BACK })

@@ -334,7 +334,10 @@ try {
       ok(losBad === 0, `N7: nothing solid between the camera and Bonn (${los.length - losBad}/${los.length} steps clear, ${L.toFixed(1)} m)`) }
     { const g = (await GW()).greg, k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number } | null
       if (g && k) { const fb = Math.atan2(bonn.x - k.x, bonn.z - k.z), fg = Math.atan2(g.x - k.x, g.z - k.z), d = ((fg - fb + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
-        console.log(`  (f: Greg ${Math.hypot(g.x - k.x, g.z - k.z).toFixed(1)} m from the keeper, ${(d * 180 / Math.PI).toFixed(0)} deg off her line)`) } }
+        console.log(`  (f: Greg ${Math.hypot(g.x - k.x, g.z - k.z).toFixed(1)} m from the keeper, ${(d * 180 / Math.PI).toFixed(0)} deg off her line)`)
+        // smalls 12-12b (pad2 f: -4 deg, he was walking home across her back): he stays at her shoulder through her welcome, in frame beside her
+        ok(Math.abs(d * 180 / Math.PI) >= 12 && Math.hypot(g.x - bonn.x, g.z - bonn.z) < 3, `Ff: Greg beside Bonn in her welcome, not hidden behind her (${(d * 180 / Math.PI).toFixed(0)} deg off her line, >= 12; ${Math.hypot(g.x - bonn.x, g.z - bonn.z).toFixed(1)} m from her, < 3; pad2: -4)`) }
+      else ok(false, 'Ff: Greg and the keeper read at her welcome') }
     ok(!!welcome && (await bubble()) === welcome, `F: her welcome on screen at the shot: "${welcome.slice(0, 80)}"`)
     // G (s7, walk 8 N6): through her talk as a player clicking on ('…' or the first answer); then the W6 card waits DIAL_SETTLE_S
     for (let i = 0; i < 40 && await bubble() !== null; i++) {

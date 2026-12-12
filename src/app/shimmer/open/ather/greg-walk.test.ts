@@ -1,7 +1,7 @@
 // BETA M554: Greg's walk to Bonn (greg-walk.ts) + its signed lines (greg-walk-lines.ts vs lark 12-11j + 12-11l). Run:
 //   npx tsx src/app/shimmer/open/ather/greg-walk.test.ts
 import { existsSync, readFileSync } from 'node:fs'
-import { walkPlan, handSpot, HAND_SIDE, HAND_BACK, walkStep, startWalkState, routeArc, homeWay, gladeTalkPick, ESCORT_SPEED, STOP_R, SETOFF_CUE, HANDOFF_AFTER, BONN_SENT_REACH, type WalkPlan, type WalkState } from './greg-walk'
+import { walkPlan, handSpot, HAND_SIDE, HAND_BACK, walkEndsAtDone, walkStep, startWalkState, routeArc, homeWay, gladeTalkPick, ESCORT_SPEED, STOP_R, SETOFF_CUE, HANDOFF_AFTER, BONN_SENT_REACH, type WalkPlan, type WalkState } from './greg-walk'
 import { TTL } from '../shared/hud-say'
 import { PICK_REACH } from '../shared/aim-pick'
 import { GREG_E_REACH } from './glade-cluster'
@@ -178,5 +178,9 @@ const follow = (gap: number): Policy => (_t, g, me) => { const d = Math.hypot(g.
   const h2 = handSpot(B, s4, (x, z) => blockedR(x, z) ? false : true), h1 = handSpot(B, s4)
   ok(Math.hypot(h1.x - B.x, h1.z - B.z) > 1.7 && (h2.x !== h1.x || !blockedR(h1.x, h1.z)), 'handSpot: a blocked side gives the other shoulder')
 }
+// smalls 12-12b: he stays beside Bonn through her welcome (the page ends the walk once she is heard); a let-go walk ends at once
+ok(!walkEndsAtDone({ ...startWalkState(), phase: 'done' }) && walkEndsAtDone({ ...startWalkState(), phase: 'done', letGo: true }), 'a walk that reached its handoff keeps Greg at her shoulder; a let-go ends')
+{ const k = 2.8, D = Math.hypot(HAND_SIDE, HAND_BACK), r = Math.PI / 6, deg = Math.atan2(D * Math.sin(r), k + D * Math.cos(r)) * 180 / Math.PI
+  ok(deg >= 12 && D < 3, `from a keeper 2.8 m off her, 30 deg round from him, Greg stands ${deg.toFixed(1)} deg off her line (>= 12), ${D.toFixed(2)} m from her (< 3)`) }
 console.log(fails ? `${fails}/${n} FAILED` : `ALL PASS (${n})`)
 if (fails) process.exit(1)
