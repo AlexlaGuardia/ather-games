@@ -404,14 +404,16 @@ while (Date.now() - T0 < MAX_MS) {
     }
     if (!w.on && w.said.includes('walk-handoff') && !w.said.includes('bonn-welcome') && bonnTries < 3) {
       bonnTries++; await watch(4)   // read the handoff line first, as a player does
-      const bonn = gladeKeepers().find(q => q.id === 'bonn')!, g = w.greg ?? bonn, ux = bonn.x - g.x, uz = bonn.z - g.z, ul = Math.hypot(ux, uz) || 1
-      const r = ((bonnTries % 2 ? 30 : -30) * Math.PI) / 180, x = bonn.x + ((ux * Math.cos(r) - uz * Math.sin(r)) / ul) * 2.8, z = bonn.z + ((ux * Math.sin(r) + uz * Math.cos(r)) / ul) * 2.8
+      // walk 9: the ROAD side (Greg's side, where his walk delivers you), not the far/north side: the far side shows Hazel's pad wall
+      // over half the frame (known N7, an Alex layout call) and masked everything else at Bonn. Off Greg's line by +-45 deg (his capsule).
+      const bonn = gladeKeepers().find(q => q.id === 'bonn')!, g = w.greg ?? bonn, ux = g.x - bonn.x, uz = g.z - bonn.z, ul = Math.hypot(ux, uz) || 1
+      const r = ((bonnTries % 2 ? 45 : -45) * Math.PI) / 180, x = bonn.x + ((ux * Math.cos(r) - uz * Math.sin(r)) / ul) * 2.8, z = bonn.z + ((ux * Math.sin(r) + uz * Math.cos(r)) / ul) * 2.8
       const kk = await ev<any>('window.__lanceProbe && window.__lanceProbe.pose()'); walked.push({ what: 'to Bonn after the handoff', m: kk ? Math.round(Math.hypot(kk.x - x, kk.z - z)) : -1 })
-      did(`walk (stood in by gladeAt) to Bonn after the handoff, facing her`); await ev(`window.__ather.gladeAt(${x}, ${z}, ${Math.atan2(x - bonn.x, z - bonn.z)})`); await watch(4)
+      did(`walk (stood in by gladeAt) to Bonn after the handoff, road side (Greg's side), facing her`); await ev(`window.__ather.gladeAt(${x}, ${z}, ${Math.atan2(x - bonn.x, z - bonn.z)})`); await watch(4)
       did(`press E at Bonn (prompt: "${(await snapNow())?.s?.prompt}")`); await p.keyboard.press('KeyE'); await watch(3); continue
     }
-    if (w.said.includes('bonn-welcome') && !s.talk) { if (welcomeAt < 0) { welcomeAt = await game(); did('Bonn\'s welcome closed: one more beat (10 game s) then stop') }
-      if ((await game()) - welcomeAt > 10) { stopWhy = `Bonn's welcome + 10 game s (said ${JSON.stringify(w.said)}, quest "${s.objective}")`; await watch(3); break } }
+    if (w.said.includes('bonn-welcome') && !s.talk) { if (welcomeAt < 0) { welcomeAt = await game(); did('Bonn\'s welcome closed: read on 25 game s (W6, the Hazel pill) then stop') }
+      if ((await game()) - welcomeAt > 25) { stopWhy = `Bonn's welcome + 25 game s (said ${JSON.stringify(w.said)}, quest "${s.objective}")`; await watch(3); break } }
   }
   if (leadOnAt >= 0 && (await game()) - leadOnAt > 480) { stopWhy = `480 game s past Lead on. (act ${sp?.act}, target ${tgt}, quest "${s.objective}", gwalk ${JSON.stringify(await GW())})`; await watch(5); break }
   if (leadOnAt >= 0) { await watch(3); continue }
