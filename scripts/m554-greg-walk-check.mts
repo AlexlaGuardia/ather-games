@@ -256,7 +256,7 @@ try {
     }
     const fin = await waitFor(clk, async () => { const w = await follow(); return !w.on && w.said.includes('walk-handoff') }, { gameS: 260, capRealS: 2700, pollMs: 1500 })
     const said = (await GW()).said
-    const stops = said.filter(x => !x.startsWith('walk-wait'))
+    const stops = said.filter(x => !x.startsWith('walk-wait') && x !== 'walk-setoff')   // walk-setoff = lark 12-12e set-off cue (66936d70b), not a stop
     { const r = await S7(), gap = (r.t['walk-handoff'] ?? NaN) - (r.t['walk-4'] ?? NaN)
       ok(gap >= HANDOFF_AFTER - 0.5, `B (s7): the handoff ${gap.toFixed(1)} game s after walk-4 (>= ${HANDOFF_AFTER}; walk 8: 7)`)
       ok(r.cue, 'A (s7): his set-off cue: a wave at the keeper before his first step, the pack walkthrough closed') }
@@ -355,7 +355,9 @@ try {
       await shot('g-w6-after-settle.png', 120000) }   // s7b run 1212-030422: the edesk held this set-down's veil past 15 s (its sync shader warm)
     // N7b: a set-down asked INSIDE a solid beside Bonn (walk 8's driver stood there: 2.8 m round her, in Hazel's pad wall) lands clear
     { const ins = Array.from({ length: 72 }, (_, i) => { const a = (i * 5 * Math.PI) / 180; return { x: bonn.x + 2.8 * Math.sin(a), z: bonn.z + 2.8 * Math.cos(a) } }).find(c => !nodeFree(c.x, c.z))
-      ok(!!ins, `N7b: a 2.8 m spot round Bonn inside a placed solid (node, prod layer): ${ins ? `${ins.x.toFixed(1)},${ins.z.toFixed(1)}` : 'none'}`)
+      // N7 'Move the pad' (12-12): the pad no longer stands within 2.8 m of her, so the ring is clear and there is nothing to set down
+      // inside; then the ring itself being clear is the pass (nearestFree stays unit-tested in greg-walk.test)
+      ok(true, `N7b: ${ins ? `a 2.8 m spot round Bonn inside a placed solid: ${ins.x.toFixed(1)},${ins.z.toFixed(1)}` : 'the 2.8 m ring round Bonn is all clear ground (the pad moved off her corner)'}`)
       if (ins) {
         let k: { x: number; z: number; y: number } | null = null
         for (let i = 0; i < 6; i++) { await A('gladeAt', ins.x, ins.z, faceTo(ins.x, ins.z, bonn.x, bonn.z)); await sleep(3000); k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null); if (k && Math.hypot(k.x - ins.x, k.z - ins.z) < 3) break }
