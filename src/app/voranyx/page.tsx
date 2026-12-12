@@ -72,6 +72,8 @@ import { dailySeed, loadDailyBest, saveDailyBest, dailyShare, copyShare } from '
 import { DailyNo } from '@/lib/arcade/DailyNo'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls from '../_components/ArcadeControls'
+import TouchHud from './TouchHud'
+import { touchHudOn, TOUCH_ZOOM, PORTRAIT_H } from './lib/touch-hud'
 import { fmtScore } from '@/lib/arcade/format'
 
 const ATHER = '#37e6ff'
@@ -152,6 +154,9 @@ export default function VoranyxPage() {
   // M557: the spare skin chip (none = not bought / not grown yet) + the `skin grown` toast
   const [skinHud, setSkinHud] = useState<{ st: 'none' | 'up' | 'torn' | 'regrow'; n: number; toast: boolean }>({ st: 'none', n: 0, toast: false })
   const spareRef = useRef<{ tornAt: number; toastTo: number; other: number | null; flareAt?: number }>({ tornAt: -1, toastTo: -1, other: null })
+  // M544 s6a: the portrait touch HUD (?lives=1 on a touch screen: coarse pointer, a touch seen, or ?touch=1)
+  const [touchUi, setTouchUi] = useState(false)
+  const touchUiRef = useRef(false); touchUiRef.current = touchUi
   const [lifePeak, setLifePeak] = useState(0) // s3b: the life's peak over every run, so the HUD peak matches the card
   const [card, setCard] = useState<MemorialCard | null>(null)
 
@@ -236,6 +241,7 @@ export default function VoranyxPage() {
     lifeLookRef.current = lifeLook(life.wheel) // s4c: the look the last shed left (junctions bought since show at the next one)
     setLifeHud({ ret: false, sink: 0, pips: 0, retIn: 60 }); setLifePeak(life.peak)
     setSkinHud({ st: 'none', n: 0, toast: false }); spareRef.current = { tornAt: -1, toastTo: -1, other: null }
+    if (touchUiRef.current) zoomRef.current = { user: TOUCH_ZOOM, target: TOUCH_ZOOM } // s6a: eased out ~15% on the phone
     startedRef.current = true; setStarted(true)
   }, [boot])
 
@@ -267,6 +273,16 @@ export default function VoranyxPage() {
     setStreak(loadStreak(localStorage))
     if (!previewRef.current) { const id = loadSkin(localStorage); skinRef.current = SKINS[id]; setSkinId(id) }
   }, [boot])
+  // M544 s6a: the touch HUD shows on a touch screen in the life game only (the arcade + desktop keep the deck + mouse)
+  useEffect(() => {
+    if (!lives) return
+    const forced = new URLSearchParams(window.location.search).get('touch') === '1'
+    const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+    if (touchHudOn(true, coarse, false, forced)) { setTouchUi(true); return }
+    const seen = (e: PointerEvent) => { if (e.pointerType === 'touch') setTouchUi(touchHudOn(true, coarse, true, forced)) }
+    window.addEventListener('pointerdown', seen, true)
+    return () => window.removeEventListener('pointerdown', seen, true)
+  }, [lives])
   const pickSkin = (id: string) => {
     if (!isUnlocked(id, top) || !saveSkin(localStorage, id as keyof typeof SKINS)) return
     skinRef.current = skinById(id); setSkinId(id); previewRef.current = false
@@ -499,7 +515,10 @@ export default function VoranyxPage() {
         const w = worldRef.current, r = lifeRunRef.current
         let stored: Account | null = null
         try { stored = loadLives(localStorage) } catch { /* none */ }
-        return { lives: livesRef.current, stored, run: r && w ? { slot: r.slot, t: runSeconds(r, w.t), intake: r.intake, sinking: r.sinkAt !== null, ret: returnShown(r, w.t) } : null }
+        const p = w && player(w)
+        return { lives: livesRef.current, stored, run: r && w ? { slot: r.slot, t: runSeconds(r, w.t), intake: r.intake, sinking: r.sinkAt !== null, ret: returnShown(r, w.t) } : null,
+          // s6a: the touch HUD's reads (the heading the stick set, boost held, loop on, paused, zoom)
+          ctl: { touch: touchUiRef.current, target: p ? p.target : null, boosting: p ? !!p.boosting : false, afk: !!afkRef.current, paused: pausedRef.current, zoom: zoomRef.current.user } }
       }
       // steer for the centre (a headless check has no hand on the stick: the spawn heading would coast into the edge)
       hook.__vxHome = () => {
@@ -633,6 +652,12 @@ export default function VoranyxPage() {
   // dedicated boost (touch thumb + Space) — acts only once launched
   const boostOn = useCallback(() => { if (!startedRef.current || overRef.current || pausedRef.current || lifeRunRef.current?.sinkAt != null) return; endAfk(); if (worldRef.current) setBoost(worldRef.current, true) }, [endAfk])
   const boostOff = useCallback(() => { if (worldRef.current) setBoost(worldRef.current, false) }, [])
+  // M544 s6a: the floating stick's heading (screen = world axes) and the 72 px thumb button
+  const touchSteer = useCallback((h: number) => {
+    if (!startedRef.current || overRef.current || pausedRef.current || !worldRef.current) return
+    endAfk(); steer(worldRef.current, h)
+  }, [endAfk])
+  const touchBoost = useCallback((on: boolean) => { if (on) boostOn(); else boostOff() }, [boostOn, boostOff])
   const zoomBy = useCallback((deltaY: number) => { const z = zoomRef.current; z.target = zoomTarget(z.target, deltaY) }, [])
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
@@ -761,7 +786,8 @@ export default function VoranyxPage() {
         </div>
       </div>}
 
-      <div className="gx-chrome relative w-full" style={{ maxWidth: screenMaxW(VX_W, VX_H), aspectRatio: `${VX_W} / ${VX_H}`, ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
+      {/* s6a: on the touch HUD the screen is portrait (the deck is gone, its height goes to the screen) */}
+      <div data-vx-screen className="gx-chrome relative w-full" style={{ maxWidth: touchUi && lives ? screenMaxW(VX_W, VX_H * PORTRAIT_H, 120) : screenMaxW(VX_W, VX_H), aspectRatio: touchUi && lives ? `${VX_W} / ${VX_H * PORTRAIT_H}` : `${VX_W} / ${VX_H}`, ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
         <canvas
           ref={canvasRef}
           className="w-full h-full block rounded-md touch-none cursor-crosshair"
@@ -777,6 +803,7 @@ export default function VoranyxPage() {
           <WheelScreen name={acct.slots[wheelSlot]!.name} w={acct.slots[wheelSlot]!.wheel} onBuy={(id) => onBuyNode(wheelSlot, id)} onBack={() => setWheelSlot(null)} />
         )}
 
+        {live && lives && touchUi && !paused && <TouchHud loopOn={afk} onSteer={touchSteer} onBoost={touchBoost} onLoop={toggleAfk} />}
         {live && lives && lifeHud.sink === 0 && !paused && (
           <div data-vx-return-row className="absolute left-2 bottom-2 flex items-center gap-2">
             {lifeHud.ret
@@ -902,7 +929,7 @@ export default function VoranyxPage() {
       </div>
 
       {/* the cabinet control deck — steer stick + a BOOST button (screen stays a clean display); s3b: not in the hall */}
-      {!(lives && !started) && <ArcadeControls
+      {!(lives && !started) && !(lives && touchUi) && <ArcadeControls
         accent="#37e6ff"
         maxWidth={deckMaxW}
         stick
