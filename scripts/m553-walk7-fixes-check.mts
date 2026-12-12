@@ -68,14 +68,25 @@ try {
     const sfx = Math.cos(station.b.yaw), sfz = Math.sin(station.b.yaw)
     const click = (label: string) => p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => (e as HTMLElement).innerText.replace(/^\s*›?\s*/, '').trim() === l) as HTMLElement | undefined; b?.click(); return !!b }, label)
     // like m402-s3's talkTo: on foot (a seeded drove keeper may load at the wheel), stood at the Station's door, E once it is in reach
+    // s2 (12-12, M553 leftovers): edesk 1211 x3 read market reach null at the raw-region door. Now: the LIVE door (__market.doors(),
+    // the step a pad may have moved), either E path counts (the street door's aim-pick OR the hall counter, __hall.reach(), which
+    // keeps the door's own reach null while you stand at her counter), and a third try stands at Veyra's own spot (__station.veyra)
     let t9 = false
+    const live = await p.evaluate(() => ((window as any).__market?.doors() ?? []).find((d: any) => d.key === 'front:station') ?? null) as { at: { x: number; z: number }; yaw: number } | null
+    const at = live?.at ?? station.at, lfx = live ? Math.cos(live.yaw) : sfx, lfz = live ? Math.sin(live.yaw) : sfz
+    const vy = await p.evaluate(() => (window as any).__station?.veyra?.() ?? null) as { x: number; z: number } | null
+    console.log(`  (door raw ${station.at.x.toFixed(1)},${station.at.z.toFixed(1)} live ${live ? `${at.x.toFixed(1)},${at.z.toFixed(1)}` : 'none'} · veyra ${vy ? `${vy.x.toFixed(1)},${vy.z.toFixed(1)}` : 'none'})`)
+    const inReach = () => p.evaluate(() => (window as any).__market?.reach() === 'front:station' || (window as any).__hall?.reach() === true) as Promise<boolean>
     for (let i = 0; i < 3 && !t9; i++) {
       if ((await p.evaluate(() => (window as any).__drive.foot()?.mode)) === 'drive') { await p.evaluate(() => (window as any).__drive.seat()); await waitFor(clk, async () => (await p.evaluate(() => (window as any).__drive.foot()?.mode)) === 'foot', { gameS: 4, capRealS: 60 }) }
-      await p.evaluate((a: number, b: number, c: number) => (window as any).__drive.footTp(a, b, c), station.at.x + sfx * 0.8, station.at.z + sfz * 0.8, Math.atan2(sfx, sfz))
-      const r = await waitFor(clk, async () => await p.evaluate(() => (window as any).__market?.reach()) === 'front:station', { gameS: 6, capRealS: 90 })
-      console.log(`  (try ${i + 1}: reach ${await p.evaluate(() => (window as any).__market?.reach())} ${r.ok}, mode ${await p.evaluate(() => (window as any).__drive.foot()?.mode)})`)
+      if (i < 2 || !vy) await p.evaluate((a: number, b: number, c: number) => (window as any).__drive.footTp(a, b, c), at.x + lfx * 0.8, at.z + lfz * 0.8, Math.atan2(lfx, lfz))
+      else { const dx = vy.x - at.x, dz = vy.z - at.z, L = Math.hypot(dx, dz) || 1; const sx = vy.x - dx / L * 1.4, sz = vy.z - dz / L * 1.4
+        await p.evaluate((a: number, b: number, c: number) => (window as any).__drive.footTp(a, b, c), sx, sz, Math.atan2(-(vy.x - sx), -(vy.z - sz))) }
+      const r = await waitFor(clk, inReach, { gameS: 6, capRealS: 90 })
+      console.log(`  (try ${i + 1}: reach ${await p.evaluate(() => (window as any).__market?.reach())} hall ${await p.evaluate(() => JSON.stringify((window as any).__hall?.dbg?.() ?? null))} ${r.ok}, mode ${await p.evaluate(() => (window as any).__drive.foot()?.mode)}, talk ${await p.evaluate(() => !!document.querySelector('[data-talk-option]'))})`)
       await p.keyboard.press('KeyE')
       t9 = (await waitFor(clk, async () => /Did he say where\?/.test(await text()), { gameS: 5, capRealS: 60 })).ok
+      if (!t9) await shot(`a0-try${i + 1}.jpg`)
     }
     ok(t9, 'A: T9 at the desk')
     const mapUp = () => p.evaluate(() => !!document.querySelector('[data-map="base"]')) as Promise<boolean>
