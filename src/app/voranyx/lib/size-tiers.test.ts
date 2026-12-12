@@ -1,6 +1,6 @@
 // M556 s1: the size tiers by length (1k / 2k / 3k+) + their draw. Run: npx tsx src/app/voranyx/lib/size-tiers.test.ts
 import { sizeTier, tierFeatures, TIER_AT, STACK_MAX, type SizeTier } from './size-tiers'
-import { drawSerpent, HALO_W, HALO_K } from './serpent-draw'
+import { drawSerpent, HALO_W, HALO_K, HALO_OPT, HALO_SETS } from './serpent-draw'
 import { ELEM_COLOR, SKINS } from './serpent'
 import { previewLook } from './stage-looks'
 
@@ -161,6 +161,25 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
       ok(`softHalo ${nm}: the light at the body's edge stays about the old band's (${cum.toFixed(3)} vs ${ha.toFixed(3)}), never a hard step: the outer ring is <= 30% of it`,
         cum >= ha * 0.9 && cum <= ha * 1.25 && ha * HALO_K <= ha * 0.3)
       ok(`softHalo ${nm}: no blur, and unset = the old single 1.7 bw stroke`, blurs(h.calls) === blurs(o.calls) && at(o.calls, bw * 1.7) === `globalAlpha=${ha.toFixed(3)}` && at(h.calls, bw * 1.7) === '')
+    }
+    // s6 (edesk fps): the halo strokes run on a decimated spine (every HALO_OPT.step-th bead) with a bevel join, and the
+    // full spine is laid again for the body stroke after; every stroke set keeps the edge light, the default stays <= 30% a ring
+    {
+      const h = recCtx(); drawSerpent(h.ctx, { ...base, pts: big, size: sz, softHalo: true })
+      const k0 = h.calls.indexOf(`lineWidth=${(bw * HALO_W[0]).toFixed(3)}`), kEnd = h.calls.indexOf(`lineWidth=${(bw * HALO_W[HALO_W.length - 1]).toFixed(3)}`)
+      const lastBegin = (k: number) => h.calls.slice(0, k).lastIndexOf('beginPath()')
+      const verts = (k: number) => { const b = lastBegin(k); return h.calls.slice(b, k).filter((c) => c.startsWith('lineTo(')).length }
+      const bodyK = h.calls.indexOf(`lineWidth=${bw.toFixed(3)}`, kEnd)
+      const nB = big.length / 3
+      ok(`softHalo s6: the halo path has ~1/${HALO_OPT.step} of the spine's vertices (${verts(k0)} vs body ${verts(bodyK)}), the body stroke the full spine`,
+        HALO_OPT.step >= 2 && verts(k0) <= Math.ceil((nB - 1) / HALO_OPT.step) + 1 && verts(k0) >= Math.floor((nB - 1) / HALO_OPT.step) && verts(bodyK) === nB - 1)
+      ok(`softHalo s6: the halo strokes use a ${HALO_OPT.join} join (no per-vertex round arc)`, HALO_OPT.join !== 'round' && h.calls.slice(0, k0).reverse().find((c) => c.startsWith('lineJoin=')) === `lineJoin=${HALO_OPT.join}`)
+      for (const [n, hs] of Object.entries(HALO_SETS)) {
+        const cum = 1 - (1 - 0.14 * hs.k) ** hs.w.length
+        ok(`softHalo s6: the ${n}-stroke set keeps the edge light (${(cum / 0.14).toFixed(2)} of the old band), widest > 1.7 bw, widest first`,
+          hs.w.length === +n && cum >= 0.14 * 0.9 && cum <= 0.14 * 1.25 && hs.w[0] > 1.7 && hs.w.every((w, i) => i === 0 || w < hs.w[i - 1]))
+      }
+      ok(`softHalo s6: the shipped stroke set (${HALO_OPT.n}) keeps a ring <= 30% of the light (no hard step)`, (HALO_SETS[HALO_OPT.n]?.k ?? 1) <= 0.33)
     }
   }
 

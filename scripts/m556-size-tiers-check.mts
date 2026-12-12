@@ -134,12 +134,23 @@ try {
   const onB = await fps(p)
   // s2: what each feature costs (read only, printed: which stroke to cut next), same held scene
   const per: string[] = []
-  for (const k of ['aura', 'core', 'trail', 'stack']) {
+  for (const k of ['aura', 'core', 'trail', 'stack', 'halo']) { // s6: 'halo' = the soft halo back to the old single stroke
     await call(p, '__vxTierDrop', [k]); await waitGameSeconds(clk, 0.3)
     per.push(`-${k} ${await fps(p)}`)
   }
   await call(p, '__vxTierDrop', [])
   console.log(`  .. fps per feature dropped (tiers on otherwise): ${per.join(' · ')}`)
+  // s6: the soft halo's options (strokes / vertex step / join), read only, then back to the shipped setting
+  const halo0 = await call(p, '__vxHalo') as { n: number; step: number; join: string } | null
+  if (halo0 && typeof halo0 === 'object') {
+    const hp: string[] = []
+    for (const o of [{ n: 4, step: 1, join: 'round' }, { n: 4, step: 1, join: 'bevel' }, { n: 4, step: 3, join: 'bevel' }, { n: 3, step: 2, join: 'bevel' }, { n: 2, step: 2, join: 'bevel' }]) {
+      await call(p, '__vxHalo', o); await waitGameSeconds(clk, 0.3)
+      hp.push(`n${o.n}/s${o.step}/${o.join} ${await fps(p)}`)
+    }
+    await call(p, '__vxHalo', halo0)
+    console.log(`  .. fps per halo option (shipped n${halo0.n}/s${halo0.step}/${halo0.join}): ${hp.join(' · ')}`)
+  }
   const big1 = await bigNow()
   await call(p, '__vxHold', false)
   const on = +((onA + onB) / 2).toFixed(1)

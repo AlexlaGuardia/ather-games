@@ -59,7 +59,7 @@ import { countdownLine, line, skinRegrowLine } from './lib/lines'
 import { sfx } from './lib/sfx'
 import { isNewBest, ringNear } from '@/lib/arcade/sfx-takes'
 import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, skinById, markingFor, type Marking, type Skin } from './lib/serpent'
-import { drawSerpent } from './lib/serpent-draw'
+import { drawSerpent, HALO_OPT, HALO_SETS } from './lib/serpent-draw'
 import { lifeLook, type LifeLook } from './lib/stage-looks'
 import { drawSilt } from './lib/silt-draw'
 import { drawCavernsFloor, drawAncient, lastCaverns, cavernsContrast, HEAD_ANG as ANCIENT_HEAD_ANG } from './lib/caverns-draw' // M544 caverns: the life game's arena look
@@ -398,7 +398,9 @@ export default function VoranyxPage() {
       // a life's size cap (wheel.ts sizeCap: 300..5000), null = none: the probe grows a life past it to read any tier
       hook.__vxCap = (cap: number | null) => { const w = worldRef.current; if (!w || modeRef.current === 'daily') return false; probedRef.current = true; w.cap = cap ?? undefined; return true }
       hook.__vxTierOff = (off: boolean) => { TIER_OFF.off = !!off; return TIER_OFF.off }
-      hook.__vxTierDrop = (keys: string[]) => { TIER_OFF.drop = Array.isArray(keys) ? keys.filter((k) => ['aura', 'core', 'trail', 'stack', 'sheen', 'glow'].includes(k)) : []; return TIER_OFF.drop }
+      hook.__vxTierDrop = (keys: string[]) => { TIER_OFF.drop = Array.isArray(keys) ? keys.filter((k) => ['aura', 'core', 'trail', 'stack', 'sheen', 'glow', 'halo'].includes(k)) : []; return TIER_OFF.drop }
+      // M556 s6: the soft halo's knobs (strokes 4/3/2, vertex step, join), read per option in one edesk run; returns the live setting
+      hook.__vxHalo = (o?: { n?: number; step?: number; join?: CanvasLineJoin }) => { if (o) { if (o.n && HALO_SETS[o.n]) HALO_OPT.n = o.n; if (o.step && o.step >= 1 && o.step <= 4) HALO_OPT.step = Math.round(o.step); if (o.join === 'round' || o.join === 'bevel' || o.join === 'miter') HALO_OPT.join = o.join }; return { ...HALO_OPT } }
       hook.__vxHold = (on: boolean) => { if (modeRef.current === 'daily') return false; probedRef.current = true; PROBE_HOLD.on = !!on; return PROBE_HOLD.on }
       // n rivals at this length, coiled round you in view (the fps read with several big worms on screen)
       hook.__vxBigRivals = (n: number, mass: number) => {
@@ -1067,7 +1069,7 @@ function render(canvas: HTMLCanvasElement, w: World, ts: number, cam: { x: numbe
     const size = size0 && TIER_OFF.drop.length ? { ...size0, ...Object.fromEntries(TIER_OFF.drop.map((k) => [k, 0])) } : size0
     const feats: string[] = []
     if (s.skin) drawSpareSkinRim(ctx, pts, elementColor(s.element), t) // M557 s2: the spare skin's rim, an own-colour glow outline under the body
-    const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch, look, ...(size ? { size, feats } : {}), ...(caverns && !TIER_OFF.off ? { softHalo: true } : {}) }) // M556 s5: the soft-edged halo rides the tier switch (the fps A/B counts it)
+    const marking = drawSerpent(ctx, { pts, angle: s.angle, element: s.element, skin, isPlayer: s.isPlayer, hot: s.surging, t, cw, ch, look, ...(size ? { size, feats } : {}), ...(caverns && !TIER_OFF.off && !TIER_OFF.drop.includes('halo') ? { softHalo: true } : {}) }) // M556 s5: the soft-edged halo rides the tier switch (the fps A/B counts it)
     if (s.skin) drawSpareSkin(ctx, pts, elementColor(s.element), t) // M557: the spare skin, a thin shed-layer over the body
     DRAWN.push({ id: s.id, isPlayer: s.isPlayer, head: SKELETON.head, marking, skin: skin.id, beads: pts.length / 3, ...(look ? { stage: look.stage, pair: look.pair, pairLevel: look.pairLevel } : {}), ...(caverns ? { grown: Math.round(s.grown), feats } : {}) })
     if (s.isPlayer && sink > 0) ctx.filter = 'none'

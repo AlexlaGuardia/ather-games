@@ -57,6 +57,11 @@ const AURA_A = 0.2
 // s5b (edesk fps 25.8% with 5 strokes): 4 strokes, each a little brighter (same light at the edge, one less full-body pass)
 export const HALO_W = [1.95, 1.65, 1.35, 1.08] as const
 export const HALO_K = 0.3
+// s6 (edesk fps 30.2%): the halo's knobs, set live by the probe (__vxHalo) so one edesk run reads each option:
+// n = strokes (4 = HALO_W; 3/2 = fewer, a little brighter each), step = spine vertices per halo vertex (the halo is a faint
+// 2 bw blur-free band: every 2nd bead is invisible), join = the halo strokes' line join (a round join tessellates an arc per vertex)
+export const HALO_SETS: Record<number, { w: readonly number[]; k: number }> = { 4: { w: HALO_W, k: HALO_K }, 3: { w: [1.9, 1.5, 1.1], k: 0.32 }, 2: { w: [1.85, 1.25], k: 0.48 } }
+export const HALO_OPT = { n: 4, step: 2, join: 'bevel' as CanvasLineJoin }
 const GLOW_R = 0.62, GLOW_A = 0.2 // s4: the short-body soft glow reaches 0.62 x the old stroke width from the spine (about where its hard edge sat + a fade)
 function spinePath(ctx: CanvasRenderingContext2D, pts: number[], step = 1) {
   ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
@@ -131,10 +136,13 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   spinePath(ctx, pts)
   if (long) { // M556: a tier's glow brightens it; s2: a tiered halo gets round ends (the butt cap was a square at head + tail)
     const ha = S ? 0.12 * S.glow : 0.14
-    if (d.softHalo) { // s5: a soft edge (see HALO_W)
-      const c0 = ctx.lineCap; ctx.lineCap = 'round'; ctx.globalAlpha = ha * HALO_K
-      for (const w of HALO_W) { ctx.lineWidth = Math.max(4, bw * w); ctx.stroke() }
-      ctx.lineCap = c0
+    if (d.softHalo) { // s5: a soft edge (see HALO_W); s6: on a decimated path with its own join (see HALO_OPT)
+      const hs = HALO_SETS[HALO_OPT.n] ?? HALO_SETS[4]
+      const c0 = ctx.lineCap, j0 = ctx.lineJoin; ctx.lineCap = 'round'; ctx.lineJoin = HALO_OPT.join; ctx.globalAlpha = ha * hs.k
+      if (HALO_OPT.step > 1) spinePath(ctx, pts, HALO_OPT.step)
+      for (const w of hs.w) { ctx.lineWidth = Math.max(4, bw * w); ctx.stroke() }
+      ctx.lineCap = c0; ctx.lineJoin = j0
+      if (HALO_OPT.step > 1) spinePath(ctx, pts)
     } else {
       ctx.globalAlpha = ha; ctx.lineWidth = Math.max(4, bw * 1.7)
       if (S) { const c0 = ctx.lineCap; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = c0 } else ctx.stroke()
