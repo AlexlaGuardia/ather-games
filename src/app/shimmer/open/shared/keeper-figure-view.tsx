@@ -19,7 +19,7 @@ import { applyPoseHint, type PoseHint } from './mp-state'   // BETA M248: a remo
 import { newPlayer, stepPlayer, restPose, CLIP_LIMBS, KEEPER_CLIPS, type ClipId, type ClipPose, type KeeperClip } from './keeper-clips'   // BETA M295: placeholder clips
 
 /** BETA M295: what a figure is playing, for the checks (window.__keeperClips): 'me' = the local doll, else a peer id */
-export const CLIP_PROBE = new Map<string, { clip: ClipId; limbs: Record<string, [number, number, number]> }>()
+export const CLIP_PROBE = new Map<string, { clip: ClipId; fade?: number; limbs: Record<string, [number, number, number]> }>()
 /** BETA M295: a clip forced onto a figure for a moment (the checks' play(), a way to see cast / hit / fall on demand): probe key -> until (ms) */
 export const CLIP_FORCE = new Map<string, { id: ClipId; until: number }>()
 if (typeof window !== 'undefined') (window as unknown as { __keeperClips?: unknown }).__keeperClips = {
@@ -38,15 +38,18 @@ if (typeof window !== 'undefined') (window as unknown as { __keeperClips?: unkno
 const SWAPPED = new Map<ClipId, KeeperClip>()
 /** BETA M565 s1b (the world check's regression probe): how far the mitt's drawn (skinned) vertices reach from the hand's own origin
  *  (m, world: an exploded or flung mitt reads large), how many it drew, and for hand-r the held gun prop's distance to it */
-const HV = new THREE.Vector3(), HO = new THREE.Vector3(), HP = new THREE.Vector3()
-function handReach(g: THREE.Object3D, o: THREE.Object3D): { reach: number; verts: number; gun?: number } {
+const HV = new THREE.Vector3(), HO = new THREE.Vector3(), HP = new THREE.Vector3(), HQ = new THREE.Quaternion()
+function handReach(g: THREE.Object3D, o: THREE.Object3D): { reach: number; verts: number; gun?: number; gunTurn?: number } {
   g.updateMatrixWorld(true); o.getWorldPosition(HO)
   let reach = 0, verts = 0
   o.traverse(x => { const m = x as THREE.SkinnedMesh; if (!m.isMesh || !m.visible) return
     const pos = m.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 64))
     for (let i = 0; i < pos.count; i += step) { HV.fromBufferAttribute(pos, i); if (m.isSkinnedMesh) m.applyBoneTransform(i, HV); HV.applyMatrix4(m.matrixWorld); reach = Math.max(reach, HV.distanceTo(HO)); verts++ } })
-  const out: { reach: number; verts: number; gun?: number } = { reach: Math.round(reach * 1e3) / 1e3, verts }
-  if (o.name === 'hand-r') { const p = g.children.find(c => c.name.startsWith('gun:')); if (p) out.gun = Math.round(p.getWorldPosition(HP).distanceTo(HO) * 1e3) / 1e3 }
+  const out: { reach: number; verts: number; gun?: number; gunTurn?: number } = { reach: Math.round(reach * 1e3) / 1e3, verts }
+  if (o.name === 'hand-r') { const p = g.children.find(c => c.name.startsWith('gun:')); if (p) {
+    out.gun = Math.round(p.getWorldPosition(HP).distanceTo(HO) * 1e3) / 1e3
+    // M565 s2: how far the gun's turn is off the hand's (deg; 0 = the gun turns with the hand)
+    HQ.setFromEuler(o.rotation).multiply(PROP_BASE); out.gunTurn = Math.round(THREE.MathUtils.radToDeg(HQ.angleTo(p.quaternion)) * 10) / 10 } }
   return out
 }
 /** BETA M565 s1b: ?handrig=0 builds the figures WITHOUT the skinned mitts (the s1 rigid mitt: hand keys turn it but never curl it).
@@ -54,8 +57,23 @@ function handReach(g: THREE.Object3D, o: THREE.Object3D): { reach: number; verts
 const HAND_RIG = typeof location === 'undefined' || (() => { try { return new URLSearchParams(location.search).get('handrig') !== '0' } catch { return true } })()
 /** BETA M565 s1: probe key -> the figure's body group (read on demand by __keeperClips.hands) */
 export const HAND_PROBE = new Map<string, THREE.Object3D>()
+/** BETA M565 s2: which mitts hold a gun prop (the right one for any held gun, the left too for the Twins' left gun) */
+export type GunHands = { 'hand-l'?: boolean; 'hand-r'?: boolean }
+const NO_CURL = [0, 0, 0, 0] as const
+const PROP_BASE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)   // the figure faces +Z; the prop's barrel is built down -Z
+/** BETA M565 s2 THE RULE: on a hand that holds a gun the GRIP wins over a clip's finger curls (a gun stays gripped: the mitt sits in
+ *  the bake's own grip pose, curls 0); the clip's TURN still applies there and the gun turns with the hand (gunFollowHand). The free
+ *  hand plays the clip's curls + turn as keyed. */
+export const clipCurlFor = (hand: 'hand-l' | 'hand-r', c: readonly number[], gunHands?: GunHands): readonly number[] => (gunHands?.[hand] ? NO_CURL : c)
+/** where a held gun prop sits: at its hand + the grip offset turned by the hand, and turned with it (the prop's own base turn first) */
+const GO = new THREE.Vector3(), GQ = new THREE.Quaternion()
+export function gunFollowHand(prop: THREE.Object3D, hand: THREE.Object3D, base: THREE.Quaternion) {
+  GO.set(0, 0.02, 0.06).applyQuaternion(GQ.setFromEuler(hand.rotation))
+  prop.position.set(hand.position.x + GO.x, hand.position.y + GO.y, hand.position.z + GO.z)
+  prop.quaternion.copy(GQ).multiply(base)
+}
 /** Seat every mover at rest + the clip's offset, and the whole figure at the root's (re-seated each frame: nothing accumulates). */
-export function applyClipPose(group: THREE.Group, pose: ClipPose) {
+export function applyClipPose(group: THREE.Group, pose: ClipPose, gunHands?: GunHands) {
   const r = pose.root
   group.position.set(r.p[0], r.p[1], r.p[2]); group.rotation.set(r.r[0], r.r[1], r.r[2]); group.scale.set(1, r.s, 1)
   for (const l of CLIP_LIMBS) {
@@ -64,7 +82,7 @@ export function applyClipPose(group: THREE.Group, pose: ClipPose) {
     const rest = (o.userData.rest ??= o.position.clone()) as THREE.Vector3, q = pose[l].p
     o.position.set(rest.x + q[0], rest.y + q[1], rest.z + q[2])
     if (l === 'hand-l' || l === 'hand-r') {   // BETA M565 s1: a hand key's turn (about the mitt's centre) + finger curls
-      const r = pose[l].r, c = pose[l].c
+      const r = pose[l].r, c = clipCurlFor(l, pose[l].c, gunHands)   // M565 s2: a gun hand keeps its grip
       o.rotation.set(r[0], r[1], r[2])
       if (curlBodyHand(o, c)) o.userData.clipCurl = c
     }
@@ -116,14 +134,15 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
     })
   }, [body, farBody, probe])
   // the gun rides the BODY, following 'hand-r' each frame (the hand mesh is scaled to a mitten: a child would shrink with it)
-  const prop = useRef<THREE.Group | null>(null), propL = useRef<THREE.Object3D | null>(null)
+  const prop = useRef<THREE.Group | null>(null), propL = useRef<THREE.Object3D | null>(null), gunHands = useRef<GunHands | undefined>(undefined)
   useEffect(() => {
     if (!gun) return
     const g = gunProp(gun); g.rotation.y = Math.PI   // the figure faces +Z; the prop's barrel is built down -Z
     const l = g.getObjectByName(TWIN_L)   // M152 s2: the Twins' left gun rides the LEFT hand
     if (l) { g.remove(l); l.rotation.y = Math.PI; body.group.add(l); propL.current = l }
     body.group.add(g); prop.current = g
-    return () => { body.group.remove(g); if (l) body.group.remove(l); prop.current = null; propL.current = null }
+    gunHands.current = { 'hand-r': true, 'hand-l': !!l }   // M565 s2: these mitts keep their grip under a clip's curls
+    return () => { body.group.remove(g); if (l) body.group.remove(l); prop.current = null; propL.current = null; gunHands.current = undefined }
   }, [gun, body])
   const host = useRef<THREE.Group>(null)
   const t = useRef(0)
@@ -149,13 +168,13 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
       h.visible = d.visible; if (!d.visible) return
       h.position.set(d.x, d.y, d.z); h.rotation.set(0, d.yaw, 0)
       const f = probe ? CLIP_FORCE.get(probe) : undefined, want = f && performance.now() < f.until ? f.id : d.clip
-      if (want) applyClipPose(body.group, stepPlayer(player.current, want, f && want === f.id ? 1 : d.clipRate ?? d.rate, dt, pose.current, scratch.current))   // M295
+      if (want) applyClipPose(body.group, stepPlayer(player.current, want, f && want === f.id ? 1 : d.clipRate ?? d.rate, dt, pose.current, scratch.current), gunHands.current)   // M295
       else poseKeeper(body, t.current, d.action === 'run' ? 1 : d.action === 'walk' ? 0.6 : 0)
       d.handR = body.group.getObjectByName('hand-r')?.getWorldPosition(d.handR ?? handR.current)   // M136: the gather tether starts here
     } else {
       if (spin) h.rotation.y += dt * spin
       const c = clip?.current
-      if (c) applyClipPose(body.group, stepPlayer(player.current, c.id, c.rate, dt, pose.current, scratch.current))   // M295: the peer plays the same clips
+      if (c) applyClipPose(body.group, stepPlayer(player.current, c.id, c.rate, dt, pose.current, scratch.current), gunHands.current)   // M295: the peer plays the same clips; M565 s2: a gun hand keeps its grip
       else {
         poseKeeper(body, t.current, walk?.current ?? 0)
         if (hint?.current) applyPoseHint(body.group, hint.current)
@@ -164,12 +183,13 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
     if (probe) {   // M295: limb positions for the checks (the subject's own transforms, not where the figure stands)
       const limbs: Record<string, [number, number, number]> = {}
       for (const l of CLIP_LIMBS) { const o = l === 'root' ? body.group : body.group.getObjectByName(l); if (o) limbs[l] = [o.position.x, o.position.y, o.position.z] }
-      CLIP_PROBE.set(probe, { clip: player.current.id, limbs })
+      CLIP_PROBE.set(probe, { clip: player.current.id, fade: player.current.fade, limbs })   // M565 s2: fade < 1 = still crossfading into the clip
     }
+    // M565 s2: the gun follows its hand's place AND turn (a clip's hand key turns the mitt; the gun stays in the fist)
     const hand = prop.current && body.group.getObjectByName('hand-r')
-    if (prop.current && hand) prop.current.position.set(hand.position.x, hand.position.y + 0.02, hand.position.z + 0.06)
+    if (prop.current && hand) gunFollowHand(prop.current, hand, PROP_BASE)
     const handL = propL.current && body.group.getObjectByName('hand-l')
-    if (propL.current && handL) propL.current.position.set(handL.position.x, handL.position.y + 0.02, handL.position.z + 0.06)
+    if (propL.current && handL) gunFollowHand(propL.current, handL, PROP_BASE)
   })
   return <group ref={host} rotation-y={yaw}><BlobAnchor r={0.3} kind="keeper" /><primitive object={body.group} />{farBody && <primitive object={farBody.group} />}</group>   // M286 s1: the blob anchor
 }

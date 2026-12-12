@@ -7,7 +7,7 @@ import { sampleClip, restPose, savedKeeperClips, type KeeperClip } from './keepe
 import { cleanClip } from './anim-clips'
 import { buildKeeper } from './keeper-figure'
 import { mergeKeeper } from './keeper-merge'
-import { applyClipPose } from './keeper-figure-view'
+import { applyClipPose, clipCurlFor, gunFollowHand } from './keeper-figure-view'
 import { curlBodyHand, handBoneDeg, HAND_SKIN_BONES, bakeHandPose, curledPose, bodyFrame, HAND_POSES, HAND_PARTS, type HandSkin } from './hand-model'
 import { rotWord } from './fp-hands-pose'
 import { DEFAULT_LOOK } from './keeper-look'
@@ -73,5 +73,32 @@ ok(Object.values(handBoneDeg(hr)!).every(d => d === 0), 'curls back to 0: the ba
 
 // 5. the turn sliders' words at a fresh key (fp-hands-pose rotWord, the hands tuner's): x flip, y turn, z roll
 ok(rotWord(0, 0, 0, 'x') === 'flip' && rotWord(0, 0, 0, 'y') === 'turn' && rotWord(0, 0, 0, 'z') === 'roll', 'turn sliders read flip / turn / roll at rest')
+
+// 6. M565 s2 THE RULE: a gun hand keeps its GRIP under a clip's curls (the key's turn still applies, and the gun turns with it);
+//    the free hand plays the keyed curls. (world check 1212-125809: the gun keeper's keyed run read 0/22, the grip already closed)
+{
+  const gk = mergeKeeper(buildKeeper(DEFAULT_LOOK, P, { handRig: true, grip: true }))
+  const kp = restPose()
+  kp['hand-r'].r[0] = 0.6; kp['hand-r'].c.splice(0, 4, -1, -1, -1, -1)   // a key that would OPEN the gun hand off its handle
+  kp['hand-l'].c.splice(0, 4, 1, 1, 1, 1)
+  applyClipPose(gk.group, kp, { 'hand-r': true })
+  const R = gk.group.getObjectByName('hand-r')!, L = gk.group.getObjectByName('hand-l')!
+  const rd = handBoneDeg(R)!, ld = handBoneDeg(L)!
+  ok(Object.values(rd).every(d => d === 0), `gun hand: the grip holds under the key's curls (bones ${Object.values(rd).join(',')})`)
+  ok(near(R.rotation.x, 0.6), `gun hand: the key's turn still applies (flip ${R.rotation.x})`)
+  ok(ld['index-1'] > 20 && ld['middle-1'] > 20 && ld['flipper-1'] > 20, `free hand: the keyed curls play (index-1 ${ld['index-1']}, middle-1 ${ld['middle-1']})`)
+  ok(clipCurlFor('hand-r', [1, 1, 1, 1], { 'hand-r': true }).every(x => x === 0) && clipCurlFor('hand-l', [1, 1, 1, 1], { 'hand-r': true }).every(x => x === 1) && clipCurlFor('hand-r', [1, 0, 0, 0]).join() === '1,0,0,0', 'clipCurlFor: only a gun hand drops the curls')
+  applyClipPose(gk.group, kp)   // no gun: the same key opens that mitt (the rule is what holds it)
+  ok(Object.values(handBoneDeg(R)!).some(d => d > 20), 'no gun: the same key moves that mitt\'s bones')
+  // the gun follows the hand's TURN: the prop's place + turn in the hand's frame are the same unturned and turned
+  const prop = new THREE.Group(), base = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
+  gk.group.add(prop)
+  const inHand = () => { gk.group.updateMatrixWorld(true); const m = new THREE.Matrix4().copy(R.matrixWorld).invert().multiply(prop.matrixWorld); const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); m.decompose(p, q, s); return { p, q } }
+  R.rotation.set(0, 0, 0); gunFollowHand(prop, R, base); const a = inHand()
+  R.rotation.set(0.6, -0.4, 0.3); gunFollowHand(prop, R, base); const b = inHand()
+  ok(a.p.distanceTo(b.p) < 1e-6 && Math.abs(a.q.dot(b.q)) > 1 - 1e-9, `the gun rides the hand's turn (offset moved ${a.p.distanceTo(b.p).toExponential(1)} m, turn dot ${Math.abs(a.q.dot(b.q)).toFixed(9)})`)
+  R.rotation.set(0, 0, 0); gunFollowHand(prop, R, base)
+  ok(near(prop.position.y - R.position.y, 0.02) && near(prop.position.z - R.position.z, 0.06), 'an unturned hand: the prop where it always sat (hand + 0.02 up, 0.06 fwd)')
+}
 
 console.log(f ? `\n${f} FAILED` : '\nall passed'); process.exit(f ? 1 : 0)

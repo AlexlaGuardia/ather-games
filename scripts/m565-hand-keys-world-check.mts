@@ -70,17 +70,20 @@ const stopFakes = () => { if (tick) clearInterval(tick); if (held) clearInterval
 
 // ── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-type HandR = { r: number[]; c: number[] | null; bones: Record<string, number> | null; reach: number; verts: number; gun?: number } | null
+type HandR = { r: number[]; c: number[] | null; bones: Record<string, number> | null; reach: number; verts: number; gun?: number; gunTurn?: number } | null
 type H = Record<'hand-l' | 'hand-r', HandR>
 try {
   const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => {   // draw calls + triangles, counted at the WebGL calls (the Wilds exposes no renderer)
-    const w = window as any; w.__gls = { calls: 0, tris: 0 }
+    const w = window as any; w.__gls = { calls: 0, tris: 0, skinned: 0 }   // s2: skinned = draws by a skinning program (boneTexture), the mitts' share
     for (const C of [w.WebGL2RenderingContext, w.WebGLRenderingContext]) { if (!C) continue
       const P = C.prototype, tri = (mode: number, n: number) => mode === 4 ? n / 3 : mode === 5 || mode === 6 ? n - 2 : 0
-      const wrap = (k: string, f: (a: any[]) => number) => { const o = P[k]; if (!o) return; P[k] = function (...a: any[]) { w.__gls.calls++; w.__gls.tris += f(a); return o.apply(this, a) } }
+      const sk = new WeakMap<object, boolean>(), up = P.useProgram
+      P.useProgram = function (pr: any) { w.__glsProg = pr; return up.call(this, pr) }
+      const skinned = (gl: any) => { const pr = w.__glsProg; if (!pr) return false; let v = sk.get(pr); if (v === undefined) { v = gl.getUniformLocation(pr, 'boneTexture') !== null; sk.set(pr, v) } return v }
+      const wrap = (k: string, f: (a: any[]) => number) => { const o = P[k]; if (!o) return; P[k] = function (...a: any[]) { w.__gls.calls++; w.__gls.tris += f(a); if (skinned(this)) w.__gls.skinned++; return o.apply(this, a) } }
       wrap('drawElements', a => tri(a[0], a[1])); wrap('drawArrays', a => tri(a[0], a[2]))
       wrap('drawElementsInstanced', a => tri(a[0], a[1]) * a[4]); wrap('drawArraysInstanced', a => tri(a[0], a[2]) * a[3]) }
   })
@@ -96,6 +99,8 @@ try {
   else console.log('  (no OWNER_KEY: ?tune=1 / V will not open on prod)')
   const hands = (key: string) => p.evaluate((k: string) => { const h = (window as any).__keeperClips?.hands?.(k); return h ? JSON.parse(JSON.stringify(h)) : null }, key) as Promise<H | null>
   const clipOf = (key: string) => p.evaluate((k: string) => (window as any).__keeperClips?.all?.()?.[k]?.clip ?? null, key) as Promise<string | null>
+  // s2: the clip's crossfade (CLIP_FADE 0.14 s = 2 frames at the edesk's ~1.6 fps): < 1 = still blending in from the last clip (no probe = 1)
+  const fadeOf = (key: string) => p.evaluate((k: string) => (window as any).__keeperClips?.all?.()?.[k]?.fade ?? 1, key) as Promise<number>
   const follow = setInterval(async () => { try { const m = await p.evaluate(() => (window as any).__mp?.me?.()); if (m) center = { x: m.x, z: m.z, yaw: m.yaw } } catch { /* navigating */ } }, 500)
   /** load the Wilds (extra query), third person on, the 3 keepers drawn as figures and running */
   async function enter(extra: string, tag: string) {
@@ -113,11 +118,11 @@ try {
     ok(await poll(async () => (await Promise.all(fakes.map(f => clipOf(f.id)))).filter(c => c === 'run').length >= 2, 60000), `${tag}: they RUN (peer clips ${(await Promise.all(fakes.map(f => clipOf(f.id)))).join(',')})`)
   }
   /** a frame-cost leg: fps + calls + tris per frame, the own doll forced into 'run' (the 3 peers run on their own) */
-  const leg = (ms: number) => p.evaluate((ms: number) => new Promise<{ fps: number; calls: number; tris: number; clips: string[] }>(r => {
-    const w = window as any; let n = 0; const t0 = performance.now(), c0 = w.__gls.calls, tr0 = w.__gls.tris, clips = new Set<string>()
+  const leg = (ms: number) => p.evaluate((ms: number) => new Promise<{ fps: number; calls: number; tris: number; skinned: number; clips: string[] }>(r => {
+    const w = window as any; let n = 0; const t0 = performance.now(), c0 = w.__gls.calls, tr0 = w.__gls.tris, s0 = w.__gls.skinned, clips = new Set<string>()
     const tick = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(tick) }; requestAnimationFrame(tick)
     const play = setInterval(() => { w.__keeperClips.play('run', 800); for (const v of Object.values(w.__keeperClips.all()) as any[]) clips.add(v.clip) }, 300)
-    setTimeout(() => { clearInterval(play); r({ fps: n / (ms / 1000), calls: (w.__gls.calls - c0) / Math.max(1, n), tris: (w.__gls.tris - tr0) / Math.max(1, n), clips: [...clips] }) }, ms)
+    setTimeout(() => { clearInterval(play); r({ fps: n / (ms / 1000), calls: (w.__gls.calls - c0) / Math.max(1, n), tris: (w.__gls.tris - tr0) / Math.max(1, n), skinned: (w.__gls.skinned - s0) / Math.max(1, n), clips: [...clips] }) }, ms)
   }), ms)
   const keys = () => ['me', ...fakes.map(f => f.id)]
 
@@ -154,19 +159,26 @@ try {
   // 1 · the keyed run: the peers run it through the real gait path, the own doll with W held
   await p.evaluate((c: any) => (window as any).__keeperClips.swap('run', c), run as any)
   await p.keyboard.down('ShiftLeft'); await p.keyboard.down('KeyW')
-  const samples: { k: string; clip: string | null; h: H | null }[] = []
+  const samples: { k: string; clip: string | null; fade: number; h: H | null }[] = []
   for (let i = 0; i < 24; i++) {
-    for (const k of keys()) samples.push({ k, clip: await clipOf(k), h: await hands(k) })
+    for (const k of keys()) samples.push({ k, clip: await clipOf(k), fade: await fadeOf(k), h: await hands(k) })
     if (await clipOf('me') !== 'run') await p.evaluate(() => (window as any).__keeperClips.play('run', 1200))
     await sleep(400)
   }
   await p.keyboard.up('KeyW'); await p.keyboard.up('ShiftLeft')
   const curled = (s: typeof samples[number]) => { const R = s.h?.['hand-r']; return !!R?.bones && R.bones['index-1'] > 20 && R.bones['middle-1'] > 20 && R.bones['flipper-1'] > 20 && R.r[0] > 0.3 }
+  // s2 THE RULE (keeper-figure-view clipCurlFor): a gun hand keeps its GRIP (bones at the grip bake) under the key's curls, the key's
+  // flip still turns it, and the gun turns with it (gunTurn = the gun's turn off the hand's, deg). Every free hand plays the curls.
+  const gripped = (s: typeof samples[number]) => { const R = s.h?.['hand-r']; return !!R?.bones && Object.values(R.bones).every(d => d < 2) && R.r[0] > 0.3 && typeof R.gun === 'number' && R.gun < 0.25 && typeof R.gunTurn === 'number' && R.gunTurn < 2 }
   for (const k of keys()) {
-    const mid = samples.filter(s => s.k === k && s.clip === 'run'), name = k === 'me' ? 'own doll' : `keeper ${fakes.findIndex(f => f.id === k) + 1}`
-    const c = mid.filter(curled).length, lc = mid.map(s => s.h?.['hand-l']?.c?.[0]).filter(x => typeof x === 'number') as number[]
+    // s2: 'mid-run' = in the run clip AND past its crossfade (s1b counted the fade frames: keepers 2/3 read 19/23 + 18/22, the misses
+    // a walk<->run re-entry blending in); the fade samples are counted and shown, and every settled one must hold
+    const inRun = samples.filter(s => s.k === k && s.clip === 'run'), mid = inRun.filter(s => s.fade >= 1), fading = inRun.length - mid.length
+    const name = k === 'me' ? 'own doll' : `keeper ${fakes.findIndex(f => f.id === k) + 1}`, gunK = k === fakes[0]?.id
+    const c = mid.filter(gunK ? gripped : curled).length, lc = mid.map(s => s.h?.['hand-l']?.c?.[0]).filter(x => typeof x === 'number') as number[]
     const reach = Math.max(0, ...mid.flatMap(s => [s.h?.['hand-l']?.reach ?? 0, s.h?.['hand-r']?.reach ?? 0]))
-    ok(mid.length >= 3 && c >= mid.length - 1, `1. ${name}, mid-run: right mitt curled + flipped in ${c}/${mid.length} run samples (e.g. ${JSON.stringify(mid[Math.floor(mid.length / 2)]?.h?.['hand-r'])})`)
+    const missed = inRun.filter(s => !(gunK ? gripped : curled)(s)).map(s => s.fade.toFixed(2))
+    ok(mid.length >= 3 && c === mid.length, `1. ${name}, mid-run: ${gunK ? 'GUN hand gripped (bones at the grip), flipped, gun in it + turned with it' : 'right mitt curled + flipped'} in ${c}/${mid.length} settled run samples (+${fading} mid-crossfade; misses at fade ${missed.join(',') || '-'}) (e.g. ${JSON.stringify(mid[Math.floor(mid.length / 2)]?.h?.['hand-r'])})`)
     ok(lc.length >= 3 && Math.max(...lc) - Math.min(...lc) > 0.5, `1. ${name}: left mitt curl moves over the cycle (${lc.map(x => x.toFixed(2)).join(' ')})`)
     if (PROBE) ok(reach > 0 && reach < 0.3, `1. ${name}: curled mitts stay in place (max reach ${reach} m)`)
   }
@@ -183,7 +195,7 @@ try {
   await sleep(8000)
   const A2 = await leg(LEG_MS)
   clearInterval(follow)
-  const f = (x: { fps: number; calls: number; tris: number }) => `${x.fps.toFixed(2)} fps · ${x.calls.toFixed(0)} calls · ${(x.tris / 1000).toFixed(1)}k tris /frame`
+  const f = (x: { fps: number; calls: number; tris: number; skinned: number }) => `${x.fps.toFixed(2)} fps · ${x.calls.toFixed(0)} calls (${x.skinned.toFixed(1)} skinned) · ${(x.tris / 1000).toFixed(1)}k tris /frame`
   console.log(`  3. four keepers running (own doll forced 'run' + 3 socket keepers):\n     before (rigid)  ${f(A)}  clips ${A.clips}\n     after (skinned) ${f(B)}  clips ${B.clips}\n     after, keyed run ${f(K)}\n     before again    ${f(A2)}  clips ${A2.clips}`)
   const spread = Math.abs(A.fps - A2.fps), lo = Math.min(A.fps, A2.fps)
   if (LEVER) ok(B.fps >= lo - Math.max(spread, 0.15 * lo), `3. skinned mitts' fps within noise of before (${B.fps.toFixed(2)} vs ${A.fps.toFixed(2)} / ${A2.fps.toFixed(2)})`)
