@@ -1,12 +1,13 @@
 // BETA M493: the Puppet Guard models on the guard bench (/shimmer/dev/guards, owner-gated). Asserts all four glbs load in the browser,
 // each has its 'hand-r' socket with a gun on it (the player's own, sigil-free), human height, the suit has its 'wake' clip, the
 // figures actually draw (pixels off the backdrop), and 0 page errors. Shoots the look sheet to docs/looks/m493-guards-2026-12-12/:
-// the lineup beside a keeper, each figure front / 3/4 / side, Seren flaked (the hit tell), the suit woken off its stand.
+// the lineup beside a keeper, each figure front / 3/4 / side, each of the Three flaked 50% (the hit tell), a face close-up per figure,
+// the suit woken off its stand. s2 shoots to docs/looks/m493-guards-s2-2026-12-12/ (--out <dir> to override).
 //   npx tsx scripts/m493-guards-check.mts [--url https://ather.games]
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'node:fs'
 const i = process.argv.indexOf('--url'), url = i > 0 ? process.argv[i + 1] : 'https://ather.games'
-const OUT = 'docs/looks/m493-guards-2026-12-12'
+const o = process.argv.indexOf('--out'), OUT = o > 0 ? process.argv[o + 1] : 'docs/looks/m493-guards-s2-2026-12-12'   // s1: m493-guards-2026-12-12
 mkdirSync(OUT, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const ownerKey = process.env.OWNER_KEY ?? (() => { try { return /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() } catch { return undefined } })()
@@ -16,7 +17,9 @@ const ok = (c: boolean, l: string) => { console.log(`  ${c ? 'ok  ' : 'FAIL'} ${
 const VIEWS: [string, number][] = [['front', 0], ['34', 0.75], ['side', Math.PI / 2]]
 const SHOTS: [string, string][] = [['lineup', ''],
   ...['seren', 'cade', 'wren', 'suit'].flatMap(f => VIEWS.map(([v, y]) => [`${f}-${v}`, `only=${f}&yaw=${y.toFixed(4)}`] as [string, string])),
-  ['seren-flake-50', 'only=seren&yaw=0.75&flake=0.5'], ['cade-flake-85', 'only=cade&yaw=0.75&flake=0.85'], ['suit-woken', 'only=suit&yaw=0.75&wake=1']]
+  // s2 (review 12-12): a 50% flake on EACH of the Three (small ragged chips = damage, not camouflage) + a face close-up per figure
+  ...['seren', 'cade', 'wren'].map(f => [`${f}-flake-50`, `only=${f}&yaw=0.75&flake=0.5`] as [string, string]), ['cade-flake-85', 'only=cade&yaw=0.75&flake=0.85'],
+  ...['seren', 'cade', 'wren', 'suit'].map(f => [`${f}-face`, `only=${f}&yaw=0&face=1`] as [string, string]), ['suit-woken', 'only=suit&yaw=0.75&wake=1']]
 type Bench = { loaded: number; figs: { id: string; tris: number; socket: boolean; gun: string | null; flake: number; clip: string | null; height: number }[] }
 try {
   const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })

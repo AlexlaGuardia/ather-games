@@ -27,16 +27,20 @@ export const WAKE_CLIP = 'wake'
 export const GUARD_GUN: Record<GuardId | typeof SUIT_ID, typeof LIVE_FAMILY[number]> = { seren: 'lance', cade: 'spitter', wren: 'repeater', suit: 'charred-rifle' }
 /** the construct grey under every guard's surface = the suit's plate (tools/render/puppet_guards.py suit-plate) */
 export const CONSTRUCT_GREY = '#7a7d80'
-/** patch size of the flake (1 / metres): ~7 cm patches on a 1.8 m figure */
-export const FLAKE_FREQ = 14
+/** patch size of the flake (1 / metres). s2 (review 12-12: s1's 14 = ~7 cm smooth blobs, at 50% they read as CAMOUFLAGE): 30 = ~3 cm
+ *  chips, and a fine second octave (FLAKE_RAG x the frequency, FLAKE_RAG_W of the mix) tears their edges, so a hit reads as DAMAGE. */
+export const FLAKE_FREQ = 30
+export const FLAKE_RAG = 3.3
+export const FLAKE_RAG_W = 0.32
+/** mixing two octaves narrows the field round 0.5; stretch it back so a light hit (0.2) still chips, as s1's single octave did */
+export const FLAKE_STRETCH = 1.3
 
 // ── the flake mask: a value-noise field over the figure's own (object-space) surface; a point is grey once noise < amount ─────
 const fract = (x: number) => x - Math.floor(x)
 const hash3 = (x: number, y: number, z: number) => fract(Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453)
 const smooth = (t: number) => t * t * (3 - 2 * t)
-/** value noise in [0, 1) at p * FLAKE_FREQ (trilinear over hashed lattice corners). Same maths as the shader's. */
-export function flakeNoise(x: number, y: number, z: number): number {
-  const px = x * FLAKE_FREQ, py = y * FLAKE_FREQ, pz = z * FLAKE_FREQ
+/** value noise in [0, 1) at p (lattice units; trilinear over hashed lattice corners). Same maths as the shader's gVal. */
+function valueNoise(px: number, py: number, pz: number): number {
   const ix = Math.floor(px), iy = Math.floor(py), iz = Math.floor(pz)
   const fx = smooth(px - ix), fy = smooth(py - iy), fz = smooth(pz - iz)
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -44,16 +48,26 @@ export function flakeNoise(x: number, y: number, z: number): number {
   return lerp(lerp(lerp(c(0, 0, 0), c(1, 0, 0), fx), lerp(c(0, 1, 0), c(1, 1, 0), fx), fy),
     lerp(lerp(c(0, 0, 1), c(1, 0, 1), fx), lerp(c(0, 1, 1), c(1, 1, 1), fx), fy), fz)
 }
+/** the flake field (about [0, 1)) at a surface point (metres, object space): the chip octave + the ragged-edge octave. Same as gNoise. */
+export function flakeNoise(x: number, y: number, z: number): number {
+  const F = FLAKE_FREQ, R = F * FLAKE_RAG
+  const n = (1 - FLAKE_RAG_W) * valueNoise(x * F, y * F, z * F) + FLAKE_RAG_W * valueNoise(x * R + 17.3, y * R + 17.3, z * R + 17.3)
+  return 0.5 + (n - 0.5) * FLAKE_STRETCH
+}
 /** is this surface point showing the grey underneath at flake `amount` (0..1)? 0 = never, 1 = always */
 export const flakeMask = (x: number, y: number, z: number, amount: number) => amount >= 1 || (amount > 0 && flakeNoise(x, y, z) < amount)
 
 const FLAKE_GLSL = /* glsl */`
 uniform float uFlake; uniform vec3 uGrey; varying vec3 vGuardP;
 float gHash(vec3 p) { return fract(sin(p.x * 127.1 + p.y * 311.7 + p.z * 74.7) * 43758.5453); }
-float gNoise(vec3 q) {
-  vec3 p = q * ${FLAKE_FREQ.toFixed(1)}; vec3 i = floor(p); vec3 f = p - i; f = f * f * (3.0 - 2.0 * f);
+float gVal(vec3 p) {
+  vec3 i = floor(p); vec3 f = p - i; f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(gHash(i), gHash(i + vec3(1,0,0)), f.x), mix(gHash(i + vec3(0,1,0)), gHash(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(gHash(i + vec3(0,0,1)), gHash(i + vec3(1,0,1)), f.x), mix(gHash(i + vec3(0,1,1)), gHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float gNoise(vec3 q) {
+  float n = ${(1 - FLAKE_RAG_W).toFixed(4)} * gVal(q * ${FLAKE_FREQ.toFixed(4)}) + ${FLAKE_RAG_W.toFixed(4)} * gVal(q * ${(FLAKE_FREQ * FLAKE_RAG).toFixed(4)} + 17.3);
+  return 0.5 + (n - 0.5) * ${FLAKE_STRETCH.toFixed(4)};
 }`
 
 const grad = (() => {

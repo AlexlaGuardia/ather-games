@@ -85,6 +85,7 @@ def empty(name, loc, parent=None):
 def figure(J, P):
     """J = joint points; P = parts/materials/dress. Returns the list of mesh objects (all to be joined into one body)."""
     o = []
+    face_mats()
     sk, ar, ar2, lt, bt, hr = P['skin'], P['armour'], P['armour2'], P['limb'], P['boot'], P['hair']
     # legs: thigh, knee, shin, boot
     for s in ('l', 'r'):
@@ -120,17 +121,30 @@ def figure(J, P):
     def hp(x, y, z): return T @ V(x, y, z)
     head = []
     head.append(ball('skull', hp(0, 0, 0), 0.105, sk, scale=(0.9, 1.0, 1.08), n=14, rings=10))
-    head.append(ball('jaw', hp(0, -0.03, -0.06), 0.075, sk, scale=(P.get('jaw', 1.0), 0.95, 0.8), n=10, rings=6))
+    # s2 (review 12-12: the s1 faces read as SMILING toy soldiers): the jaw now sits INSIDE the skull's front (s1's jaw stood 1.2 cm
+    # proud of it and its ink hull drew a curve under the nose = a smile). The face is a remembered one worn by a puppet: doll eyes
+    # (a dull flat almond, a dark iris dead centre under a flat heavy lid: a fixed stare), a STRAIGHT closed mouth line, level brows. No smile.
+    fr = (P.get('pitch', 0.0), 0, P.get('yaw', 0.0))   # face parts turn with the head
+    head.append(ball('jaw', hp(0, 0.0, -0.06), 0.075, sk, scale=(P.get('jaw', 1.0), 0.92, 0.8), n=10, rings=6))
     head.append(seg('nose', hp(0, -0.09, 0.0), hp(0, -0.115, -0.025), 0.016, 0.006, sk, n=6))
-    for x in (-0.035, 0.035):
-        head.append(ball('eye', hp(x, -0.088, 0.015), 0.012, P['eye'], n=6, rings=4))
-        head.append(box('brow', hp(x, -0.094, 0.04), (0.04, 0.012, 0.01), hr))
+    for x in (-0.036, 0.036):
+        head.append(ball('sclera', hp(x, -0.093, 0.012), 0.016, SCLERA, scale=(1.0, 0.35, 0.6), n=10, rings=6, rot=fr))
+        head.append(ball('iris', hp(x, -0.098, 0.011), 0.0078, P['eye'], scale=(1, 0.45, 1), n=8, rings=5, rot=fr))
+        head.append(box('lid', hp(x, -0.0985, 0.0185), (0.036, 0.008, 0.009), sk, rot=fr))   # a flat heavy lid: no lift, no blink
+        head.append(box('brow', hp(x, -0.095, 0.036), (0.042, 0.012, 0.009), hr, rot=fr))
+    head.append(box('mouth', hp(0, -0.091, -0.052), (0.046, 0.01, 0.0045), MOUTH, rot=fr))
     head += P['hairfn'](hp)
     for h in head:
         h.rotation_mode = 'XYZ'
     o += head
     o += P.get('extras', lambda J: [])(J)
     return o
+
+SCLERA = None; MOUTH = None   # set per figure (materials reset with the scene)
+def face_mats():
+    global SCLERA, MOUTH
+    SCLERA = mat('guard-sclera', '#d6d2c8', 0.5)   # dull, no shine: painted-on eyes
+    MOUTH = mat('guard-mouth', '#4a2a24', 0.8)     # a closed line, never a curve
 
 def flip(p):
     return (-p[0], p[1], p[2])
@@ -168,7 +182,7 @@ def seren():
                 ball('knot', hp(0, 0.1, -0.04), 0.045, hair, n=8, rings=6)]
     P = dict(skin=skin, armour=armour, armour2=under, limb=under, boot=mat('seren-boot', '#1c2533', 0.6), hair=hair,
              eye=mat('eye-dark', '#14110e', 0.5), glove=under, bracer=armour, hairfn=hairfn,
-             thigh=0.085, hipw=1.0, waistr=0.13, chestw=1.12, pauldron=0.085, pitch=-0.2, jaw=0.95)
+             thigh=0.085, hipw=1.0, waistr=0.13, chestw=1.12, pauldron=0.085, pitch=-0.27, jaw=0.95)
     objs = figure(J, P)
     # plain fitted plate: a breastplate shell over the chest, greaves over the shins, a tasset skirt; no crest, no trim
     for s in (-1, 1):

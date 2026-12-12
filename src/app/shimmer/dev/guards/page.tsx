@@ -60,12 +60,15 @@ function LookAt({ y }: { y: number }) {
   return null
 }
 
+/** ?face=1 (with ?only): a close-up on the head (head centres, tools/render/puppet_guards.py; the suit's helm) */
+const FACE_Y: Record<Fig, number> = { seren: 1.66, cade: 1.66, wren: 1.55, suit: 1.9 }
+
 export default function GuardBench() {
-  const [q, setQ] = useState<{ only: Fig | null; yaw: number; flake: number; wake: number; guns: boolean } | null>(null)
+  const [q, setQ] = useState<{ only: Fig | null; yaw: number; flake: number; wake: number; guns: boolean; face: boolean } | null>(null)
   const [eye, setEye] = useState(false)
   useEffect(() => {
     const s = new URLSearchParams(location.search), o = s.get('only') as Fig | null
-    setQ({ only: o && FIGS.includes(o) ? o : null, yaw: Number(s.get('yaw') ?? 0), flake: Number(s.get('flake') ?? 0), wake: Number(s.get('wake') ?? 0), guns: s.get('guns') !== '0' })
+    setQ({ only: o && FIGS.includes(o) ? o : null, yaw: Number(s.get('yaw') ?? 0), flake: Number(s.get('flake') ?? 0), wake: Number(s.get('wake') ?? 0), guns: s.get('guns') !== '0', face: s.get('face') === '1' })
   }, [])
   const list = useGuards(q?.guns ?? true)
   useEffect(() => { for (const l of list) if (l.id !== SUIT_ID) l.d.setFlake(q?.flake ?? 0) }, [list, q?.flake])
@@ -87,7 +90,7 @@ export default function GuardBench() {
         </div>
       </header>}
       <div style={{ flex: 1, minHeight: 0 }} data-bench="guards">
-        <Canvas camera={{ position: q.only ? [0, 1.0, 3.6] : [0.3, 1.2, 5.6], fov: 38 }} gl={{ preserveDrawingBuffer: true }}>
+        <Canvas camera={{ position: q.only ? (q.face ? [0, FACE_Y[q.only], 0.85] : [0, 1.0, 3.6]) : [0.3, 1.2, 5.6], fov: 38 }} gl={{ preserveDrawingBuffer: true }}>
           <color attach="background" args={['#cfd6df']} />
           <hemisphereLight args={['#e6e2d8', '#6a6258', 0.95]} />
           <directionalLight position={[3, 6, 4]} intensity={1.2} />
@@ -95,7 +98,7 @@ export default function GuardBench() {
           <mesh rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[40, 40]} /><meshStandardMaterial color="#8a8274" roughness={1} /></mesh>
           {shown.map(l => <group key={l.id} position={[X[l.id], 0, 0]} rotation={[0, q.yaw, 0]}><primitive object={l.d.root} /></group>)}
           {!q.only && <group position={[-2.35, 0, 0.1]} rotation={[0, 0.3, 0]}><KeeperDoll action="idle" limbs fps={0} speed={1} /></group>}
-          {q.only ? <LookAt y={0.95} /> : eye ? <EyeCam dist={5.6} /> : <OrbitControls target={[0.2, 0.95, 0]} maxPolarAngle={Math.PI / 2 - 0.02} />}
+          {q.only ? <LookAt y={q.face ? FACE_Y[q.only] : 0.95} /> : eye ? <EyeCam dist={5.6} /> : <OrbitControls target={[0.2, 0.95, 0]} maxPolarAngle={Math.PI / 2 - 0.02} />}
           <Probe list={list} />
         </Canvas>
       </div>

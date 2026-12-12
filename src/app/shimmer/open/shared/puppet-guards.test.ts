@@ -1,7 +1,7 @@
 // BETA M493: the Puppet Guard glbs + loader (puppet-guards.ts). Parses the SHIPPED files in public/open/guards/ with three's GLTFLoader.
 // Brief /root/athernyx/CANON/design-briefs/puppet-guards.md: human-sized, the Three in colour (never grey), the suit grey and empty,
 // a 'hand-r' socket on every figure, three distinct silhouettes, a hit flakes colour to the construct grey (no blood).
-// Run: npx tsx src/app/shimmer/open/shared/puppet-guards.test.ts   (MUTATE=grey|nosocket|flake to see it go red)
+// Run: npx tsx src/app/shimmer/open/shared/puppet-guards.test.ts   (MUTATE=grey|nosocket|flake|smile to see it go red)
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -9,7 +9,7 @@ import { GUARD_IDS, SUIT_ID, guardUrl, GUARD_SOCKET, SUIT_NODES, WAKE_CLIP, GUAR
 import { LIVE_FAMILY } from './live-guns'
 
 let pass = 0; const fails: string[] = []
-const ok = (c: boolean, l: string) => { if (c) pass++; else fails.push(l) }
+const ok = (c: boolean, l: string) => { if (c) pass++; else fails.push(l); if (process.env.VERBOSE) console.log((c ? "  ok " : "  FAIL ") + l) }
 const MUT = process.env.MUTATE ?? ''
 
 async function load(id: string): Promise<GLTF> {
@@ -55,6 +55,22 @@ for (const id of GUARD_IDS) {
   d.setFlake(2); ok(d.flake.value === 1, `${id}: flake clamps to 1`); d.setFlake(-1); ok(d.flake.value === 0, `${id}: flake clamps to 0`)
   const gun = armGuard(d.root, GUARD_GUN[id])
   ok(!!gun && gun.parent?.name === GUARD_SOCKET && gun.name === `gun:${GUARD_GUN[id]}`, `${id}: armGuard hangs gun:${GUARD_GUN[id]} on the socket`)
+  // s2 (review 12-12: s1's Three SMILED like toy soldiers): a puppet wearing a remembered face = a STRAIGHT closed mouth line, never a
+  // curve, and dead doll eyes (a dull sclera, an iris, a flat lid). The mouth's own verts: level (a smile bends them up at the corners).
+  const mouth: THREE.Vector3[] = []; let sclera = 0
+  root.updateMatrixWorld(true)
+  root.traverse(x => { const m = x as THREE.Mesh; if (!m.isMesh) return; const n = (m.material as THREE.Material).name
+    if (n === 'guard-sclera') sclera++
+    if (n !== 'guard-mouth') return
+    const a = m.geometry.attributes.position
+    for (let k = 0; k < a.count; k++) mouth.push(new THREE.Vector3().fromBufferAttribute(a, k).applyMatrix4(m.matrixWorld)) })
+  if (MUT === 'smile') { const cx = mouth.reduce((q, v) => q + v.x, 0) / (mouth.length || 1); for (const v of mouth) v.y += 9 * (v.x - cx) ** 2 }   // a 5 mm smile at the corners
+  ok(sclera > 0, `${id}: has the doll eyes (guard-sclera)`)
+  ok(mouth.length >= 8, `${id}: has a mouth line (${mouth.length} verts)`)
+  if (mouth.length) {
+    const mb = new THREE.Box3().setFromPoints(mouth), mw = Math.hypot(mb.max.x - mb.min.x, mb.max.z - mb.min.z), mh = mb.max.y - mb.min.y
+    ok(mw > 0.03 && mh > 0.002 && mh < 0.008, `${id}: the mouth is a straight closed line, no smile (${(mw * 100).toFixed(1)} cm wide, ${(mh * 1000).toFixed(1)} mm tall)`)
+  }
   armGuard(d.root, 'backbone')
   ok(d.root.getObjectByName(GUARD_SOCKET)!.children.filter(c => c.name.startsWith('gun:')).length === 1, `${id}: a second armGuard swaps, never stacks`)
 }
@@ -106,9 +122,20 @@ ok(dims(boxes.cade)[1] > dims(boxes.seren)[1], 'Cade is the deepest (weight on t
   let near = 0, far = 0
   for (const p of pts.slice(0, 1000)) {
     const a = flakeNoise(p[0], p[1], p[2])
-    near += Math.abs(a - flakeNoise(p[0] + 0.01, p[1], p[2])); far += Math.abs(a - flakeNoise(p[0] + 0.37, p[1] + 0.21, p[2]))
+    near += Math.abs(a - flakeNoise(p[0] + 0.005, p[1], p[2])); far += Math.abs(a - flakeNoise(p[0] + 0.37, p[1] + 0.21, p[2]))
   }
-  ok(near < far * 0.4, `flake comes off in PATCHES (1 cm apart differ ${(near / 1000).toFixed(3)}, far ${(far / 1000).toFixed(3)})`)
+  // s2: the chips are ~3 cm now (s1: ~12 cm runs), so "neighbours" moved from 1 cm to 5 mm apart
+  ok(near < far * 0.4, `flake comes off in PATCHES (5 mm apart differ ${(near / 1000).toFixed(3)}, far ${(far / 1000).toFixed(3)})`)
+  // s2 (review 12-12: s1's 50% flake = big smooth blue/grey blobs = CAMOUFLAGE): at 50% the grey comes in SMALL, RAGGED chips. Walk lines
+  // over the figure in 2 mm steps: the mean grey run is a few cm (s1 measured 12.0 cm), and torn edges leave slivers under 1 cm (s1: 1%).
+  const runs: number[] = []; let cur = 0
+  for (let l = 0; l < 200; l++) {
+    const y0 = 0.1 + (l * 0.0083) % 1.6, z0 = Math.sin(l) * 0.15
+    for (let k = 0; k <= 300; k++) { if (k < 300 && flakeMask(-0.3 + k * 0.002, y0, z0, 0.5)) cur++; else if (cur) { runs.push(cur * 0.002); cur = 0 } }
+  }
+  const mean = runs.reduce((q, r) => q + r, 0) / runs.length, sliver = runs.filter(r => r < 0.01).length / runs.length
+  ok(mean > 0.015 && mean < 0.06, `flake at 50% = small chips: mean grey run ${(mean * 100).toFixed(1)} cm (1.5-6; s1 was 12.0)`)
+  ok(sliver > 0.08, `flake edges are ragged: ${(sliver * 100).toFixed(0)}% of grey runs under 1 cm (s1 was 1%)`)
 }
 
 console.log(`puppet-guards: ${pass} passed, ${fails.length} failed`)
