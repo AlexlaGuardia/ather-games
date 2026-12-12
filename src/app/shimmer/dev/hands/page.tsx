@@ -108,7 +108,7 @@ const GROUPS: Record<GroupId, { title: string; note: string; knobs: Knob[] }> = 
     { k: 'ROD_LEN', label: 'length', min: 0.2, max: 0.8, step: 0.005 },
   ] },
   // M562 s4 (Alex 12-12: the curls "only when gripping"): the right mitt's fingers round the rod; the Fingers set stays the open hand
-  grip: { title: 'Grip fingers', note: 'the right mitt round the rod; - open · + closed', knobs: [
+  grip: { title: 'Grip fingers', note: 'Right mitt round the rod. Minus opens, plus closes.', knobs: [
     { k: 'GRIP_CURL_INDEX', label: 'index', min: -1, max: 1, step: 0.01 },
     { k: 'GRIP_CURL_MIDDLE', label: 'middle', min: -1, max: 1, step: 0.01 },
     { k: 'GRIP_CURL_FLIPPER', label: 'ring + pinky', min: -1, max: 1, step: 0.01 },
@@ -327,7 +327,7 @@ function ActionsPanel({ clock, onTune }: { clock: React.RefObject<Clock>; onTune
       {/* M562 s4: the game throws a random punch from the pool (fp-actions MELEE_POOL); this tab edits a copy of punch 1, which
           plays as one more punch in this browser (swingPool). Said on the panel rather than hidden. */}
       {a.item === 'melee' && <p data-pool-note style={{ fontSize: 10, color: '#c8b98a', margin: '0 0 8px', lineHeight: 1.5 }}>
-        This edits a copy of punch 1 of {MELEE_POOL.length}. The game throws one of the {MELEE_POOL.length} at random; once you edit it, your copy joins them as punch {MELEE_POOL.length + 1} (this browser only).
+        Editing punch 1 of {MELEE_POOL.length} makes a copy. Your copy becomes punch {MELEE_POOL.length + 1} in this browser only.
       </p>}
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
         <button data-act="play" style={{ ...chip, opacity: playing ? 1 : 0.6 }} onClick={() => play(!playing)}>{playing ? 'Pause' : 'Play'}</button>
