@@ -18,6 +18,7 @@ const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: pro
 const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
 await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
 await p.evaluateOnNewDocument(() => { if (!localStorage.getItem('open.tutorial.v1')) localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true })) })
+await p.evaluateOnNewDocument('globalThis.__name = globalThis.__name || ((f) => f)')   // tsx keepNames wraps the named arrows below in __name(): the page has none (1212-043054 init threw)
 await p.evaluateOnNewDocument(() => {
   const g = window as any
   type Meta = { kind: string; id: number; type: string; t: number; stack: string; gpu: boolean; scene: boolean; lastPath: string; gone: boolean; info: string }
