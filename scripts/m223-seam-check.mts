@@ -191,15 +191,22 @@ try {
   const A = (fn: string, ...a: unknown[]) => p.evaluate((f: string, x: unknown[]) => (window as W).__ather?.[f]?.(...x), fn, a)
   const frame = async () => { try { await p.screenshot() } catch { /* slow */ } }
   let travelled = false
+  // M446 s50 (edesk 1212-180643: 2h eurleen RED, 4x 'could not aim ... null'): the check's world model (W1) plans more seam nodes than
+  // the page grows (page 10 Venium + 1 Eurleen vs model 19 + 18), and the first 4 model targets were not on the page. Aim first at the
+  // targets the PAGE holds (read in 2d), then the rest. The assert is unchanged: a real node of each kind is aimed at and worked.
+  let pageIds = new Set<string>()
+  const order = (kind: 'venium' | 'eurleen') => [...targets[kind].filter(t => pageIds.has(t.id)), ...targets[kind].filter(t => !pageIds.has(t.id))]
   for (const kind of ['venium', 'eurleen'] as const) {
     let done = false
-    for (const P of targets[kind].slice(0, 4)) {
+    for (const P of (travelled ? order(kind) : targets[kind]).slice(0, 4)) {
       if (!travelled) {
         for (let i = 0; i < 8 && (await A('zone')) !== 'wilds'; i++) { await A('travel', { kind: 'waymark', w: { id: 'check', tile: g.name, x: P.sx, y: P.sy, z: P.sz, biome: 4, made: 0 } }); for (let k = 0; k < 30 && (await A('zone')) !== 'wilds'; k++) await sleep(1000) }
         ok((await A('zone')) === 'wilds', '2c. the keeper is in the Wilds'); travelled = true; await sleep(8000)
         // the page's own world: seam nodes stand inside the seams only
         const S0 = spots[0], held = await p.evaluate((x: number, z: number) => (window as W).__wildsNodes?.(x, z, 400) ?? null, TX + S0.x, TZ + S0.z) as { crystals: { id: string; x: number; z: number; kind: string }[] } | null
         const met = (held?.crystals ?? []).filter(c => c.kind === 'venium' || c.kind === 'eurleen')
+        pageIds = new Set(met.map(c => c.id))
+        console.log(`  page-held seam nodes that are model targets: ${targets.venium.filter(t => pageIds.has(t.id)).length} Venium, ${targets.eurleen.filter(t => pageIds.has(t.id)).length} Eurleen`)
         const inSeam = (c: { x: number; z: number; kind: string }) => nodes[`${Math.floor(c.x / 8)}_${Math.floor(c.z / 8)}`] === (c.kind === 'venium' ? 34 : 44)
         ok(met.some(c => c.kind === 'venium') && met.some(c => c.kind === 'eurleen') && met.every(inSeam), `2d. the page holds ${met.filter(c => c.kind === 'venium').length} Venium + ${met.filter(c => c.kind === 'eurleen').length} Eurleen nodes, every one inside its seam`)
       }
