@@ -125,13 +125,15 @@ def figure(J, P):
     # proud of it and its ink hull drew a curve under the nose = a smile). The face is a remembered one worn by a puppet: doll eyes
     # (a dull flat almond, a dark iris dead centre under a flat heavy lid: a fixed stare), a STRAIGHT closed mouth line, level brows. No smile.
     fr = (P.get('pitch', 0.0), 0, P.get('yaw', 0.0))   # face parts turn with the head
+    # face-detail materials ('-face' / 'guard-' / 'eye-'): the loader gives them no ink hull (puppet-guards.ts FACE_NOINK)
+    skf = sk.copy(); skf.name = sk.name + '-face'; hrf = hr.copy(); hrf.name = hr.name + '-face'
     head.append(ball('jaw', hp(0, 0.0, -0.06), 0.075, sk, scale=(P.get('jaw', 1.0), 0.92, 0.8), n=10, rings=6))
-    head.append(seg('nose', hp(0, -0.09, 0.0), hp(0, -0.115, -0.025), 0.016, 0.006, sk, n=6))
+    head.append(seg('nose', hp(0, -0.09, 0.0), hp(0, -0.115, -0.025), 0.016, 0.006, skf, n=6))
     for x in (-0.036, 0.036):
         head.append(ball('sclera', hp(x, -0.093, 0.012), 0.016, SCLERA, scale=(1.0, 0.35, 0.6), n=10, rings=6, rot=fr))
         head.append(ball('iris', hp(x, -0.098, 0.011), 0.0078, P['eye'], scale=(1, 0.45, 1), n=8, rings=5, rot=fr))
-        head.append(box('lid', hp(x, -0.0985, 0.0185), (0.036, 0.008, 0.009), sk, rot=fr))   # a flat heavy lid: no lift, no blink
-        head.append(box('brow', hp(x, -0.095, 0.036), (0.042, 0.012, 0.009), hr, rot=fr))
+        head.append(box('lid', hp(x, -0.0985, 0.0185), (0.036, 0.008, 0.009), skf, rot=fr))   # a flat heavy lid: no lift, no blink
+        head.append(box('brow', hp(x, -0.095, 0.036), (0.042, 0.012, 0.009), hrf, rot=fr))
     head.append(box('mouth', hp(0, -0.091, -0.052), (0.046, 0.01, 0.0045), MOUTH, rot=fr))
     head += P['hairfn'](hp)
     for h in head:

@@ -1,11 +1,11 @@
 // BETA M493: the Puppet Guard glbs + loader (puppet-guards.ts). Parses the SHIPPED files in public/open/guards/ with three's GLTFLoader.
 // Brief /root/athernyx/CANON/design-briefs/puppet-guards.md: human-sized, the Three in colour (never grey), the suit grey and empty,
 // a 'hand-r' socket on every figure, three distinct silhouettes, a hit flakes colour to the construct grey (no blood).
-// Run: npx tsx src/app/shimmer/open/shared/puppet-guards.test.ts   (MUTATE=grey|nosocket|flake|smile to see it go red)
+// Run: npx tsx src/app/shimmer/open/shared/puppet-guards.test.ts   (MUTATE=grey|nosocket|flake|smile|faceink to see it go red)
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { GUARD_IDS, SUIT_ID, guardUrl, GUARD_SOCKET, SUIT_NODES, WAKE_CLIP, GUARD_GUN, CONSTRUCT_GREY, flakeMask, flakeNoise, dressGuard, armGuard } from './puppet-guards'
+import { GUARD_IDS, SUIT_ID, guardUrl, GUARD_SOCKET, SUIT_NODES, WAKE_CLIP, GUARD_GUN, CONSTRUCT_GREY, flakeMask, flakeNoise, dressGuard, armGuard, FACE_NOINK } from './puppet-guards'
 import { LIVE_FAMILY } from './live-guns'
 
 let pass = 0; const fails: string[] = []
@@ -49,9 +49,16 @@ for (const id of GUARD_IDS) {
   ok(t > 1500 && t < KEEPER_TRIS / 2, `${id}: ${t} tris (with ink x2 = ${2 * t}, a keeper is ${KEEPER_TRIS})`)
   // dressing: toon + ink, flake uniform shared; a gun on the socket
   const d = dressGuard(root.clone())
-  ok(d.tris === 2 * t, `${id}: dressGuard adds one ink hull per mesh (${d.tris})`)
-  let toon = 0; d.root.traverse(x => { const m = x as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).type === 'MeshToonMaterial') toon++ })
-  ok(toon * 2 === d.meshes, `${id}: every coloured mesh is toon (${toon}/${d.meshes / 2})`)
+  // s2: every mesh gets an ink hull EXCEPT the face details (FACE_NOINK): s1's hull round the nose drew the "smile" chevron under it
+  let toon = 0, inked = 0, inkedTris = 0, faceInked = 0, face = 0
+  d.root.traverse(x => { const m = x as THREE.Mesh; if (!m.isMesh || m.name.endsWith(':ink')) return
+    const mt = m.material as THREE.Material; if (mt.type === 'MeshToonMaterial') toon++
+    const hull = m.children.find(c => c.name.endsWith(':ink')) as THREE.Mesh | undefined
+    if (FACE_NOINK.test(mt.name)) { face++; if (hull || MUT === 'faceink') faceInked++ }
+    else if (hull) { inked++; inkedTris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 } })
+  ok(toon + inked === d.meshes, `${id}: every coloured mesh is toon (${toon}), and inked unless a face detail (${inked} hulls, ${d.meshes} meshes)`)
+  ok(d.tris === t + inkedTris, `${id}: dressGuard tris = body + its hulls (${d.tris})`)
+  ok(face >= 4 && faceInked === 0, `${id}: the face details (${face} meshes: eyes, mouth, nose + lids, brows) carry no ink hull`)
   d.setFlake(2); ok(d.flake.value === 1, `${id}: flake clamps to 1`); d.setFlake(-1); ok(d.flake.value === 0, `${id}: flake clamps to 0`)
   const gun = armGuard(d.root, GUARD_GUN[id])
   ok(!!gun && gun.parent?.name === GUARD_SOCKET && gun.name === `gun:${GUARD_GUN[id]}`, `${id}: armGuard hangs gun:${GUARD_GUN[id]} on the socket`)

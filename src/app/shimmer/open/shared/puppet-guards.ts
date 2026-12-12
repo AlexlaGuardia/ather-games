@@ -57,7 +57,10 @@ export function flakeNoise(x: number, y: number, z: number): number {
 /** is this surface point showing the grey underneath at flake `amount` (0..1)? 0 = never, 1 = always */
 export const flakeMask = (x: number, y: number, z: number, amount: number) => amount >= 1 || (amount > 0 && flakeNoise(x, y, z) < amount)
 
+/** s2: a thin darker rim round each chip (the colour's broken edge), so a hit reads as chipped paint, not a pattern. Shader-only. */
+export const FLAKE_RIM = 0.035
 const FLAKE_GLSL = /* glsl */`
+#define FLAKE_RIM ${FLAKE_RIM.toFixed(4)}
 uniform float uFlake; uniform vec3 uGrey; varying vec3 vGuardP;
 float gHash(vec3 p) { return fract(sin(p.x * 127.1 + p.y * 311.7 + p.z * 74.7) * 43758.5453); }
 float gVal(vec3 p) {
@@ -76,6 +79,9 @@ const grad = (() => {
 })()   // the keeper's 3-step toon ramp (keeper-figure.ts)
 const INK = new THREE.MeshBasicMaterial({ color: 0x1c1712, side: THREE.BackSide })
 export const GUARD_INK = 0.012
+/** s2: the face details (doll eyes, mouth line, nose + lids, brows) get NO ink hull: a 12 mm hull round a 4 cm mouth drew a black box, and
+ *  round the nose a dark chevron under it that read as a SMILE (review 12-12). puppet_guards.py names them guard-*, eye-*, *-face. */
+export const FACE_NOINK = /^guard-|^eye-|-face$/
 
 export interface DressedGuard { root: THREE.Object3D; flake: { value: number }; setFlake(a: number): void; tris: number; meshes: number }
 
@@ -93,13 +99,13 @@ export function dressGuard(root: THREE.Object3D, ink = true): DressedGuard {
     t.onBeforeCompile = sh => {
       sh.uniforms.uFlake = flake; sh.uniforms.uGrey = grey
       sh.vertexShader = 'varying vec3 vGuardP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGuardP = transformed;')
-      sh.fragmentShader = FLAKE_GLSL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (uFlake >= 1.0 || (uFlake > 0.0 && gNoise(vGuardP) < uFlake)) diffuseColor.rgb = uGrey;')
+      sh.fragmentShader = FLAKE_GLSL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (uFlake >= 1.0) diffuseColor.rgb = uGrey; else if (uFlake > 0.0) { float gn = gNoise(vGuardP); if (gn < uFlake) diffuseColor.rgb = uGrey; else if (gn < uFlake + FLAKE_RIM) diffuseColor.rgb *= 0.42; }')
     }
     t.customProgramCacheKey = () => 'puppet-guard-flake'
     m.material = t
     const g = m.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3
     tris += n; meshes++
-    if (ink && g.attributes.normal) { const h = new THREE.Mesh(inkHull(g, GUARD_INK), INK); h.name = `${m.name}:ink`; h.raycast = () => {}; m.add(h); tris += n; meshes++ }
+    if (ink && g.attributes.normal && !FACE_NOINK.test(t.name)) { const h = new THREE.Mesh(inkHull(g, GUARD_INK), INK); h.name = `${m.name}:ink`; h.raycast = () => {}; m.add(h); tris += n; meshes++ }
   }
   return { root, flake, setFlake: (a: number) => { flake.value = Math.max(0, Math.min(1, a)) }, tris, meshes }
 }
