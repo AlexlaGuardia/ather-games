@@ -231,6 +231,18 @@ def wren():
 
 # ── THE SUIT: empty grey manalic armour on a stand; wakes and steps off (brief "When the guards turn") ─────────────────────────
 STAND_H = 0.22
+WAKE = 'wake'
+
+def rename_anims(path, name):
+    """the exporter names a SCENE-mode clip after an object; the loader looks it up by WAKE, so set it in the glb's JSON chunk"""
+    import json, struct
+    b = open(path, 'rb').read()
+    jl = struct.unpack_from('<I', b, 12)[0]
+    j = json.loads(b[20:20 + jl]); rest = b[20 + jl:]
+    for a in j.get('animations', []): a['name'] = name
+    js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * ((4 - len(js) % 4) % 4)
+    out = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + len(rest)) + struct.pack('<II', len(js), 0x4E4F534A) + js + rest
+    open(path, 'wb').write(out)
 def suit():
     plate, joint = mat('suit-plate', '#7a7d80', 0.55, 0.6), mat('suit-joint', '#4c4f52', 0.6, 0.5)
     stone, dark = mat('stand-stone', '#5b544b', 0.9), mat('suit-visor', '#16181a', 0.4, 0.3)
@@ -289,6 +301,7 @@ def suit():
     for o in [root, st, suitR] + list(parts.values()) + [c for p in parts.values() for c in p.children]: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'suit.glb'), export_format='GLB', use_selection=True, export_apply=True,
                               export_yup=True, export_animations=True, export_animation_mode='SCENE', export_frame_range=True)
+    rename_anims(os.path.join(OUT, 'suit.glb'), WAKE)
     tris = sum(len(p.vertices) - 2 for o in [st] + list(parts.values()) for p in o.data.polygons)
     print(f'[guards] suit: {tris} tris (with stand)')
     return root
