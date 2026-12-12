@@ -27,6 +27,8 @@ export const FX_NEAR = 2.2
 const FX_INK = 0.035
 /** s14c: a turned / firing Guard's gun comes up over this many game s (and drops back the same) */
 const AIM_RISE_S = 0.22
+/** s14c: a round fired AT the camera draws this fraction of its path from the gun */
+const AT_ME_K = 0.4
 /** s14c: the muzzle of an awake suit's raised gun, in the suit's frame (the aim pose: arm-r level forward from the shoulder at 1.43 + the gun) */
 const SUIT_MUZZLE = { x: -0.25, y: 1.42, z: 1.0 }
 const TINT: Record<CruciblePartKind, string> = {
@@ -314,11 +316,14 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       const col = s.si >= 0 ? RCOL.suit : RCOL.three
       // the tracer: a round at MY keeper stops TRACER_SHORT short. s14c: and the stretch of any tracer that passes within FX_NEAR of the
       // camera is cut (review s14b: a box seen end-on beside the camera read as a pale hexagon pane); the longer piece left is drawn
-      let a0 = 0, a1 = Math.hypot(s.x1 - cam.x, s.y1 - cam.y, s.z1 - cam.z) < TRACER_SHORT + 0.5 ? Math.max(0.5, len - TRACER_SHORT) : len
+      // s14c run 1: a round AT the camera, cut at FX_NEAR, still showed its end cap head-on as an inked slab: such a round draws only its first
+      // AT_ME_K of the way, at half width (it reads as a streak leaving the gun, never a block in the face)
+      const atMe = Math.hypot(s.x1 - cam.x, s.y1 - cam.y, s.z1 - cam.z) < TRACER_SHORT + 0.5
+      let a0 = 0, a1 = atMe ? Math.min(Math.max(0.5, len - TRACER_SHORT), len * AT_ME_K) : len
       { const ox = cam.x - s.x0, oy = cam.y - s.y0, oz = cam.z - s.z0, tc = ox * dir.x + oy * dir.y + oz * dir.z, d2 = ox * ox + oy * oy + oz * oz - tc * tc, R = FX_NEAR + TRACER_W
         if (d2 < R * R) { const h = Math.sqrt(R * R - d2), c0 = tc - h, c1 = tc + h
           if (c1 > a0 && c0 < a1) { if (c0 - a0 >= a1 - c1) a1 = Math.min(a1, c0); else a0 = Math.max(a0, c1) } } }
-      const w0 = TRACER_W * (0.6 + 0.4 * k)
+      const w0 = TRACER_W * (0.6 + 0.4 * k) * (atMe ? 0.5 : 1)
       if (a1 - a0 > 0.3) {
         const m = (a0 + a1) / 2
         put(s.x0 + dir.x * m, s.y0 + dir.y * m, s.z0 + dir.z * m, w0, w0, a1 - a0, q, col)
@@ -413,7 +418,9 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
         suitTracer: (() => { const a = fxSuitAt.current; if (!a) return null; const v = new THREE.Vector3(a.x, a.y, a.z).project(camera)
           return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 ? { x: Math.round((v.x + 1) / 2 * gl.domElement.clientWidth), y: Math.round((1 - v.y) / 2 * gl.domElement.clientHeight), d: +camera.position.distanceTo(new THREE.Vector3(a.x, a.y, a.z)).toFixed(1) } : { off: true } })(),
         transparentNear: (() => { const out: string[] = []; const sph = new THREE.Sphere()
-          scene.traverseVisible(o2 => { const mm = o2 as THREE.Mesh; if (!mm.isMesh || (mm as unknown as THREE.InstancedMesh).isInstancedMesh) return
+          // the Throne's own meshes only (m493-*: guards, suits, rounds, chips); the keeper's first-person hands/gun are not this view's
+          const own = (x: THREE.Object3D | null): boolean => { for (; x; x = x.parent) if (x.name.startsWith('m493-')) return true; return false }
+          scene.traverseVisible(o2 => { const mm = o2 as THREE.Mesh; if (!mm.isMesh || (mm as unknown as THREE.InstancedMesh).isInstancedMesh || !own(mm)) return
             const mats = (Array.isArray(mm.material) ? mm.material : [mm.material]) as THREE.Material[]
             if (!mats.some(x => x.transparent && x.opacity > 0.05)) return
             if (!mm.geometry.boundingSphere) mm.geometry.computeBoundingSphere()

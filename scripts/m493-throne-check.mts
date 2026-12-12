@@ -285,7 +285,7 @@ await waitGameSeconds(clk, 1)
   ok(!!cueCss && red.length === 0 && t.guards.every((g: any) => g.flake === 0 || g.flake > 0), `t1. NO RED anywhere at the turn (${all.length} colours read${red.length ? ': RED ' + red.map(r => r[0]).join(', ') : ''})`)
   ok(t.suits.every((u: any) => u.wokeAt === null), `w1. at the turn itself no suit has woken yet`) }
 // w1 THE SUITS WAKE (s14), straight after the turn (run 3: by +14 s the hunters had decided the match every run, and a decided match wakes no more suits): one with a wake time still ahead; the camera 7 m in front of its stand; shoot it waking, then awake
-{ const heal = await p.evaluate(() => { const w = window as any; clearInterval(w.__heal); w.__heal = setInterval(() => { const k = w.__ather.combat?.()?.keeper; if (k && k.hp < k.maxHp * 0.6) k.hp = k.maxHp }, 100); return true })
+{ const heal = await p.evaluate(() => { const w = window as any; clearInterval(w.__heal); w.__heal = setInterval(() => { const k = w.__ather.combat?.()?.keeper; if (k) w.__minHp = Math.min(w.__minHp ?? 1e9, k.hp); if (k && k.hp < k.maxHp * 0.6) k.hp = k.maxHp }, 100); return true })
   ok((await sq(p)).mode === 'turned', `w0. the match still on at the wake leg (mode ${(await sq(p)).mode}, standing ${JSON.stringify((await sq(p)).standing)})`)
   const t = await sq(p), since = t.now - t.turnedAt
   const ahead = t.suits.filter((u: any) => u.wakeIn !== null && u.wokeAt === null && u.wakeIn > since + 2).sort((a: any, b: any) => a.wakeIn - b.wakeIn)
@@ -304,7 +304,8 @@ await waitGameSeconds(clk, 1)
     ok(r.ok && woke.length >= 1 && woke.every((u: any) => u.wokeAt - t1.turnedAt >= 1.4), `w1. the suits wake AFTER the final round starts: ${woke.map((u: any) => '+' + (u.wokeAt - t1.turnedAt).toFixed(1)).join(' ')} s (suit ${u0.i} phase ${t1.suits[u0.i].phase})`)
     ok(woke.length < t1.suits.filter((u: any) => u.wakeIn !== null).length && t1.suits.some((u: any) => u.phase === 'asleep'), `w1. at random, one by one: ${woke.length} awake of ${t1.suits.length}, the rest still on their stands`)
     const r2 = await waitFor(clk, () => p.evaluate((i: number) => { const s = (window as any).__crucibleSquads, t = s.throne(), u = t.suits[i]; return u.phase === 'awake' && Math.hypot(u.x - u.stand.x, u.z - u.stand.z) > 1 }, u0.i), { gameS: 30, minRealS: 6, capRealS: 400 })
-    const rf = await waitFor(clk, () => p.evaluate(() => { const s = (window as any).__crucibleSquads, t = s.throne(); if (t.drawnShots > 0 && t.fx.some((f: any) => f.si >= 0 && t.now - f.at < 0.4)) { s.fxFreeze(true); return true } return false }), { gameS: 40, minRealS: 10, capRealS: 500 })
+    // s14c run 1: 'a suit round within 0.4 s' never caught one at the edesk's fps: freeze the moment a suit tracer is drawn ON the screen
+    const rf = await waitFor(clk, () => p.evaluate(() => { const s = (window as any).__crucibleSquads, t = s.throne(); if (t.suitTracer && !t.suitTracer.off && t.suitTracer.d > 4) { s.fxFreeze(true); return true } return false }), { gameS: 40, minRealS: 10, capRealS: 500 })
     await sleep(1200); await hideCard(p)
     await p.screenshot({ path: `${out}/w2-suit-awake.jpg`, type: 'jpeg', quality: 82 }); console.log('  shot w2-suit-awake.jpg')
     const t2 = await sq(p), u2 = t2.suits[u0.i]
@@ -340,17 +341,18 @@ await waitGameSeconds(clk, 1)
   }
   void heal }   // s14c (s14b g4 red: the match was decided against my keeper once the heal stopped): the check-only heal runs to the end
 const hT = await hpOf(p)
+await p.evaluate(() => { (window as any).__minHp = 1e9 })   // s14c: the heal runs to the end, so g3 reads the LOWEST hp since here (a blow landed), not the hp now
 // s1 a drawn round within 10 game s of the turn (the hunters close on my keeper, 52 m off, at 3.4 m/s, range 28 m)
 { const r = await waitFor(clk, () => p.evaluate(() => { const t = (window as any).__crucibleSquads.throne(); return (t.drawnShots ?? 0) > 0 && t.fx.some((f: any) => f.at >= t.turnedAt) }), { gameS: 10, minRealS: 10, capRealS: 300 })
   const t = await sq(p)
   ok(r.ok, `s1. a turned guard's round is drawn within 10 game s of the turn (${t.fx.filter((f: any) => f.at >= t.turnedAt).map((f: any) => (f.at - t.turnedAt).toFixed(1)).join(', ')} s after)`) }
 // the hunt: wait for the first blow, then heal (real health: the keeper must not fall and leave the Crucible)
-await waitFor(clk, () => hpOf(p).then(h => h !== null && hT !== null && h < hT), { gameS: 8, minRealS: 8, capRealS: 300 })
+await waitFor(clk, () => p.evaluate(() => (window as any).__minHp as number).then(h => hT !== null && h < hT), { gameS: 8, minRealS: 8, capRealS: 300 })
 await waitGameSeconds(clk, 1)
-{ const t = await sq(p), h = await hpOf(p)
+{ const t = await sq(p), h = await p.evaluate(() => (window as any).__minHp as number)
   const moved = t.guards.map((g: any) => Math.hypot(g.x - g.post.x, g.z - g.post.z))
   ok(moved.every((d: number) => d > 3) && t.guards.every((g: any) => Math.abs(g.y - TY) < 0.01), `g3. turned guards left their plinths onto the floor (${moved.map((d: number) => d.toFixed(1)).join(' / ')} m)`)
-  ok(h !== null && hT !== null && h < hT, `g3. they hunt my keeper too, far from the plinths (hp ${hT} -> ${h})`)
+  ok(h !== null && hT !== null && h < hT, `g3. they hunt my keeper too, far from the plinths (hp ${hT} -> lowest ${h})`)
   console.log(`  status on the Throne after the turn: "${(await status(p)).slice(0, 90)}"`) }
 { const t = await sq(p); const gx = t.guards.reduce((a: number, g: any) => a + g.x, 0) / 3, gz = t.guards.reduce((a: number, g: any) => a + g.z, 0) / 3
   // a foe held 7 m off the hunters (nearer to them than the camera, 17 m): they fire on it across the view, not on my keeper
