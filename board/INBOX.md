@@ -491,3 +491,4 @@
 - 2026-12-12 08:1x (Alex, hands tuner): "the tilt, is more of a flat turn.. the roll is a virticle flip.. and we are still missing the horizontal roll" -> M562 s4 (added to play-M562s4 in flight)
 - 2026-12-12 12:0x (Alex, anim editor): "each key in the loop has a label like hand-r.. can we add more sliders per key to give me more control of that part? the hands specifically rn so i can update the running animations to our new hands" -> M565
 - 2026-12-12 12:3x (Alex, gun bench): "the limitations on the sliders wont let me reach the range of motion i need its very restrictive on the values" -> M566
+- 2026-12-12 13:0x (Alex, gun bench): "a (+) advanced settings toggle on the hands so if i need to adjust the fingers around the grip.. like rn i need to move the right mitts thumb back a little" -> M567
