@@ -93,13 +93,18 @@
  "large-curved": {
   "headW": 0.74,
   "headH": 0.72,
-  "torsoW": 1.11,
-  "torsoD": 1.2,
-  "scarf": 0.87,
-  "hand": 0.89,
-  "foot": 0.9,
-  "legs": 2,
+  "torsoL": 0.87,
+  "torsoW": 0.88,
+  "torsoD": 1.05,
+  "scarf": 0.95,
+  "belt": 1.47,
+  "hand": 1.04,
+  "foot": 1.09,
+  "legs": 1.63,
   "handY": -0.16,
+  "eyeLift": -0.011,
+  "mouthLift": -0.027,
+  "beltY": -0.04,
   "footX": -0.04
  }
 }
