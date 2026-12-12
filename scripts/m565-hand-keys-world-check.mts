@@ -89,6 +89,11 @@ try {
     localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', s.code)
     localStorage.setItem('open.tutorial.v1', JSON.stringify(s.TUT)); localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'done', step: 0 }))
   }, { code: CODE, TUT } as any)
+  // V (the third-person test view) is the OWNER's since M368 (12-02, tune-gate.ts): without the owner cookie the doll is never drawn
+  // (s1's 0 run samples, m295's red 2-5 on 12-12). The cookie only opens ?tune=1; the keeper is this clean context's own anonymous one.
+  const OWNER_KEY = process.env.OWNER_KEY
+  if (OWNER_KEY) await p.setCookie({ name: 'ather_owner', value: OWNER_KEY, domain: new URL(url).hostname, path: '/', secure: url.startsWith('https'), sameSite: 'Lax' })
+  else console.log('  (no OWNER_KEY: ?tune=1 / V will not open on prod)')
   const hands = (key: string) => p.evaluate((k: string) => { const h = (window as any).__keeperClips?.hands?.(k); return h ? JSON.parse(JSON.stringify(h)) : null }, key) as Promise<H | null>
   const clipOf = (key: string) => p.evaluate((k: string) => (window as any).__keeperClips?.all?.()?.[k]?.clip ?? null, key) as Promise<string | null>
   const follow = setInterval(async () => { try { const m = await p.evaluate(() => (window as any).__mp?.me?.()); if (m) center = { x: m.x, z: m.z, yaw: m.yaw } } catch { /* navigating */ } }, 500)
