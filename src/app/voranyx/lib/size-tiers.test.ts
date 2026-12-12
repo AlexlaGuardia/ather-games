@@ -1,6 +1,6 @@
 // M556 s1: the size tiers by length (1k / 2k / 3k+) + their draw. Run: npx tsx src/app/voranyx/lib/size-tiers.test.ts
 import { sizeTier, tierFeatures, TIER_AT, STACK_MAX, type SizeTier } from './size-tiers'
-import { drawSerpent, HALO_W, HALO_K, HALO_OPT, HALO_SETS } from './serpent-draw'
+import { drawSerpent, HALO_W, HALO_K, HALO_STEP, HALO_JOIN } from './serpent-draw'
 import { ELEM_COLOR, SKINS } from './serpent'
 import { previewLook } from './stage-looks'
 
@@ -15,14 +15,15 @@ ok('2000 = tier 2', sizeTier(2000)?.tier === 2 && sizeTier(2999)?.tier === 2)
 ok('3000 = tier 3', sizeTier(3000)?.tier === 3 && sizeTier(9000)?.tier === 3)
 ok('TIER_AT is 1k/2k/3k', TIER_AT.join() === '1000,2000,3000')
 // the big-worm features
-ok('aura + trail only from 2k', !sizeTier(1500)!.aura && !sizeTier(1500)!.trail && sizeTier(2000)!.aura > 0 && sizeTier(2000)!.trail > 0)
+ok('trail only from 2k', !sizeTier(1500)!.trail && sizeTier(2000)!.trail > 0)
+ok('s8 (Alex 12-12 option B): no tier carries an aura', [1000, 2000, 3000, 5000].every((m) => !('aura' in sizeTier(m)!) && !tierFeatures(sizeTier(m)).includes('aura')))
 ok('stacked crest only from 3k', sizeTier(2999)!.stack === 0 && sizeTier(3000)!.stack === 2)
 ok('the stack grows with length past 3k (you grow toward the Ancient)', sizeTier(3499)!.stack === 2 && sizeTier(3500)!.stack === 3 && sizeTier(4000)!.stack === 4)
 ok(`the stack caps at ${STACK_MAX} (the Ancient wears 16)`, sizeTier(1e6)!.stack === STACK_MAX && STACK_MAX < 16)
 // each tier keeps every feature of the one before and adds one (Alex: the longer, the cooler)
 {
   const at = [1000, 2000, 3000].map((m) => sizeTier(m)!)
-  const keys: (keyof SizeTier)[] = ['glow', 'sheen', 'crestAdd', 'crestLen', 'aura', 'trail', 'core', 'stack', 'tailRays']
+  const keys: (keyof SizeTier)[] = ['glow', 'sheen', 'crestAdd', 'crestLen', 'trail', 'core', 'stack', 'tailRays']
   for (let i = 1; i < at.length; i++) {
     ok(`tier ${i + 1} >= tier ${i} on every feature`, keys.every((k) => (at[i][k] as number) >= (at[i - 1][k] as number)))
     ok(`tier ${i + 1} adds a feature over tier ${i}`, tierFeatures(at[i]).filter((f) => !f.startsWith('tier') && !f.startsWith('crest')).length > tierFeatures(at[i - 1]).filter((f) => !f.startsWith('tier') && !f.startsWith('crest')).length)
@@ -97,27 +98,18 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
     const grey = (c: string[]) => c.filter((x) => x === 'strokeStyle=rgba(4,4,10,0.6)' || x === 'strokeStyle=rgba(232,248,255,0.9)').length
     ok('stacked rims: no dark outline / white edge (the grey rays), own colour only', grey(draw(sizeTier(5000)).calls) === grey(draw(sizeTier(2000)).calls))
   }
-  // M556 s4 (replaces the s3 nested-stroke asserts; review: the strokes read as hard-edged stacked slabs): the aura is a
-  // SOFT falloff: one radial gradient in the serpent's own colour that reaches alpha 0 at its edge, stamped along the
-  // front AURA_BEADS (every 4th bead), each stamp fainter tailward; no wide aura strokes (no contour edge) at all
+  // M556 s8 (replaces the s4 aura asserts; Alex 12-12 picked option B on edesk fps cost): the 2k+ aura is retired: a big
+  // worm adds no soft stamps (no radial gradient, no square fills) over a 1k worm, short body or long
   {
     const longPts: number[] = []; for (let i = 0; i < 300; i++) longPts.push(700 - i * 2, 300 + Math.sin(i * 0.1) * 30, 14 - i * 0.03)
-    const a2 = draw(sizeTier(2000), { pts: longPts }).calls, a1 = draw(sizeTier(1500), { pts: longPts }).calls
     const radial = (c: string[]) => c.filter((x) => x.startsWith('createRadialGradient')).length
-    ok('aura: one radial gradient per serpent (the soft falloff)', radial(a2) === radial(a1) + 1)
-    const g0 = a2.findIndex((x) => x.startsWith('createRadialGradient')), stops = a2.slice(g0 + 1).filter((x) => x.startsWith('stop:')).slice(0, 5)
-    const sa = stops.map((x) => +x.slice(x.lastIndexOf(',') + 1, -1)), so = stops.map((x) => +x.split(':')[1])
-    ok(`aura: the falloff fades smoothly to 0 at its edge (${sa.join(' ')})`, so[0] === 0 && so[so.length - 1] === 1 && sa[sa.length - 1] === 0 && sa.every((v, i) => i === 0 || v < sa[i - 1]) && stops.length >= 4)
     const rect = (c: string[]) => c.filter((x) => x.startsWith('fillRect(')).length
-    ok(`aura: stamped on every 4th of the front 36 beads (${rect(a2) - rect(a1)} stamps), not the whole body`, rect(a2) - rect(a1) === 10)
-    const al = a2.filter((x, i) => x.startsWith('globalAlpha=') && a2[i + 1]?.startsWith('fillRect(')).map((x) => +x.split('=')[1])
-    ok(`aura: each stamp fainter tailward (${al[0]} -> ${al[al.length - 1]})`, al.length === 10 && al.every((v, i) => i === 0 || v < al[i - 1]) && al[al.length - 1] < al[0] * 0.05)
-    const bw = 28, wide = (c: string[]) => c.filter((x) => x.startsWith('lineWidth=') && +x.split('=')[1] > bw * 2.7).length
-    ok('aura: no wide nested strokes (their edges read as slabs)', wide(a2) === wide(a1))
-    const R = (m: number) => { const c = draw(sizeTier(m), { pts: longPts }).calls.find((x) => x.startsWith('createRadialGradient'))!; return +c.slice(0, -1).split(',').pop()! / bw }
-    ok(`aura: narrower from 3k (reach ${R(2000).toFixed(2)} -> ${R(3000).toFixed(2)} -> ${R(5000).toFixed(2)} body widths)`, R(3000) < R(2000) && R(5000) <= R(3000) && R(3000) <= 1.25 && R(2000) <= 1.5)
-    const off = draw(sizeTier(2000), { pts: longPts.map((v, i) => i % 3 === 0 ? v + 5000 : v) }).calls
-    ok('aura: off-screen stamps are skipped', rect(off) <= rect(a2) - 10)
+    for (const m of [2000, 3000, 5000]) {
+      const aL = draw(sizeTier(m), { pts: longPts }).calls, bL = draw(sizeTier(1500), { pts: longPts }).calls
+      ok(`s8: no aura on a long body at ${m} (radial ${radial(aL)} vs 1k ${radial(bL)}, stamps ${rect(aL)} vs ${rect(bL)})`, radial(aL) === radial(bL) && rect(aL) === rect(bL))
+      const aS = draw(sizeTier(m)).calls, bS = draw(sizeTier(1500)).calls
+      ok(`s8: no aura on a short body at ${m} (radial ${radial(aS)} vs 1k ${radial(bS)})`, radial(aS) === radial(bS))
+    }
   }
   // s4 (review: 5000 barely stepped up from 4000 but for the crest): past 3k the tier-3 features keep growing to the cap
   {
@@ -125,14 +117,13 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
     const grows = (k: keyof SizeTier) => (t5[k] as number) > (t4[k] as number) && (t4[k] as number) > (t3[k] as number)
     ok(`3k -> 4k -> 5k: the core, crest length, motes + tail rays all step up (core ${t3.core}/${t4.core}/${t5.core}, rays ${t3.tailRays}/${t4.tailRays}/${t5.tailRays})`,
       grows('core') && grows('crestLen') && grows('trail') && grows('tailRays') && grows('stack'))
-    ok('the growth stops at the 5000 cap (9000 = 5000 but for the stack)', ['core', 'crestLen', 'trail', 'tailRays', 'aura', 'auraR'].every((k) => sizeTier(9000)![k as keyof SizeTier] === t5[k as keyof SizeTier]))
-    ok('the aura only brightens a little past 3k (no wider)', t5.aura <= 1.25 && t5.auraR === t3.auraR)
+    ok('the growth stops at the 5000 cap (9000 = 5000 but for the stack)', ['core', 'crestLen', 'trail', 'tailRays'].every((k) => sizeTier(9000)![k as keyof SizeTier] === t5[k as keyof SizeTier]))
     const coreW = (m: number) => { const c = draw(sizeTier(m)).calls; const k = c.findIndex((x, i) => x.startsWith('strokeStyle=') && c[i + 2]?.startsWith('lineWidth=') && c[i + 1] === `globalAlpha=${(1 - (1 - sizeTier(m)!.core) * (1 - sizeTier(m)!.sheen)).toFixed(3)}`); return k < 0 ? -1 : +c[k + 2].split('=')[1] }
     ok(`5000 draws a wider core than 4000 (${coreW(4000)} -> ${coreW(5000)} px)`, coreW(4000) > 0 && coreW(5000) > coreW(4000))
   }
   ok('a tier adds no blur', [1000, 2000, 3000, 5000].every((m) => blurs(draw(sizeTier(m)).calls) === blurs(none.calls)))
   // per-bead cost: on a long body (every big worm in a run: > 120 beads) what a tier adds that grows with the body is the
-  // sheen + the core, one call per bead each; the aura lights only the front 90 beads, the glow brightens the body's own
+  // sheen + the core, one call per bead each; the glow brightens the body's own
   // halo, the stacked crest + the trail are per head: a fixed cost per serpent however long it is
   {
     const body = (n: number) => { const q: number[] = []; for (let i = 0; i < n; i++) q.push(700 - i * 2, 300 + Math.sin(i * 0.1) * 30, 14 - i * (6 / n)); return q }
@@ -158,12 +149,15 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
         ws.length === HALO_W.length && ws.every((w, i) => Math.abs(w - bw * HALO_W[i]) < 0.01 && (i === 0 || w < ws[i - 1])) && HALO_W[0] > 1.7 && HALO_W[HALO_W.length - 1] > 1 &&
         h.calls.slice(0, k0).reverse().find((c) => c.startsWith('globalAlpha=')) === `globalAlpha=${(ha * HALO_K).toFixed(3)}` &&
         h.calls.slice(0, k0).reverse().find((c) => c.startsWith('lineCap=')) === 'lineCap=round')
-      ok(`softHalo ${nm}: the light at the body's edge stays about the old band's (${cum.toFixed(3)} vs ${ha.toFixed(3)}), never a hard step: the outer ring is <= 30% of it`,
-        cum >= ha * 0.9 && cum <= ha * 1.25 && ha * HALO_K <= ha * 0.3)
+      // s8: Alex 12-12 picked option B (2 strokes, each 0.48) on fps cost: the outer ring is now <= half the light (was <= 30%
+      // with 4 strokes), a visible 2-band step at 2x zoom he accepted; the edge light stays about the old band's (B reads
+      // 0.89 of it at a 2k glow, was >= 0.9 with 4 strokes)
+      ok(`softHalo ${nm}: the light at the body's edge stays about the old band's (${cum.toFixed(3)} vs ${ha.toFixed(3)}), the outer ring <= half of it`,
+        cum >= ha * 0.85 && cum <= ha * 1.25 && ha * HALO_K <= ha * 0.5)
       ok(`softHalo ${nm}: no blur, and unset = the old single 1.7 bw stroke`, blurs(h.calls) === blurs(o.calls) && at(o.calls, bw * 1.7) === `globalAlpha=${ha.toFixed(3)}` && at(h.calls, bw * 1.7) === '')
     }
-    // s6 (edesk fps): the halo strokes run on a decimated spine (every HALO_OPT.step-th bead) with a bevel join, and the
-    // full spine is laid again for the body stroke after; every stroke set keeps the edge light, the default stays <= 30% a ring
+    // s6 (edesk fps): the halo strokes run on a decimated spine (every HALO_STEP-th bead) with a bevel join, and the
+    // full spine is laid again for the body stroke after. s8 (Alex 12-12 = option B): exactly 2 strokes at 1.85 / 1.25 bw
     {
       const h = recCtx(); drawSerpent(h.ctx, { ...base, pts: big, size: sz, softHalo: true })
       const k0 = h.calls.indexOf(`lineWidth=${(bw * HALO_W[0]).toFixed(3)}`), kEnd = h.calls.indexOf(`lineWidth=${(bw * HALO_W[HALO_W.length - 1]).toFixed(3)}`)
@@ -171,16 +165,11 @@ const draw = (size: SizeTier | null | undefined, extra: Record<string, unknown> 
       const verts = (k: number) => { const b = lastBegin(k); return h.calls.slice(b, k).filter((c) => c.startsWith('lineTo(')).length }
       const bodyK = h.calls.indexOf(`lineWidth=${bw.toFixed(3)}`, kEnd)
       const nB = big.length / 3
-      ok(`softHalo s6: the halo path has ~1/${HALO_OPT.step} of the spine's vertices (${verts(k0)} vs body ${verts(bodyK)}), the body stroke the full spine`,
-        HALO_OPT.step >= 2 && verts(k0) <= Math.ceil((nB - 1) / HALO_OPT.step) + 1 && verts(k0) >= Math.floor((nB - 1) / HALO_OPT.step) && verts(bodyK) === nB - 1)
-      ok(`softHalo s6: the halo strokes use a ${HALO_OPT.join} join (no per-vertex round arc)`, HALO_OPT.join !== 'round' && h.calls.slice(0, k0).reverse().find((c) => c.startsWith('lineJoin=')) === `lineJoin=${HALO_OPT.join}`)
-      for (const [n, hs] of Object.entries(HALO_SETS)) {
-        const cum = 1 - (1 - 0.14 * hs.k) ** hs.w.length
-        ok(`softHalo s6: the ${n}-stroke set keeps the edge light (${(cum / 0.14).toFixed(2)} of the old band), widest > 1.7 bw, widest first`,
-          hs.w.length === +n && cum >= 0.14 * 0.9 && cum <= 0.14 * 1.25 && hs.w[0] > 1.7 && hs.w.every((w, i) => i === 0 || w < hs.w[i - 1]))
-      }
-      ok(`softHalo s6: the shipped stroke set (${HALO_OPT.n}) keeps a ring <= 30% of the light (no hard step)`, (HALO_SETS[HALO_OPT.n]?.k ?? 1) <= 0.33)
-    }
+      ok(`softHalo s6: the halo path has ~1/${HALO_STEP} of the spine's vertices (${verts(k0)} vs body ${verts(bodyK)}), the body stroke the full spine`,
+        HALO_STEP === 2 && verts(k0) <= Math.ceil((nB - 1) / HALO_STEP) + 1 && verts(k0) >= Math.floor((nB - 1) / HALO_STEP) && verts(bodyK) === nB - 1)
+      ok(`softHalo s6: the halo strokes use a ${HALO_JOIN} join (no per-vertex round arc)`, HALO_JOIN === 'bevel' && h.calls.slice(0, k0).reverse().find((c) => c.startsWith('lineJoin=')) === `lineJoin=${HALO_JOIN}`)
+      ok(`softHalo s8 (option B): 2 strokes at 1.85 / 1.25 bw, each 0.48 of the old alpha`, HALO_W.length === 2 && HALO_W[0] === 1.85 && HALO_W[1] === 1.25 && HALO_K === 0.48)
+  }
   }
 
 

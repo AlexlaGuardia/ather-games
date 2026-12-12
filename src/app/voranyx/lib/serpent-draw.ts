@@ -44,24 +44,22 @@ export interface SerpentTint {
 }
 
 const LONG_BODY = 120 // beads: past this the glows are plain strokes, not blurs
-const AURA_BEADS = 36 // M556 s1: the beads behind the head a big worm's aura lights; s3: 90 -> 60, plain strokes (the s2 disks every 13th read scalloped); s4: 48, soft stamps; s5b (edesk fps): 36
-const AURA_STEP = 4 // s4 (edesk fps): an aura stamp every 4th bead (~1.1 bw apart at run spacing, under the 1.2-1.45 bw reach: no ripple)
-// s4: the aura's falloff (offset from the spine as a share of auraR -> the colour's alpha): bright at the spine, ~0.6 at
-// the body's edge, 0 at auraR; and the head stamp's alpha (stamps overlap ~3 deep, each fainter tailward)
+// M556 s4: the soft glow's falloff (offset from the spine as a share of its reach -> the colour's alpha): bright at the
+// spine, ~0.6 at the body's edge, 0 at the reach. (s8, Alex 12-12 option B: the 2k+ aura that also used it is retired.)
 const AURA_STOPS: readonly (readonly [number, number])[] = [[0, 1], [0.3, 0.8], [0.55, 0.42], [0.78, 0.14], [1, 0]]
-const AURA_A = 0.2
 // M556 s5 (review s4: the long-body halo, one 1.7 bw stroke, read as a flat band with a hard edge round the coils):
 // HALO_W nested round strokes, widest first, each HALO_K of the old alpha. Overlapped they ramp the light from the old
 // alpha at the body's edge down to 0 at 2 bw, a step a fifth of the old edge; same light in all (the band's total) and
 // no blur (a long body's blur is the frame's main cost)
 // s5b (edesk fps 25.8% with 5 strokes): 4 strokes, each a little brighter (same light at the edge, one less full-body pass)
-export const HALO_W = [1.95, 1.65, 1.35, 1.08] as const
-export const HALO_K = 0.3
-// s6 (edesk fps 30.2%): the halo's knobs, set live by the probe (__vxHalo) so one edesk run reads each option:
-// n = strokes (4 = HALO_W; 3/2 = fewer, a little brighter each), step = spine vertices per halo vertex (the halo is a faint
-// 2 bw blur-free band: every 2nd bead is invisible), join = the halo strokes' line join (a round join tessellates an arc per vertex)
-export const HALO_SETS: Record<number, { w: readonly number[]; k: number }> = { 4: { w: HALO_W, k: HALO_K }, 3: { w: [1.9, 1.5, 1.1], k: 0.32 }, 2: { w: [1.85, 1.25], k: 0.48 } }
-export const HALO_OPT = { n: 4, step: 2, join: 'bevel' as CanvasLineJoin }
+// s6 (edesk fps 30.2%): on a decimated spine (HALO_STEP spine vertices per halo vertex: the halo is a faint 2 bw blur-free
+// band, every 2nd bead is invisible) with a bevel join (a round join tessellates an arc per vertex).
+// s8 (Alex 12-12 picked option B on cost, edesk 8.9% vs 19.5% for the 4-stroke set + aura): 2 strokes, each 0.48 of the old
+// alpha (the A/B/C option switch, __vxHalo, is retired)
+export const HALO_W = [1.85, 1.25] as const
+export const HALO_K = 0.48
+export const HALO_STEP = 2
+export const HALO_JOIN: CanvasLineJoin = 'bevel'
 const GLOW_R = 0.62, GLOW_A = 0.2 // s4: the short-body soft glow reaches 0.62 x the old stroke width from the spine (about where its hard edge sat + a fade)
 function spinePath(ctx: CanvasRenderingContext2D, pts: number[], step = 1) {
   ctx.beginPath(); ctx.moveTo(pts[0], pts[1])
@@ -99,26 +97,13 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
       drawTail(ctx, tx, ty, Math.atan2(ty - qy, tx - qx), Math.max(1.2, r0 * 0.3 * 1.6), sec ?? acc, d.isPlayer, rays)
     }
   }
-  // M556 s1: a big worm's tier light, all plain strokes (no blur: many rivals can be big). Under the body: the aura
-  // (2k+, a wide soft light round the whole body), the glow (1k+), the trail of motes off the tail (2k+)
-  // Fill rate is the cost (a big worm's strokes are hundreds of px wide and its coils fill the screen): the aura lights
-  // the FRONT of the body only (AURA_BEADS, s4: soft gradient stamps: a bounded fill per serpent however long it is), on every
-  // 3rd bead (at that width the skipped bends never show), bevel joins; in a run the glow brightens the long body's own
-  // halo stroke (no extra fill).
+  // M556 s1: a big worm's tier light, all plain strokes (no blur: many rivals can be big). Under the body: the glow (1k+),
+  // the trail of motes off the tail (2k+). In a run the glow brightens the long body's own halo stroke (no extra fill).
+  // s8 (Alex 12-12, option B on edesk fps cost): the 2k+ aura (soft stamps round the front of the body) is retired.
   const long0 = n > LONG_BODY || !!T
   if (S) {
     const join = ctx.lineJoin
     ctx.lineJoin = 'bevel'
-    if (S.aura > 0) {
-      // M556 s4: a SOFT falloff (review s3: three nested strokes read as hard-edged stacked slabs): one radial gradient,
-      // the serpent's own colour at the spine fading smoothly to 0 at auraR body widths, stamped (a square fill, the
-      // gradient is clear at its corners) on every AURA_STEP-th bead of the front AURA_BEADS. Stamps overlap ~2-3 deep, so the edge
-      // is the gradient's own, never a contour; each stamp is fainter tailward, so the light fades along the body with
-      // no step. Off-screen stamps are skipped.
-      const m = Math.min(n - 1, AURA_BEADS)
-      softStamps(ctx, pts, m, AURA_STEP, bw * S.auraR, lighten(acc, 0.2), cw, ch, (i) => { const f = 1 - i / (m + AURA_STEP); return Math.min(1, AURA_A * S.aura * f * f) })
-      F?.push('aura')
-    }
     // M556 s2: round ends (a butt cap left a hard rectangle past the head and the tail)
     // s4: on a short body (the sheet, a small big worm: <= LONG_BODY beads, so <= 41 stamps) the glow is the same soft
     // falloff along the whole body, not a hard-edged wide stroke (it read as a slab on the sheet); a long body's glow
@@ -136,13 +121,12 @@ export function drawSerpent(ctx: CanvasRenderingContext2D, d: SerpentDraw): Mark
   spinePath(ctx, pts)
   if (long) { // M556: a tier's glow brightens it; s2: a tiered halo gets round ends (the butt cap was a square at head + tail)
     const ha = S ? 0.12 * S.glow : 0.14
-    if (d.softHalo) { // s5: a soft edge (see HALO_W); s6: on a decimated path with its own join (see HALO_OPT)
-      const hs = HALO_SETS[HALO_OPT.n] ?? HALO_SETS[4]
-      const c0 = ctx.lineCap, j0 = ctx.lineJoin; ctx.lineCap = 'round'; ctx.lineJoin = HALO_OPT.join; ctx.globalAlpha = ha * hs.k
-      if (HALO_OPT.step > 1) spinePath(ctx, pts, HALO_OPT.step)
-      for (const w of hs.w) { ctx.lineWidth = Math.max(4, bw * w); ctx.stroke() }
+    if (d.softHalo) { // s5: a soft edge (see HALO_W); s6: on a decimated path with its own join (HALO_STEP / HALO_JOIN)
+      const c0 = ctx.lineCap, j0 = ctx.lineJoin; ctx.lineCap = 'round'; ctx.lineJoin = HALO_JOIN; ctx.globalAlpha = ha * HALO_K
+      spinePath(ctx, pts, HALO_STEP)
+      for (const w of HALO_W) { ctx.lineWidth = Math.max(4, bw * w); ctx.stroke() }
       ctx.lineCap = c0; ctx.lineJoin = j0
-      if (HALO_OPT.step > 1) spinePath(ctx, pts)
+      spinePath(ctx, pts)
     } else {
       ctx.globalAlpha = ha; ctx.lineWidth = Math.max(4, bw * 1.7)
       if (S) { const c0 = ctx.lineCap; ctx.lineCap = 'round'; ctx.stroke(); ctx.lineCap = c0 } else ctx.stroke()

@@ -3,7 +3,8 @@
 // stay alive through the whole A/B/A read (asserted before + after), each read >= 5 s wall AND >= 30 frames (slow boxes).
 // off   /voranyx (no flag): a 3000 arcade worm is drawn with NO tier (the arcade unchanged)
 // run   hatch a life, dive; set your length 500 / 999 / 1000 / 2000 / 3000 / 4000: the frame draws exactly its tier's
-//       features (1k glow+sheen+crest, 2k +aura+trail, 3k +core+stacked crest, 4k/5k more rims than 3k)
+//       features (1k glow+sheen+crest, 2k +trail, 3k +core+stacked crest, 4k/5k more rims than 3k); s8 (Alex 12-12 = option B):
+//       no tier draws an aura (retired), and the soft halo is 2 strokes on every 2nd bead: no flag, no probe switch
 // px    the prod draw at a fixed pose (only the tier changes): 999 != 1000, 1000 == 1999 (control), 3000 != 4000,
 //       and each tier lights more of the frame than the one below
 // fps   you at 3000 + 4 rivals at 3000 coiled round you on screen, every one drawn at tier 3; fps with the tiers vs the
@@ -16,7 +17,6 @@ import { installGameClock, waitFor, waitGameSeconds, type Clock } from './lib/ga
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const URL0 = flag('--url', 'https://ather.games'), SHOTS = flag('--shots', '')
-const OPTS_ON = process.argv.includes('--opts')
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`  ${c ? 'ok ' : 'XX '} ${m}`); if (!c) fails++ }
@@ -35,10 +35,10 @@ const me = async (p: Page) => { const L = await drawn(p); return typeof L === 's
 const WANT: Record<number, string[]> = {
   500: [], 999: [],
   1000: ['tier1', 'glow', 'sheen', 'crest+1'],
-  2000: ['tier2', 'glow', 'sheen', 'crest+2', 'aura', 'trail'],
-  3000: ['tier3', 'glow', 'sheen', 'crest+2', 'aura', 'trail', 'core', 'stack2'],
-  4000: ['tier3', 'glow', 'sheen', 'crest+2', 'aura', 'trail', 'core', 'stack4'],
-  5000: ['tier3', 'glow', 'sheen', 'crest+2', 'aura', 'trail', 'core', 'stack6'],
+  2000: ['tier2', 'glow', 'sheen', 'crest+2', 'trail'],
+  3000: ['tier3', 'glow', 'sheen', 'crest+2', 'trail', 'core', 'stack2'],
+  4000: ['tier3', 'glow', 'sheen', 'crest+2', 'trail', 'core', 'stack4'],
+  5000: ['tier3', 'glow', 'sheen', 'crest+2', 'trail', 'core', 'stack6'],
 }
 const same = (a: string[] | undefined, b: string[]) => !!a && a.length === b.length && b.every((f) => a.includes(f))
 
@@ -103,8 +103,7 @@ try {
     `px: each tier gives off more light (${[999, 1000, 2000, 3000, 4000, 5000].map((m) => `${m}:${pr[m]?.light}`).join(' ')})`)
 
   // ---- shots: your 3k worm beside a newborn, then the sheet ----
-  // s7: --opts skips these (the 4200 grow beside the newborn rival killed the player on the edesk: the opts shots were a death card)
-  if (SHOTS && !OPTS_ON) {
+  if (SHOTS) {
     await grow(clk, 3000)
     await call(p, '__vxBigRivals', 1, 24) // a newborn-size rival curled beside you (on screen, clear of your head)
     await waitGameSeconds(clk, 0.3)
@@ -136,53 +135,14 @@ try {
   const onB = await fps(p)
   // s2: what each feature costs (read only, printed: which stroke to cut next), same held scene
   const per: string[] = []
-  for (const k of ['aura', 'core', 'trail', 'stack', 'halo']) { // s6: 'halo' = the soft halo back to the old single stroke
+  for (const k of ['core', 'trail', 'stack', 'halo']) { // s6: 'halo' = the soft halo back to the old single stroke
     await call(p, '__vxTierDrop', [k]); await waitGameSeconds(clk, 0.3)
     per.push(`-${k} ${await fps(p)}`)
   }
   await call(p, '__vxTierDrop', [])
   console.log(`  .. fps per feature dropped (tiers on otherwise): ${per.join(' · ')}`)
-  // s6: the soft halo's options (strokes / vertex step / join), read only, then back to the shipped setting
-  const halo0 = await call(p, '__vxHalo') as { n: number; step: number; join: string } | null
-  if (halo0 && typeof halo0 === 'object') {
-    const hp: string[] = []
-    for (const o of [{ n: 4, step: 1, join: 'round' }, { n: 4, step: 1, join: 'bevel' }, { n: 4, step: 3, join: 'bevel' }, { n: 3, step: 2, join: 'bevel' }, { n: 2, step: 2, join: 'bevel' }]) {
-      await call(p, '__vxHalo', o); await waitGameSeconds(clk, 0.3)
-      hp.push(`n${o.n}/s${o.step}/${o.join} ${await fps(p)}`)
-    }
-    await call(p, '__vxHalo', halo0)
-    console.log(`  .. fps per halo option (shipped n${halo0.n}/s${halo0.step}/${halo0.join}): ${hp.join(' · ')}`)
-    // s7 (--opts): Alex's halo/aura choices, read only, same held scene, each with its % vs tiers off (an OFF re-read inside
-    // the leg, so the % is not against a reading minutes old): A as shipped, B aura dropped + halo 2 strokes every 2nd bead,
-    // C aura dropped + halo 3 strokes every 2nd bead. (D "aura thinned" has no live probe: not read.) --shots: opt-A/B/C.jpg
-    if (OPTS_ON) {
-      ok(!!(await me(p)) && !!((await call(p, '__vxLife')) as { run: unknown }).run, 'opts: your 3k worm is alive + drawn in the held scene (5 worms, not 4)')
-      const set = async (drop: string[], h: { n: number; step: number; join: string }) => { await call(p, '__vxTierDrop', drop); await call(p, '__vxHalo', h); await waitGameSeconds(clk, 0.3) }
-      const OPTS = [
-        { k: 'A', drop: [] as string[], h: halo0 },
-        { k: 'B', drop: ['aura'], h: { n: 2, step: 2, join: 'bevel' } },
-        { k: 'C', drop: ['aura'], h: { n: 3, step: 2, join: 'bevel' } },
-      ]
-      const r: Record<string, number[]> = {}
-      for (const pass of [0, 1]) { // two passes, A B C OFF each: the mean cancels a slow drift
-        for (const o of OPTS) {
-          await set(o.drop, o.h)
-          if (SHOTS && pass === 0) await p.screenshot({ path: `${SHOTS}/opt-${o.k}.jpg`, type: 'jpeg', quality: 92 })
-          ;(r[o.k] ??= []).push(await fps(p))
-        }
-        await set([], halo0); await call(p, '__vxTierOff', true); await waitGameSeconds(clk, 0.3)
-        if (SHOTS && pass === 0) await p.screenshot({ path: `${SHOTS}/opt-OFF.jpg`, type: 'jpeg', quality: 92 })
-        ;(r.OFF ??= []).push(await fps(p))
-        await call(p, '__vxTierOff', false); await waitGameSeconds(clk, 0.3)
-      }
-      await set([], halo0)
-      ok(!!(await me(p)), 'opts: your worm still drawn after the reads')
-      const mean = (a: number[]) => +(a.reduce((s, x) => s + x, 0) / a.length).toFixed(1)
-      const offM = mean(r.OFF)
-      console.log(`  .. OPTS OFF ${r.OFF.join('/')} (mean ${offM}) · ${OPTS.map((o) => `${o.k} ${r[o.k].join('/')} (mean ${mean(r[o.k])}, cost ${(100 * (1 - mean(r[o.k]) / offM)).toFixed(1)}%)`).join(' · ')}`)
-      console.log(`  .. OPTS_JSON ${JSON.stringify({ off: offM, ...Object.fromEntries(OPTS.map((o) => [o.k, { fps: mean(r[o.k]), cost: +(100 * (1 - mean(r[o.k]) / offM)).toFixed(1) }])) })}`)
-    }
-  }
+  // s8: Alex 12-12 picked option B (aura off, halo 2 strokes every 2nd bead) as the shipped default: the A/B/C option
+  // reads (--opts, __vxHalo) are retired; the A/B/A above now reads B against tiers off
   const big1 = await bigNow()
   await call(p, '__vxHold', false)
   const on = +((onA + onB) / 2).toFixed(1)

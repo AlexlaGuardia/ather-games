@@ -59,7 +59,7 @@ import { countdownLine, line, skinRegrowLine } from './lib/lines'
 import { sfx } from './lib/sfx'
 import { isNewBest, ringNear } from '@/lib/arcade/sfx-takes'
 import { ELEM_COLOR, BLANK, HOT, SKELETON, SKINS, DEFAULT_SKIN, elementColor, skinById, markingFor, type Marking, type Skin } from './lib/serpent'
-import { drawSerpent, HALO_OPT, HALO_SETS } from './lib/serpent-draw'
+import { drawSerpent } from './lib/serpent-draw'
 import { lifeLook, type LifeLook } from './lib/stage-looks'
 import { drawSilt } from './lib/silt-draw'
 import { drawCavernsFloor, drawAncient, lastCaverns, cavernsContrast, HEAD_ANG as ANCIENT_HEAD_ANG } from './lib/caverns-draw' // M544 caverns: the life game's arena look
@@ -81,7 +81,7 @@ const VOID_EDGE = '#c86bff'
 const MAGNET_COL = '#ff5cc8' // magnet power-up (pull)
 const STASIS_COL = '#ffe08a' // stasis / "infinity" power-up (no drain)
 // what the last frame drew, per serpent (the prod probe reads it: head kind, first-node marking, skin)
-const TIER_OFF = { off: false, drop: [] as string[] } // M556 s1: the probe's A/B switch (the fps read with and without the tiers); s2: drop single features (aura, core, trail, stack, sheen) for a per-feature fps read
+const TIER_OFF = { off: false, drop: [] as string[] } // M556 s1: the probe's A/B switch (the fps read with and without the tiers); s2: drop single features (core, trail, stack, sheen, halo) for a per-feature fps read
 const PROBE_HOLD = { on: false } // M556 s2: the probe holds the sim still (the draw runs on) so a big-rival fps scene stays alive while read
 const DRAWN: { id: number; isPlayer: boolean; head: string; marking: Marking; skin: string; beads: number; stage?: number; pair?: string | null; pairLevel?: number; grown?: number; feats?: string[] }[] = []
 
@@ -398,9 +398,7 @@ export default function VoranyxPage() {
       // a life's size cap (wheel.ts sizeCap: 300..5000), null = none: the probe grows a life past it to read any tier
       hook.__vxCap = (cap: number | null) => { const w = worldRef.current; if (!w || modeRef.current === 'daily') return false; probedRef.current = true; w.cap = cap ?? undefined; return true }
       hook.__vxTierOff = (off: boolean) => { TIER_OFF.off = !!off; return TIER_OFF.off }
-      hook.__vxTierDrop = (keys: string[]) => { TIER_OFF.drop = Array.isArray(keys) ? keys.filter((k) => ['aura', 'core', 'trail', 'stack', 'sheen', 'glow', 'halo'].includes(k)) : []; return TIER_OFF.drop }
-      // M556 s6: the soft halo's knobs (strokes 4/3/2, vertex step, join), read per option in one edesk run; returns the live setting
-      hook.__vxHalo = (o?: { n?: number; step?: number; join?: CanvasLineJoin }) => { if (o) { if (o.n && HALO_SETS[o.n]) HALO_OPT.n = o.n; if (o.step && o.step >= 1 && o.step <= 4) HALO_OPT.step = Math.round(o.step); if (o.join === 'round' || o.join === 'bevel' || o.join === 'miter') HALO_OPT.join = o.join }; return { ...HALO_OPT } }
+      hook.__vxTierDrop = (keys: string[]) => { TIER_OFF.drop = Array.isArray(keys) ? keys.filter((k) => ['core', 'trail', 'stack', 'sheen', 'glow', 'halo'].includes(k)) : []; return TIER_OFF.drop }
       hook.__vxHold = (on: boolean) => { if (modeRef.current === 'daily') return false; probedRef.current = true; PROBE_HOLD.on = !!on; return PROBE_HOLD.on }
       // n rivals at this length, coiled round you in view (the fps read with several big worms on screen)
       hook.__vxBigRivals = (n: number, mass: number) => {
