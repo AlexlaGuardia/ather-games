@@ -54,6 +54,7 @@ const errs: string[] = []
 const LAYER = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' })).json()); setGladePeople(LAYER.props)
 const LAND = gladeLayerGround(LAYER.edits), SC = sceneryPlaced(LAYER.props ?? [], padGround(LAYER.props, LAND), LAND, gladeWaterAt(LAYER))
 const FENCES = SC.filter(q => q.k === 'piece:fence').map(q => ({ x: q.x, z: q.z })), SBOX = sceneryBoxes(SC)
+const ZG = padGround(LAYER.props, LAND)
 const nodeFree = (x: number, z: number) => !bodyBlocked(((x0: number, z0: number, x1: number, z1: number) => SBOX.filter(b => b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0)) as any, x, LAND(x, z), z, 0.35)
 const fenceD = (pts: readonly { x: number; z: number }[]) => { let m = Infinity; for (let i = 0; i + 1 < pts.length; i++) for (let t = 0; t <= 1; t += 0.02) { const x = pts[i].x + (pts[i + 1].x - pts[i].x) * t, z = pts[i].z + (pts[i + 1].z - pts[i].z) * t; for (const f of FENCES) m = Math.min(m, Math.hypot(f.x - x, f.z - z)) } return m }
 console.log(`  (layer: ${FENCES.length} fence pieces, ${SBOX.length} placed solids)`)
@@ -250,9 +251,10 @@ try {
     { const b0 = gladeKeepers().find(k => k.id === 'bonn')!, tail = (liveRoute ?? []).filter(q => Math.hypot(q.x - b0.x, q.z - b0.z) < 40)
       ok(FENCES.length > 0 && tail.length >= 2, `N8: the page's live route read (${liveRoute?.length ?? 0} pts, ${tail.length} within 40 m of Bonn; ${FENCES.length} fence pieces)`)
       const fd = fenceD(tail); ok(fd >= FENCE_CLEAR - 0.05, `N8: his way into her garden keeps off her fence: ${fd.toFixed(2)} m (>= ${FENCE_CLEAR}; walk 8 ~0.1 m)`)
-      const kf = await p.evaluate(() => (window as any).__lanceProbe?.pose()?.y ?? 0) as number
-      const pts: number[][] = []; for (let i = 0; i + 1 < tail.length; i++) { const L = Math.hypot(tail[i + 1].x - tail[i].x, tail[i + 1].z - tail[i].z); for (let d = 0; d < L; d += 1) pts.push([tail[i].x + (tail[i + 1].x - tail[i].x) * d / L, tail[i].z + (tail[i + 1].z - tail[i].z) * d / L]) }
-      const blocked = await p.evaluate((ps: number[][], y: number) => ps.filter(([x, z]) => (window as any).__lanceProbe?.free(x, z, y) === false).length, pts, kf) as number
+      // run 1212-111925: one 1 m step read 'blocked' because it was asked at the KEEPER's feet height (by Bonn), not that step's ground
+      const pts: number[][] = []; for (let i = 0; i + 1 < tail.length; i++) { const L = Math.hypot(tail[i + 1].x - tail[i].x, tail[i + 1].z - tail[i].z); for (let d = 0; d < L; d += 1) { const x = tail[i].x + (tail[i + 1].x - tail[i].x) * d / L, z = tail[i].z + (tail[i + 1].z - tail[i].z) * d / L; pts.push([x, z, ZG(x, z) + 0.05]) } }
+      const bad = await p.evaluate((ps: number[][]) => ps.filter(([x, z, y]) => (window as any).__lanceProbe?.free(x, z, y) === false), pts) as number[][], blocked = bad.length
+      if (blocked) console.log(`  (N8 blocked steps: ${JSON.stringify(bad.map(q => q.map(v => +v.toFixed(1))))})`)
       ok(pts.length > 5 && blocked === 0, `N8: a keeper's body fits all along it (${pts.length - blocked}/${pts.length} 1 m steps clear in the game's own walker world)`)
       const gd = gregNearBonn.length ? Math.min(...gregNearBonn.map(g => fenceD([g, g]))) : NaN
       ok(gregNearBonn.length >= 2 && gd >= 1.0, `N8: Greg himself walked clear of the rails (${gregNearBonn.length} samples within 30 m of her, nearest fence ${gd.toFixed(2)} m)`) }
@@ -294,9 +296,11 @@ try {
     // N7 (walk 8: half the frame was a wall at her welcome): the camera's body is in clear air, and nothing solid stands between it and her
     { const k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number; y: number } | null
       const free0 = k ? await p.evaluate((x: number, z: number, y: number) => (window as any).__lanceProbe?.free(x, z, y), k.x, k.z, k.y) : null
+      // the sight line: a thin ray at eye height (keeper feet + EYE) to her chest, against the placed solids (run 1212-111925 asked a
+      // 0.35 m BODY along it, which the lantern post 1 m off the line failed while the frame shows her whole)
       const L = k ? Math.hypot(bonn.x - k.x, bonn.z - k.z) : 0, los: number[][] = []
-      if (k) for (let d = 0.5; d < L - 0.8; d += 0.25) los.push([k.x + (bonn.x - k.x) * d / L, k.z + (bonn.z - k.z) * d / L])
-      const losBad = k ? await p.evaluate((ps: number[][], y: number) => ps.filter(([x, z]) => (window as any).__lanceProbe?.free(x, z, y) === false).length, los, k.y) as number : -1
+      if (k) for (let d = 0.3; d < L - 0.4; d += 0.1) los.push([k.x + (bonn.x - k.x) * d / L, k.z + (bonn.z - k.z) * d / L])
+      const eyeY = (k?.y ?? 0) + 1.5, losBad = k ? los.filter(([x, z]) => SBOX.some(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y0 < eyeY && b.y1 > eyeY - 0.5)).length : -1
       ok(free0 === true, `N7: at her welcome the camera stands in clear air (walker bodyFree at ${k ? `${k.x.toFixed(1)},${k.z.toFixed(1)}` : '?'}: ${free0})`)
       ok(losBad === 0, `N7: nothing solid between the camera and Bonn (${los.length - losBad}/${los.length} steps clear, ${L.toFixed(1)} m)`) }
     { const g = (await GW()).greg, k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number } | null
