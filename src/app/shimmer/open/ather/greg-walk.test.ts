@@ -1,7 +1,10 @@
 // BETA M554: Greg's walk to Bonn (greg-walk.ts) + its signed lines (greg-walk-lines.ts vs lark 12-11j + 12-11l). Run:
 //   npx tsx src/app/shimmer/open/ather/greg-walk.test.ts
 import { existsSync, readFileSync } from 'node:fs'
-import { walkPlan, walkStep, startWalkState, routeArc, homeWay, ESCORT_SPEED, STOP_R, type WalkPlan, type WalkState } from './greg-walk'
+import { walkPlan, walkStep, startWalkState, routeArc, homeWay, gladeTalkPick, ESCORT_SPEED, STOP_R, SETOFF_CUE, HANDOFF_AFTER, BONN_SENT_REACH, type WalkPlan, type WalkState } from './greg-walk'
+import { TTL } from '../shared/hud-say'
+import { PICK_REACH } from '../shared/aim-pick'
+import { GREG_E_REACH } from './glade-cluster'
 import { WALK_LINES, type WalkTrigger } from './greg-walk-lines'
 import { gregWalkPlaces } from './greg-walk-places'
 import { gladeGarden, gladeWhere } from './glade-cluster'
@@ -81,6 +84,31 @@ const follow = (gap: number): Policy => (_t, g, me) => { const d = Math.hypot(g.
   ok(r.said.every(x => x.d <= STOP_R), 'each stop said with the keeper in range')
   ok(r.s.phase === 'done' && !r.s.letGo, 'the walk ends at Bonn (not a let-go)')
   ok(r.t < 200, `no stall (${r.t.toFixed(0)} game s)`)
+  // M554 s7 (walk 8 N3): the handoff a beat after walk-4: walk-4's line has left the log (chat TTL) before the handoff prints
+  const w4 = r.said.find(x => x.id === 'walk-4')!, wh = r.said.find(x => x.id === 'walk-handoff')!
+  ok(wh.t - w4.t >= HANDOFF_AFTER - 0.06 && wh.t - w4.t >= TTL.chat, `handoff ${(wh.t - w4.t).toFixed(1)} game s after walk-4 (>= chat TTL ${TTL.chat})`)
+  ok(wh.t - w4.t < TTL.chat + 4, `...and not a dead wait (${(wh.t - w4.t).toFixed(1)} s)`)
+}
+// M554 s7 (walk 8 N2): the set-off cue: his first SETOFF_CUE game s he stands, faces the keeper and waves; then he walks
+{
+  const at = plan.route[0], me = { x: at.x + 3, z: at.z }
+  let s = startWalkState(), cues = 0, t = 0, walked = false
+  for (; t < 5 && !walked; t += 0.05) { const o = walkStep(plan, s, { greg: at, keeper: me, atStop: false }, 0.05); s = o.s; if (o.cue) { cues++; ok(o.hold && o.face === 'keeper', 'cue: he holds, facing the keeper') } else walked = !o.hold }
+  ok(cues > 0 && Math.abs(cues * 0.05 - SETOFF_CUE) < 0.11, `set-off cue lasts SETOFF_CUE (${(cues * 0.05).toFixed(2)} s)`)
+  ok(walked && t < SETOFF_CUE + 0.2, 'then he walks off')
+  ok(SETOFF_CUE >= 1 && SETOFF_CUE <= 2.5, 'the cue is a beat, not a wait')
+}
+// M554 s7 (walk 8 N5): round Bonn while sent to her, E is hers (the prompt read `E · talk to Greg` at 7 m off her after the handoff)
+{
+  const after = gladeTalkPick({ sentToBonn: true, gregSeated: false, walking: false, touring: false })
+  ok(!after.greg, 'sent to Bonn, Greg off his bench (handed over, heading home): no E on Greg')
+  ok(after.bonnReach === BONN_SENT_REACH && 7 - 0.45 <= BONN_SENT_REACH && 7 - 0.45 > PICK_REACH, `Bonn's reach covers walk 8's 7 m (${BONN_SENT_REACH} m; default ${PICK_REACH})`)
+  ok(BONN_SENT_REACH > GREG_E_REACH, 'Bonn reaches further than Greg would')
+  ok(!gladeTalkPick({ sentToBonn: true, gregSeated: false, walking: true, touring: false }).greg, 'walking you: no E on Greg')
+  ok(gladeTalkPick({ sentToBonn: true, gregSeated: true, walking: false, touring: false }).greg, 'sent, Greg back on his bench: E on him again (M553 re-talk)')
+  const before = gladeTalkPick({ sentToBonn: false, gregSeated: true, walking: false, touring: false })
+  ok(before.greg && before.bonnReach === undefined, 'not sent: Greg as before, Bonn the default reach')
+  ok(!gladeTalkPick({ sentToBonn: false, gregSeated: true, walking: false, touring: true }).greg, 'on his tour: no E on Greg (as before)')
 }
 // 2) wander: the keeper stands still for a while after 20 s -> walk-wait, then walk-wait2, then follows and the walk finishes
 {

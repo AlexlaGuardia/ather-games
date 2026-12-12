@@ -3,7 +3,7 @@
 // click is swallowed, Esc too (Alex 12-01: keep the lock); the last step saves the block done (Tut.walk); the director's 'walk' beat sits between
 // Greg's send and Bonn; the lines are lark batch 12-01d MAIN word for word (athernyx 8bb05b3, UNSIGNED; SKIP where canon is absent).
 import { existsSync, readFileSync } from 'node:fs'
-import { WALK_PACK, WALK_LINES, WALK_BLOCKS, WALK_IDS, decide, stepAfter, walkDone, markWalkDone, walkOwed, walkNext, walkCalm, walkGate, cardText, afterLine, fightLastAt, WALK_CALM_S, type WalkInput, type WalkBlock, type WalkCtx } from './walkthrough'
+import { WALK_PACK, WALK_LINES, WALK_BLOCKS, WALK_IDS, decide, stepAfter, walkDone, markWalkDone, walkOwed, walkNext, walkCalm, walkGate, cardText, afterLine, fightLastAt, WALK_CALM_S, walkSettled, DIAL_SETTLE_S, type WalkInput, type WalkBlock, type WalkCtx } from './walkthrough'
 import { MOREL_AMMO } from '../shared/morel-lines'
 import { GLADE_LINES } from './glade-tutorial-lines'
 import { freshTut, parseTut, type Tut } from './glade-tutorial'
@@ -210,6 +210,15 @@ if (existsSync(BATCH)) {
   ok(fMorel === WALK_LINES.F, `F Morel line = canon (lark bd0500a) [${fMorel}]`)
   ok(who('W12', 'MOREL') === WALK_LINES.W12, `W12 = canon (reused MOREL_AMMO.empty) [${who('W12', 'MOREL')}]`)
   ok(/TOOL_BEAT_LINES\.mouse/.test(sec('W6')), 'W6 folds M194 (canon says so)')
+}
+// M554 s7 (walk 8 N6): W6 does not stack on Bonn's send: the screen must have been free DIAL_SETTLE_S first (her talk closed,
+// the quest line turned to Hazel's pad, read alone); W1-W5 and the rest start as soon as the screen is free, as before
+{
+  const D = WALK_BLOCKS.dial
+  ok(!walkSettled(D, null) && !walkSettled(D, 0) && !walkSettled(D, DIAL_SETTLE_S - 0.1), 'W6: not the instant her talk closes')
+  ok(walkSettled(D, DIAL_SETTLE_S), `W6: after ${DIAL_SETTLE_S} s free`)
+  ok(DIAL_SETTLE_S >= 3 && DIAL_SETTLE_S <= 6, 'the settle is a beat, not a wait')
+  ok(WALK_IDS.filter(id => id !== 'dial').every(id => walkSettled(WALK_BLOCKS[id], 0) && !walkSettled(WALK_BLOCKS[id], null)), 'every other block: free = start (unchanged)')
 }
 console.log(`walkthrough: ${n - fails} pass, ${fails} fail`)
 if (fails) process.exit(1)

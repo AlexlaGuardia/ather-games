@@ -5,7 +5,7 @@
 // Morel's line and the one glow; the page opens / closes the pack as it always does (I, J, the tab click land there).
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { H, hearthDisplay, hearthBody } from '../../ui/hearth'
-import { cardText, decide, stepAfter, walkGate, markWalkDone, walkDone, WALK_BLOCKS, type WalkBlockId, type WalkTarget, type WalkInput } from './walkthrough'
+import { cardText, decide, stepAfter, walkGate, walkSettled, markWalkDone, walkDone, WALK_BLOCKS, type WalkBlockId, type WalkTarget, type WalkInput } from './walkthrough'
 import { loadTut, saveTut } from './glade-tutorial'
 import { getKeymap, keyFor, keyName } from '../shared/keymap'
 import { MOREL_BUBBLE_AT } from '../shared/morel-bubble'
@@ -37,8 +37,13 @@ export function WalkLayer({ block, ready, calm = true, onEnd, skill = null }: { 
   const endRef = useRef(onEnd); endRef.current = onEnd
   const skillRef = useRef(skill); skillRef.current = skill
   const B = block ? WALK_BLOCKS[block] : null
+  // M554 s7: and has stayed free for the block's settleS (W6: Bonn's send reads first). `settled` flips after that wait (a timer)
+  const [freeAt, setFreeAt] = useState<number | null>(null), [, bump] = useState(0)
+  useEffect(() => { setFreeAt(ready ? performance.now() : null) }, [ready])
+  useEffect(() => { const ms = (B?.settleS ?? 0) * 1000; if (!B || freeAt === null || !ms) return; const id = setTimeout(() => bump(n => n + 1), ms + 50); return () => clearTimeout(id) }, [B, freeAt])
+  const settled = !!B && walkSettled(B, freeAt === null ? null : (performance.now() - freeAt) / 1000)
   // start once the screen is free (Greg's send has closed)
-  useEffect(() => { if (B && walkGate({ owed: true, running: stepRef.current !== null, ready, calm, pauses: !!B.pausesFight }) === 'start' && !walkDone(loadTut(), B.id)) { setStep(0); try { document.exitPointerLock?.() } catch { /* none */ } } }, [B, ready, calm])
+  useEffect(() => { if (B && walkGate({ owed: true, running: stepRef.current !== null, ready: ready && settled, calm, pauses: !!B.pausesFight }) === 'start' && !walkDone(loadTut(), B.id)) { setStep(0); try { document.exitPointerLock?.() } catch { /* none */ } } }, [B, ready, calm, settled])
   // M351 s3: a fight starts under a running block = the lock lets go now (the keeper must be able to move and fight)
   useEffect(() => { if (B && walkGate({ owed: true, running: stepRef.current !== null, ready, calm, pauses: !!B.pausesFight }) === 'drop') { stepRef.current = null; setStep(null); endRef.current('fight', B.id) } }, [B, calm, ready])
   useEffect(() => { if (!B) setStep(null) }, [B])

@@ -181,7 +181,7 @@ import { ShopPanel } from '../business/shop-panel'   // M114 s2: a Shop zone ope
 import { useLedger } from '../trade-ui'
 import { loadSpot, saveSpot, clearSpot, makeSpot, resumeFrom, gateHopLoad } from './last-spot'   // where you were (a reload in the Wilds resumes there)
 import { GladeGreg, type GregTourState, type GregLive, type GregEscort } from './glade-greg'
-import { walkPlan } from './greg-walk'   // BETA M554: Greg walks the newborn to Bonn
+import { walkPlan, gladeTalkPick } from './greg-walk'   // BETA M554: Greg walks the newborn to Bonn (s7: + who E talks to round Bonn)
 import { gregWalkPlaces } from './greg-walk-places'
 import { WALK_LINES, WALK_SPEAKER, type WalkTrigger } from './greg-walk-lines'
 import { biomeGround } from './hollow-goop'   // M34: what a Hollow's sheen borrows
@@ -1719,8 +1719,10 @@ function AtherSliceGame() {
     if (zone.kind === 'glade') {   // M67 s1a: the gate; s1b-2: Greg + the five talk here (they left the Wilds)
       const cands: Pickable<Near>[] = [cap(GLADE_GATE.x, GLADE_GATE.z, 1.4, 3.2, { kind: 'gate' })]
       const gl = gregLive.current
-      if (!tourRef.current && !gwalkRef.current) cands.push({ ...cap(gl.x, gl.z, 0.45, 1.8, { kind: 'greg' }), reach: GREG_E_REACH })   // M551 N1: E reaches him from where his talk leaves you
-      for (const k of gladeFriendsAt()) cands.push(cap(k.x, k.z, 0.45, 1.8, { kind: 'friend', f: k.id }))   // M68 s3a
+      // M554 s7 (walk 8 N5): sent to Bonn = Greg off his bench takes no E and Bonn's reach grows (the prompt read `E · talk to Greg` at her)
+      const tp = gladeTalkPick({ sentToBonn: !!gwalkLog.current.was, gregSeated: gl.seated, walking: !!gwalkRef.current, touring: !!tourRef.current })
+      if (tp.greg) cands.push({ ...cap(gl.x, gl.z, 0.45, 1.8, { kind: 'greg' }), reach: GREG_E_REACH })   // M551 N1: E reaches him from where his talk leaves you
+      for (const k of gladeFriendsAt()) cands.push({ ...cap(k.x, k.z, 0.45, 1.8, { kind: 'friend', f: k.id }), ...(k.id === 'bonn' && tp.bonnReach ? { reach: tp.bonnReach } : {}) })   // M68 s3a
       for (const p of gladePadsRef.current) cands.push(cap(p.x, p.z, 0.9, 1.3, { kind: 'gpad', pad: p.pad }))   // M404 s1
       if (tourRef.current && !tourRef.current.talk && Math.hypot(gl.x - lc.px, gl.z - lc.pz) > 30) setTour(null)   // M32: walked off = the tour is skipped
       for (const f of gladeFolkDrawn) cands.push(cap(f.x, f.z, 0.4, MOGLIN_HEIGHT + 0.1, f.id === FENNEL_FOLK_ID ? { kind: 'gfennel' } : { kind: 'folk', s: GLADE, id: f.id }))   // M68 s3b
@@ -2629,7 +2631,10 @@ function AtherSliceGame() {
       if (L.was === false && sent) L.armed = true   // sent to Bonn while we watched (not a reload that was already past it)
       L.was = sent
       if (!sent && gwalkRef.current) setGwalk(null)   // Bonn talked to (or the skip path): the walk is over
-      if (L.armed && !L.started && sent && zoneRef.current === 'glade' && !tutPanel.current && !walkBlockRef.current && !cut.active()) {
+      // M554 s7 (walk 8 N1): no longer gated on the walkthrough's lock (W1-W5, the pack tour, came between his send and his walk and he
+      // sat on, 480 game s in run 1, with nothing saying why): he starts at once and STANDS facing the keeper while a block is up
+      // (GladeGreg `wait`: the rules do not run, no line prints over the lock), then sets off the moment it closes
+      if (L.armed && !L.started && sent && zoneRef.current === 'glade' && !tutPanel.current && !cut.active()) {
         const g = gregLive.current, k = poseRef.current
         if (Math.hypot(g.x - k.x, g.z - k.z) < 40) {
           L.started = true
@@ -2834,7 +2839,9 @@ function AtherSliceGame() {
     const e = firstStepsEntries(loadTut(), fsWorld.current()).find(x => x.id === FIRST_STEPS_ID)
     if (!e?.note) return null
     const at = [e.where, ...(e.also ?? [])].find(w => !!w && w.zone === z) ?? null
-    return { text: e.note, at: at ? { x: at.x, z: at.z } : null }
+    // M554 s7 (walk 8 N2): while Greg walks the keeper to Bonn the arrow points at HIM (the distance stays hers): the marker and Greg agree
+    const g = gwalkRef.current && z === 'glade' ? gregLive.current : null
+    return { text: e.note, at: at ? { x: at.x, z: at.z } : null, lead: g ? { x: g.x, z: g.z } : null }
   }, [])
   useEffect(() => {
     const post = () => postEntries('first-steps', firstStepsUnderSpine(getSpine()) ? firstStepsEntries(loadTut(), fsWorld.current()) : [])   // off = [] (M72: the tool quests stay until tried; M402 s8: none beside the spine)
@@ -3166,7 +3173,7 @@ function AtherSliceGame() {
         {wildsDraw && lostRuins.length > 0 && <LostGroundsView ruins={lostRuins} wakes={lostWakes} now={lostClock} />}   {/* M384 s1 */}
         {wildsDraw && ww && <><CloudReefs layout={reefLayout} /><CloudDeck squares={deckLayout} size={TILE_M} y={WILDS_WATER_Y - 0.1} /><HorizonRing y={WILDS_WATER_Y} /></>}   {/* M24: the sea turns to cloud past the map */}
         {zone.kind === 'glade' && <><MoonwellPool ground={ground} stowed={() => stanceRef.current.kind === 'stowed'} /><GladeLots ground={gladeLand} /></>}   {/* M67 s1b-2: the Glade's backdrop in Greg's garden */}
-        {zone.kind === 'glade' && <GladeGreg land={gladeLand} loaded={(x, z) => { const y = gladeZoneGround(x, z); return Number.isFinite(y) ? y : null }} tour={tour} hold={panel?.kind === 'talk' || panel?.kind === 'greg'} keeper={poseRef} onArrive={onTourArrive} live={gregLive} escort={gwalk} />}
+        {zone.kind === 'glade' && <GladeGreg land={gladeLand} loaded={(x, z) => { const y = gladeZoneGround(x, z); return Number.isFinite(y) ? y : null }} tour={tour} hold={panel?.kind === 'talk' || panel?.kind === 'greg'} wait={!!walkBlock} keeper={poseRef} onArrive={onTourArrive} live={gregLive} escort={gwalk} />}
         {wildsDraw && ww && <FogCull>{/* M293 s5: each settlement / tent / house / figure past the fog is not drawn (shared/fog-cull.ts) */}
         {standing && <Settlements net={standing} loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />}
         <FirstSettlement loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />   {/* M70 s1 */}

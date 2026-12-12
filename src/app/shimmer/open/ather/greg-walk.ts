@@ -23,6 +23,11 @@ export const ESCORT_SPEED = 3.6   // m/s (the keeper walks 4.2, locomotion.ts WA
 export const STOP_R = 12, WANDER_R = 16, BACK_R = 10, WAIT_AFTER = 2.5, WAIT2_AFTER = 8, WAIT_COOLDOWN = 12, AHEAD_M = 6, LETGO_M = 45
 /** how long he stands at a stop after its lines (game s per line) */
 export const LINE_PAUSE = 2.6
+/** M554 s7 (walk 8 N2): before his first step he turns to the keeper and waves (his existing gesture), this long (game s): the set-off cue */
+export const SETOFF_CUE = 1.6
+/** M554 s7 (walk 8 N3): the handoff waits this long (game s) after the line before it, so walk-4's line has left the log (hud-say
+ *  TTL.chat = 10 s) before Bonn's handoff prints: they landed 7 s apart and stacked */
+export const HANDOFF_AFTER = 10.5
 
 /** look = what he turns to at the stop; null = the keeper (walk-2 points at nothing: lark 12-11l, no prop) */
 export interface WalkStop { id: WalkTrigger; look: Pt | null }
@@ -99,11 +104,11 @@ export function homeWay(route: readonly Pt[], p: Pt): Pt[] {
 }
 
 export type WalkPhase = 'walk' | 'arrive' | 'stop' | 'done'
-export interface WalkState { i: number; phase: WalkPhase; t: number; stopT: number; lagT: number | null; waits: 0 | 1 | 2; lastWaitT: number; wait2: boolean; said: WalkTrigger[]; letGo: boolean }
-export const startWalkState = (): WalkState => ({ i: 0, phase: 'walk', t: 0, stopT: 0, lagT: null, waits: 0, lastWaitT: -1e9, wait2: false, said: [], letGo: false })
+export interface WalkState { i: number; phase: WalkPhase; t: number; stopT: number; /** when the last stop's lines began (game s) */ saidT: number; lagT: number | null; waits: 0 | 1 | 2; lastWaitT: number; wait2: boolean; said: WalkTrigger[]; letGo: boolean }
+export const startWalkState = (): WalkState => ({ i: 0, phase: 'walk', t: 0, stopT: 0, saidT: -1e9, lagT: null, waits: 0, lastWaitT: -1e9, wait2: false, said: [], letGo: false })
 export interface WalkIn { greg: Pt; keeper: Pt; /** Greg has walked leg `i` to its end */ atStop: boolean }
 /** hold = Greg stands (does not walk this frame); face = what he turns to */
-export interface WalkOut { s: WalkState; say: WalkTrigger[]; hold: boolean; face: 'keeper' | 'look' | null }
+export interface WalkOut { s: WalkState; say: WalkTrigger[]; hold: boolean; face: 'keeper' | 'look' | null; /** the set-off cue: he waves at the keeper */ cue?: boolean }
 
 /** one frame of the walk's rules (`dt` = game seconds) */
 export function walkStep(plan: WalkPlan, s0: WalkState, inp: WalkIn, dt: number, lines: (id: WalkTrigger) => number = () => 1): WalkOut {
@@ -113,13 +118,17 @@ export function walkStep(plan: WalkPlan, s0: WalkState, inp: WalkIn, dt: number,
   const ahead = routeArc(plan.route, inp.keeper) > routeArc(plan.route, inp.greg) + AHEAD_M
   if (ahead && routeArc(plan.route, inp.keeper) - routeArc(plan.route, inp.greg) > LETGO_M) return { s: { ...s, phase: 'done', letGo: true }, say, hold: true, face: null }
   const next = () => { s.i++; s.phase = s.i >= plan.stops.length ? 'done' : 'walk' }
+  // M554 s7: the set-off cue (first SETOFF_CUE game s of the walk, before his first step): he faces the keeper and waves
+  if (s.i === 0 && s.phase === 'walk' && s.t <= SETOFF_CUE) return { s, say, hold: true, face: 'keeper', cue: true }
   if (s.phase === 'stop') {
     if (s.t - s.stopT >= LINE_PAUSE * lines(plan.stops[s.i].id)) next()
     return { s, say, hold: true, face: 'look' }
   }
   if (s.phase === 'walk' && inp.atStop) s.phase = 'arrive'
   if (s.phase === 'arrive') {
-    if (d <= STOP_R) { const id = plan.stops[s.i].id; say.push(id); s.said = [...s.said, id]; s.phase = 'stop'; s.stopT = s.t; s.lagT = null; s.waits = 0; return { s, say, hold: true, face: 'look' } }
+    const id = plan.stops[s.i].id
+    if (d <= STOP_R && id === 'walk-handoff' && s.t - s.saidT < HANDOFF_AFTER) return { s, say, hold: true, face: 'look' }   // M554 s7: a beat after walk-4
+    if (d <= STOP_R) { say.push(id); s.said = [...s.said, id]; s.phase = 'stop'; s.stopT = s.t; s.saidT = s.t; s.lagT = null; s.waits = 0; return { s, say, hold: true, face: 'look' } }
     if (ahead) { next(); return { s, say, hold: false, face: null } }   // they ran on: this stop is skipped
   }
   // wandered off behind him: he waits, and says so
@@ -134,4 +143,14 @@ export function walkStep(plan: WalkPlan, s0: WalkState, inp: WalkIn, dt: number,
   if (s.phase === 'arrive') return { s, say, hold: true, face: 'keeper' }   // at the stop, the keeper near but not yet in range
   if (s.lagT !== null) return { s, say, hold: true, face: 'keeper' }        // coming back: he waits until they are near again
   return { s, say, hold: false, face: null }
+}
+
+// ── M554 s7 (walk 8 N5): WHO E TALKS TO ROUND BONN WHILE THE QUEST IS 'Talk to Bonn.' After the handoff Greg stood 2.6 m off Bonn
+// with GREG_E_REACH (6 m) and Bonn only the default 3 m, so at 7 m the prompt read `E · talk to Greg` against the quest. While the
+// keeper is sent to Bonn and Greg is off his bench (walking them / heading home), he takes no E, and Bonn's reach grows to
+// BONN_SENT_REACH (walk 8: the keeper stood 7 m off her after the handoff). Back on his bench he takes E again (M553's re-talk).
+export const BONN_SENT_REACH = 9
+export function gladeTalkPick(o: { sentToBonn: boolean; gregSeated: boolean; walking: boolean; touring: boolean }): { greg: boolean; bonnReach: number | undefined } {
+  const away = o.sentToBonn && !o.gregSeated
+  return { greg: !o.touring && !o.walking && !away, bonnReach: o.sentToBonn ? BONN_SENT_REACH : undefined }
 }

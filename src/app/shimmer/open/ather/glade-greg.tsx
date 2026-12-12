@@ -36,10 +36,11 @@ export interface GregTourState { i: number; talk: boolean }
 export interface GregEscort { plan: WalkPlan; onSay: (id: WalkTrigger) => void; onDone: (s: WalkState) => void }
 
 type Mode = 'sit' | FolkAction
-export function GladeGreg({ loaded, land, tour = null, hold = false, keeper, onArrive, live, escort = null }: {
+export function GladeGreg({ loaded, land, tour = null, hold = false, wait = false, keeper, onArrive, live, escort = null }: {
   loaded: (x: number, z: number) => number | null
   /** the land itself (no pads): what his home stands on */ land: (x: number, z: number) => number
   tour?: GregTourState | null; hold?: boolean
+  /** M554 s7: the walkthrough's lock is up (W1-W5 after his send): on the walk he stands up and waits facing the keeper, rules paused */ wait?: boolean
   keeper?: MutableRefObject<{ x: number; z: number }>
   onArrive?: (i: number) => void
   live?: MutableRefObject<GregLive>
@@ -78,6 +79,7 @@ export function GladeGreg({ loaded, land, tour = null, hold = false, keeper, onA
     const seated = modeRef.current === 'sit'
     const e = esc.current
     if (e && e.s.phase === 'done') { faceKeeper(); setM('idle') }   // the walk ended this frame: the page calls it off next
+    else if (e && wait && !hold) { faceKeeper(); setM('idle') }   // M554 s7: up off the bench, facing the keeper, until the lock closes
     else if (e && !hold) {   // BETA M554: walking the keeper to Bonn
       const dtE = Math.min(0.1, dtRaw)   // the keeper's own frame cap (game time): on a starved box he slows with the keeper, never past
       const out = walkStep(e.plan, e.s, { greg: w, keeper: k ?? w, atStop: e.legDone === e.s.i }, dtE, id => WALK_LINES[id].length)
@@ -87,7 +89,8 @@ export function GladeGreg({ loaded, land, tour = null, hold = false, keeper, onA
       if (out.hold) {
         const st = e.plan.stops[Math.min(e.s.i, e.plan.stops.length - 1)]
         if (out.face === 'look' && st) w.yaw = turnToward(w.yaw, faceYaw(w, st.look ?? k ?? w), TURN_RATE * dtE); else if (out.face === 'keeper') faceKeeper()
-        setM(out.face === 'keeper' && kd > TOUR_NEAR ? 'wave' : out.say.length || out.face === 'look' ? 'talk' : 'idle')
+        // M554 s7: the set-off cue = his wave; 'talk' only while a stop's lines run (the handoff's beat after walk-4 stands quiet)
+        setM(out.cue || (out.face === 'keeper' && kd > TOUR_NEAR) ? 'wave' : out.say.length || (out.face === 'look' && e.s.phase === 'stop') ? 'talk' : 'idle')
       } else if (e.s.phase === 'walk') {
         if (path.current?.key !== `walk:${i}`) { path.current = { key: `walk:${i}`, pts: e.plan.legs[e.s.i] }; w.leg = 0 }
         const n = stepWalk(w, path.current.pts, dtE, ESCORT_SPEED); Object.assign(w, n)

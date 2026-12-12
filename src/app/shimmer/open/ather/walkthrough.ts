@@ -41,7 +41,14 @@ export interface WalkStep {
 }
 export interface WalkBlock { id: WalkBlockId; steps: readonly WalkStep[]; sayAfter?: { speaker: 'Morel'; line: string }
   /** M351 s3 (Alex 12-01): this block fires IN a fight and PAUSES it (Hollows / champion frozen, no damage in or out) until done */
-  pausesFight?: boolean }
+  pausesFight?: boolean
+  /** M554 s7 (walk 8 N6): the screen must have been free this long (s) before the block starts: W6 came up the instant Bonn's talk
+   *  closed, on top of her Hazel send (the quest line had just turned to Hazel's pad): two asks at once */
+  settleS?: number }
+/** M554 s7: how long the quest line's change after Bonn's send reads alone before W6's card comes (s) */
+export const DIAL_SETTLE_S = 4
+/** the block may start: the screen has been free (`ready`) for the block's settleS (`freeS` = seconds since it last became free) */
+export const walkSettled = (b: WalkBlock, freeS: number | null): boolean => freeS !== null && freeS >= (b.settleS ?? 0)
 /** the card as drawn: `{key}` -> the bound key's name */
 export const cardText = (card: string, keyName: string) => card.replace('{key}', keyName)
 /** Morel's line said after a block (HUD), `{key}` -> the bound key of the block's last step (the F line names the skin key) */
@@ -82,7 +89,7 @@ export const WALK_PACK: WalkBlock = {
   ],
 }
 /** W6 (folds M194): Bonn's pruner is in its socket; click its glowing dial (the click opens the tool panel, which clears M194). */
-export const WALK_DIAL: WalkBlock = { id: 'dial', steps: [
+export const WALK_DIAL: WalkBlock = { id: 'dial', settleS: DIAL_SETTLE_S, steps: [
   { id: 'W6', speaker: 'Bonn', line: WALK_LINES.W6, glow: 'tool-dial', keys: [], clicks: ['tool-dial'] },
 ] }
 /** W7-W8: the first skill XP. Press U (the pack opens on Skills), then Morel over the row that rose. */

@@ -13,6 +13,10 @@
 //   C2 E at Bonn while Greg walks with you (a second walk from the bench, __gwalk.again()): the keeper hops 12 m ahead of him on
 //      his route (stops skipped, he never holds), then, with him 13-24 m off, stands on Bonn's path facing her, E -> Greg's handoff
 //      line FIRST, then her welcome opens
+//   s7 (walk 8 fixes): W  during the pack walkthrough (W1-W5) Greg's walk is ON and he stands facing the keeper (not seated, not
+//      walking), then sets off once it closes, with his set-off cue (a wave before his first step); B also: the handoff comes
+//      HANDOFF_AFTER game s after walk-4 (their lines no longer stack); P  7 m off Bonn after the handoff, the prompt is hers (walk 8:
+//      `E · talk to Greg`); G  after F, Bonn's talk clicked through: the W6 dial card waits DIAL_SETTLE_S after her talk closes
 //   default --legs ab (A + B), --legs c (C1 + C2)
 // Waits count GAME time (scripts/lib/game-time.mts).
 //   npx tsx scripts/m554-greg-walk-check.mts [--url https://ather.games] [--out docs/looks/m554-s2-2026-12-11]
@@ -26,7 +30,8 @@ import { GO_ON } from '../src/app/shimmer/open/ather/spine-greg'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { gladeGateHopSpot, gladeKeepers } from '../src/app/shimmer/open/ather/glade-cluster'
 import { WALK_LINES, WALK_SPEAKER } from '../src/app/shimmer/open/ather/greg-walk-lines'
-import { STOP_R, walkPlan, routeArc } from '../src/app/shimmer/open/ather/greg-walk'
+import { STOP_R, walkPlan, routeArc, HANDOFF_AFTER } from '../src/app/shimmer/open/ather/greg-walk'
+import { DIAL_SETTLE_S } from '../src/app/shimmer/open/ather/walkthrough'
 import { gregWalkPlaces } from '../src/app/shimmer/open/ather/greg-walk-places'
 import { T11_SCENE, T11, WHERE_ANSWER, T12, SPLIT_MAIN, SPLIT_ASK, T14, STAY, STAY_YES, HUB_OPEN } from '../src/app/shimmer/open/shared/spine-gate-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -137,10 +142,26 @@ try {
   ok(heardW4, `the hub's Bonn send: "${W4}"`)
   const me0 = await p.evaluate(() => { const g = (window as any).__greg; return g ? { x: g.x, z: g.z } : null }) as { x: number; z: number } | null
   await pick(ANSWERS.bye)
+  // s7: an in-page sampler (100 ms): each walk id's first GAME time; Greg's set-off wave (walk i 0, nothing said, within 1.5 m of where
+  // he stood up, no walk card up); Bonn's talk closing and the W6 card coming (page ms)
+  await p.evaluate(() => { const w = window as any; if (w.__m554s7) return; const r: any = w.__m554s7 = { t: {}, cue: false, at0: null, hadBubble: false, bubbleOff: null, dialAt: null }
+    setInterval(() => { const gc = w.__gameClock?.().t ?? 0, gw = w.__gwalk, g = w.__greg
+      for (const x of gw?.said ?? []) if (!(x.id in r.t)) r.t[x.id] = gc
+      if (gw?.on && g && !r.at0) r.at0 = { x: g.x, z: g.z }
+      if (g?.walk && r.at0 && g.walk.i === 0 && !g.walk.said.length && g.action === 'wave' && Math.hypot(g.x - r.at0.x, g.z - r.at0.z) < 1.5 && !document.querySelector('[data-walk]')) r.cue = true
+      const b = !!document.querySelector('[data-talk-bubble]'); if (r.hadBubble && !b) r.bubbleOff = performance.now(); r.hadBubble = b
+      if (r.dialAt === null && document.querySelector('[data-walk="dial"]')) r.dialAt = performance.now() }, 100) })
+  const S7 = () => p.evaluate(() => (window as any).__m554s7) as Promise<{ t: Record<string, number>; cue: boolean; bubbleOff: number | null; dialAt: number | null }>
   // M351 W1-W5 (the pack walkthrough) owns the screen right after Greg's send: a player does it, then walks; Greg waits for it
   if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 8000)) {
     const click = (sel: string) => p.evaluate((q: string) => { const e = document.querySelector(q) as HTMLElement | null; e?.click(); return !!e }, sel)
     await p.keyboard.press('KeyI'); await sleep(1500)
+    if (LEGS !== 'c') {   // s7 (walk 8 N1): under the lock he is up and waiting for you, not on his bench
+      const ok1 = await poll(async () => { const w = await p.evaluate(() => { const g = (window as any).__greg, gw = (window as any).__gwalk; return { on: !!gw?.on, pose: g?.pose, action: g?.action, card: !!document.querySelector('[data-walk]') } }); return w.on && w.pose === 'stand' && w.action === 'idle' && w.card }, 15000)
+      const w = await p.evaluate(() => { const g = (window as any).__greg, gw = (window as any).__gwalk; return { on: !!gw?.on, pose: g?.pose, action: g?.action, said: (gw?.said ?? []).length, card: !!document.querySelector('[data-walk]') } })
+      ok(ok1 && w.said === 0, `W: under the pack walkthrough Greg's walk is on and he stands waiting (no line): ${JSON.stringify(w)}`)
+      await shot('w-greg-waits-under-pack.png')
+    }
     await click('[data-walk-advance]'); await sleep(1000)
     await click('[data-pack-tab="journal"]'); await sleep(1000)
     await click('[data-walk-advance]'); await sleep(1000)
@@ -179,6 +200,9 @@ try {
     const fin = await waitFor(clk, async () => { const w = await follow(); return !w.on && w.said.includes('walk-handoff') }, { gameS: 260, capRealS: 2700, pollMs: 1500 })
     const said = (await GW()).said
     const stops = said.filter(x => !x.startsWith('walk-wait'))
+    { const r = await S7(), gap = (r.t['walk-handoff'] ?? NaN) - (r.t['walk-4'] ?? NaN)
+      ok(gap >= HANDOFF_AFTER - 0.5, `B (s7): the handoff ${gap.toFixed(1)} game s after walk-4 (>= ${HANDOFF_AFTER}; walk 8: 7)`)
+      ok(r.cue, 'A (s7): his set-off cue: a wave at the keeper before his first step, the pack walkthrough closed') }
     ok(fin.ok, `B: the walk ends at Bonn (${fin.gameS.toFixed(0)} game s, ${fin.realS.toFixed(0)} real s)`)
     ok(stops.join() === 'walk-1,walk-2,walk-3,walk-4,walk-handoff', `B: each stop once, in order (walk-1 + walk-2 = lark 12-11l): ${JSON.stringify(said)}`)
     ok(Object.entries(dists).every(([, d]) => d <= STOP_R + 6), `B: each stop said with the keeper near (${JSON.stringify(Object.fromEntries(Object.entries(dists).map(([k, v]) => [k, +v.toFixed(1)])))})`)
@@ -186,6 +210,12 @@ try {
     for (const id of ['walk-1', 'walk-2', 'walk-3', 'walk-4', 'walk-handoff'] as const) ok(said.includes(id) && WALK_LINES[id].every(l => lineSeen.has(l)), `B: ${id} said + every line on screen: "${WALK_LINES[id].map(l => `${l}${lineSeen.has(l) ? '' : ' [NOT SEEN]'}`).join(' ')}"`)
     const bonn = gladeKeepers().find(k => k.id === 'bonn')!, gEnd = (await GW()).greg
     ok(!!gEnd && Math.hypot(gEnd.x - bonn.x, gEnd.z - bonn.z) < 8, `B: Greg handed over beside Bonn (${gEnd ? Math.hypot(gEnd.x - bonn.x, gEnd.z - bonn.z).toFixed(1) : '?'} m)`)
+    // P (s7, walk 8 N5): 7 m off Bonn behind Greg's handoff spot, facing her: the prompt is hers, not `E · talk to Greg`
+    { const g = (await GW()).greg ?? bonn, vx = g.x - bonn.x, vz = g.z - bonn.z, vl = Math.hypot(vx, vz) || 1, P7 = { x: bonn.x + (vx / vl) * 7, z: bonn.z + (vz / vl) * 7 }
+      await setDown(P7.x, P7.z, faceTo(P7.x, P7.z, bonn.x, bonn.z))
+      const up = await poll(async () => /Bonn/.test(await promptTxt()), 30000), pt = await promptTxt()
+      ok(up && !/Greg/.test(pt), `P: 7 m off Bonn after the handoff, the prompt is hers ("${pt}")`)
+      await shot('p-prompt-bonn-7m.png') }
     // F (s5, hub): the REAL Bonn welcome on the normal walk: Greg has handed you over; stand on her path (the side away from Greg, so
     // he stays in frame past her), facing her, E -> her own welcome (no second handoff), shot with her line in the bubble
     const PLb = gregWalkPlaces(), cb = PLb.bonnRoad[0], bx = cb.x - bonn.x, bz = cb.z - bonn.z, bl = Math.hypot(bx, bz) || 1
@@ -213,6 +243,17 @@ try {
       if (g && k) { const fb = Math.atan2(bonn.x - k.x, bonn.z - k.z), fg = Math.atan2(g.x - k.x, g.z - k.z), d = ((fg - fb + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
         console.log(`  (f: Greg ${Math.hypot(g.x - k.x, g.z - k.z).toFixed(1)} m from the keeper, ${(d * 180 / Math.PI).toFixed(0)} deg off her line)`) } }
     ok(!!welcome && (await bubble()) === welcome, `F: her welcome on screen at the shot: "${welcome.slice(0, 80)}"`)
+    // G (s7, walk 8 N6): through her talk as a player clicking on ('…' or the first answer); then the W6 card waits DIAL_SETTLE_S
+    for (let i = 0; i < 40 && await bubble() !== null; i++) {
+      const o = await opts(), pk = o.find(x => /^…/.test(x)) ?? o[0]
+      if (pk) await pick(pk); else await p.keyboard.press('e')
+      await sleep(1800)
+    }
+    ok((await bubble()) === null, 'G: her talk clicked through and closed')
+    ok(await poll(async () => (await S7()).dialAt !== null, 45000), 'G: the W6 dial card comes after her talk')
+    { const r = await S7(), gap = r.dialAt !== null && r.bubbleOff !== null ? (r.dialAt - r.bubbleOff) / 1000 : NaN
+      ok(gap >= DIAL_SETTLE_S - 0.25, `G: W6 waited ${gap.toFixed(1)} s after her talk closed (>= ${DIAL_SETTLE_S}; walk 8: at once, on top of her Hazel send)`)
+      await shot('g-w6-after-settle.png') }
   } else {
   // ── C (s3): both walks from his bench. The route as the page builds it (gregWalkPlaces() = from his bench, his seat)
   const PL = gregWalkPlaces(), plan = walkPlan(PL), route = plan.route, bonn = gladeKeepers().find(k => k.id === 'bonn')!
