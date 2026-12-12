@@ -95,7 +95,11 @@ try {
   ok(/Pick/.test(hint) && /Fly/.test(hint), `the Water hint shows on the Wilds: "${hint.slice(0, 90)}..."`)
   const pick = (await p.$$('[data-testid="water-level"] button')).at(0)
   ok(!!pick && (await pick!.evaluate(e => e.textContent)) === 'Pick', 'the Pick button is there')
-  await pick!.click(); await sleep(300)
+  // M446 s50 (edesk 1212-185214: level 19.5 = rim ground 18.5 + 1, the UNARMED first-click path): a mouse click on the panel button can
+  // land on a sticky sibling (s49, m223: 'Draft saved'), so Pick never armed. DOM-click it and wait until it reads armed.
+  await pick!.evaluate(e => (e as HTMLButtonElement).click())
+  await p.waitForFunction(() => /click the map/.test(document.querySelector('[data-testid="water-level"] button')?.textContent ?? ''), { timeout: 10000, polling: 100 }).catch(() => {})
+  console.log(`  Pick armed: ${await pick!.evaluate(e => e.textContent)}`)
   const box = (await (await p.$('[data-testid="fly-frame"] canvas'))!.boundingBox())!
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2
   const aim = async (x: number, z: number) => {   // the crosshair onto a ground point: a steep camera, nudged by the miss
