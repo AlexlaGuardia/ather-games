@@ -84,7 +84,10 @@ mem_avail_mb() { awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo; }
 # running job is still growing into is not handed out twice. Admission is under a flock so two lanes
 # cannot both pass on the same reading. A dead pid's reservation is dropped at once.
 #   cmd_memgate <peak_mb> <max_wait_s> <what> [owner_pid]   need = peak + MEM_FLOOR (stay off the shed floor)
-MEM_FLOOR=400
+# 12-12 (serb): was 400. A build (3200) + a tsc (2800) admitted together ran the box to 479 MB; on 12-11
+# the same pair hit 107 MB and cloudflared wedged = prod 530 for ~7 min. 1000 keeps the box above the
+# ops line (700) and mem-watcher shed (350); in practice a tsc now waits for a running build.
+MEM_FLOOR=1000
 RESERVE_DIR="$COORD_DIR/reserve"
 tree_rss_mb() {
   local all="$1" frontier="$1" kids q
