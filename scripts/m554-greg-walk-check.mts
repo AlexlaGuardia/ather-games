@@ -191,14 +191,27 @@ try {
     const PLb = gregWalkPlaces(), cb = PLb.bonnRoad[0], bx = cb.x - bonn.x, bz = cb.z - bonn.z, bl = Math.hypot(bx, bz) || 1
     const bspot = (deg: number) => { const r = (deg * Math.PI) / 180; return { x: bonn.x + ((bx * Math.cos(r) - bz * Math.sin(r)) / bl) * 2.8, z: bonn.z + ((bx * Math.sin(r) + bz * Math.cos(r)) / bl) * 2.8 } }
     const gF = (await GW()).greg ?? bonn, [fA, fB] = [bspot(40), bspot(-40)], fS = Math.hypot(fA.x - gF.x, fA.z - gF.z) >= Math.hypot(fB.x - gF.x, fB.z - gF.z) ? fA : fB
-    ok(await setDown(fS.x, fS.z, faceTo(fS.x, fS.z, bonn.x, bonn.z)), 'F: set down on Bonn\'s path facing her')
-    ok(await poll(async () => /Bonn/.test(await promptTxt()), 30000), `F: her E prompt is up ("${await promptTxt()}")`)
+    // s6 (hub): s5's f had Greg out of frame: after the handoff he walks HOME back up the road, i.e. towards the road-side spot, so he
+    // passed behind the camera. First try the far side of Bonn from Greg's live spot (30 deg off the line, so she does not hide him),
+    // facing her: he stays ahead of the camera, past her. A spot that gives no Bonn prompt (her house) falls back to s5's road-side one.
+    const gNow = (await GW()).greg ?? gF, ux = bonn.x - gNow.x, uz = bonn.z - gNow.z, ul = Math.hypot(ux, uz) || 1
+    const far = (deg: number) => { const r = (deg * Math.PI) / 180; return { x: bonn.x + ((ux * Math.cos(r) - uz * Math.sin(r)) / ul) * 2.8, z: bonn.z + ((ux * Math.sin(r) + uz * Math.cos(r)) / ul) * 2.8 } }
+    let fOk = false
+    for (const c of [far(30), far(-30), fS]) {
+      if (!(await setDown(c.x, c.z, faceTo(c.x, c.z, bonn.x, bonn.z)))) continue
+      if (await poll(async () => /Bonn/.test(await promptTxt()), c === fS ? 30000 : 12000)) { fOk = true; console.log(`  (F spot ${c === fS ? 'road side (fallback)' : 'far side of Bonn from Greg'})`); break }
+    }
+    ok(fOk, 'F: set down on Bonn\'s path facing her')
+    ok(/Bonn/.test(await promptTxt()), `F: her E prompt is up ("${await promptTxt()}")`)
     await p.keyboard.press('e')
     ok(await poll(async () => !!(await bubble()), 30000), 'F: E at Bonn opens her talk')
     const allF = await p.evaluate(() => ((window as any).__gwalk?.said ?? []).map((x: any) => x.id)) as string[]
     ok(allF.filter(x => x === 'bonn-welcome').length === 1 && allF.filter(x => x === 'walk-handoff').length === 1, `F: her welcome, his handoff not repeated (${JSON.stringify(allF)})`)
     const welcome = (await bubble()) ?? ''
     await shot('f-bonn-welcome.png')
+    { const g = (await GW()).greg, k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number } | null
+      if (g && k) { const fb = Math.atan2(bonn.x - k.x, bonn.z - k.z), fg = Math.atan2(g.x - k.x, g.z - k.z), d = ((fg - fb + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
+        console.log(`  (f: Greg ${Math.hypot(g.x - k.x, g.z - k.z).toFixed(1)} m from the keeper, ${(d * 180 / Math.PI).toFixed(0)} deg off her line)`) } }
     ok(!!welcome && (await bubble()) === welcome, `F: her welcome on screen at the shot: "${welcome.slice(0, 80)}"`)
   } else {
   // ── C (s3): both walks from his bench. The route as the page builds it (gregWalkPlaces() = from his bench, his seat)
