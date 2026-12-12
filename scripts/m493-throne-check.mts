@@ -255,29 +255,7 @@ await waitGameSeconds(clk, 1)
   const red = all.filter(([, v]) => isRed(v))
   ok(!!cueCss && red.length === 0 && t.guards.every((g: any) => g.flake === 0 || g.flake > 0), `t1. NO RED anywhere at the turn (${all.length} colours read${red.length ? ': RED ' + red.map(r => r[0]).join(', ') : ''})`)
   ok(t.suits.every((u: any) => u.wokeAt === null), `w1. at the turn itself no suit has woken yet`) }
-const hT = await hpOf(p)
-// s1 a drawn round within 10 game s of the turn (the hunters close on my keeper, 52 m off, at 3.4 m/s, range 28 m)
-{ const r = await waitFor(clk, () => p.evaluate(() => { const t = (window as any).__crucibleSquads.throne(); return (t.drawnShots ?? 0) > 0 && t.fx.some((f: any) => f.at >= t.turnedAt) }), { gameS: 10, minRealS: 10, capRealS: 300 })
-  const t = await sq(p)
-  ok(r.ok, `s1. a turned guard's round is drawn within 10 game s of the turn (${t.fx.filter((f: any) => f.at >= t.turnedAt).map((f: any) => (f.at - t.turnedAt).toFixed(1)).join(', ')} s after)`) }
-// the hunt: wait for the first blow, then heal (real health: the keeper must not fall and leave the Crucible)
-await waitFor(clk, () => hpOf(p).then(h => h !== null && hT !== null && h < hT), { gameS: 8, minRealS: 8, capRealS: 300 })
-await waitGameSeconds(clk, 1)
-{ const t = await sq(p), h = await hpOf(p)
-  const moved = t.guards.map((g: any) => Math.hypot(g.x - g.post.x, g.z - g.post.z))
-  ok(moved.every((d: number) => d > 3) && t.guards.every((g: any) => Math.abs(g.y - TY) < 0.01), `g3. turned guards left their plinths onto the floor (${moved.map((d: number) => d.toFixed(1)).join(' / ')} m)`)
-  ok(h !== null && hT !== null && h < hT, `g3. they hunt my keeper too, far from the plinths (hp ${hT} -> ${h})`)
-  console.log(`  status on the Throne after the turn: "${(await status(p)).slice(0, 90)}"`) }
-{ const t = await sq(p); const gx = t.guards.reduce((a: number, g: any) => a + g.x, 0) / 3, gz = t.guards.reduce((a: number, g: any) => a + g.z, 0) / 3
-  // a foe held 7 m off the hunters (nearer to them than the camera, 17 m): they fire on it across the view, not on my keeper
-  // (run 1212-130149: the hunters shot the camera keeper to 0 during this frame, real health)
-  const pv3 = await p.evaluate(() => (window as any).__crucibleSquads.pvp()) as any
-  const bait = pv3.bodies.find((b: any) => b.squad !== mySq && !b.down && b.level !== 2)
-  if (bait) await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id); s.place(id, x, y, z) }, bait.id, gx - 7, TY, gz)
-  await tough()
-  await shot(gx + 10, TY + 3, gz + 14, yawTo(gx + 10, gz + 14, gx - 3, gz), -0.12, 'b-guards-turned.jpg')
-  if (bait) await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), bait.id) }
-// w1 THE SUITS WAKE (s14): one with a wake time still ahead; the camera 7 m in front of its stand; shoot it waking, then awake
+// w1 THE SUITS WAKE (s14), straight after the turn (run 3: by +14 s the hunters had decided the match every run, and a decided match wakes no more suits): one with a wake time still ahead; the camera 7 m in front of its stand; shoot it waking, then awake
 { const heal = await p.evaluate(() => { const w = window as any; clearInterval(w.__heal); w.__heal = setInterval(() => { const k = w.__ather.combat?.()?.keeper; if (k && k.hp < k.maxHp * 0.6) k.hp = k.maxHp }, 100); return true })
   ok((await sq(p)).mode === 'turned', `w0. the match still on at the wake leg (mode ${(await sq(p)).mode}, standing ${JSON.stringify((await sq(p)).standing)})`)
   const t = await sq(p), since = t.now - t.turnedAt
@@ -304,6 +282,28 @@ await waitGameSeconds(clk, 1)
     await p.evaluate(() => { (window as any).__crucibleSquads.fxFreeze(false); (window as any).__ather.pin(false) })
   }
   await p.evaluate(() => clearInterval((window as any).__heal)); void heal }
+const hT = await hpOf(p)
+// s1 a drawn round within 10 game s of the turn (the hunters close on my keeper, 52 m off, at 3.4 m/s, range 28 m)
+{ const r = await waitFor(clk, () => p.evaluate(() => { const t = (window as any).__crucibleSquads.throne(); return (t.drawnShots ?? 0) > 0 && t.fx.some((f: any) => f.at >= t.turnedAt) }), { gameS: 10, minRealS: 10, capRealS: 300 })
+  const t = await sq(p)
+  ok(r.ok, `s1. a turned guard's round is drawn within 10 game s of the turn (${t.fx.filter((f: any) => f.at >= t.turnedAt).map((f: any) => (f.at - t.turnedAt).toFixed(1)).join(', ')} s after)`) }
+// the hunt: wait for the first blow, then heal (real health: the keeper must not fall and leave the Crucible)
+await waitFor(clk, () => hpOf(p).then(h => h !== null && hT !== null && h < hT), { gameS: 8, minRealS: 8, capRealS: 300 })
+await waitGameSeconds(clk, 1)
+{ const t = await sq(p), h = await hpOf(p)
+  const moved = t.guards.map((g: any) => Math.hypot(g.x - g.post.x, g.z - g.post.z))
+  ok(moved.every((d: number) => d > 3) && t.guards.every((g: any) => Math.abs(g.y - TY) < 0.01), `g3. turned guards left their plinths onto the floor (${moved.map((d: number) => d.toFixed(1)).join(' / ')} m)`)
+  ok(h !== null && hT !== null && h < hT, `g3. they hunt my keeper too, far from the plinths (hp ${hT} -> ${h})`)
+  console.log(`  status on the Throne after the turn: "${(await status(p)).slice(0, 90)}"`) }
+{ const t = await sq(p); const gx = t.guards.reduce((a: number, g: any) => a + g.x, 0) / 3, gz = t.guards.reduce((a: number, g: any) => a + g.z, 0) / 3
+  // a foe held 7 m off the hunters (nearer to them than the camera, 17 m): they fire on it across the view, not on my keeper
+  // (run 1212-130149: the hunters shot the camera keeper to 0 during this frame, real health)
+  const pv3 = await p.evaluate(() => (window as any).__crucibleSquads.pvp()) as any
+  const bait = pv3.bodies.find((b: any) => b.squad !== mySq && !b.down && b.level !== 2)
+  if (bait) await p.evaluate((id: string, x: number, y: number, z: number) => { const s = (window as any).__crucibleSquads; s.hold(id); s.place(id, x, y, z) }, bait.id, gx - 7, TY, gz)
+  await tough()
+  await shot(gx + 10, TY + 3, gz + 14, yawTo(gx + 10, gz + 14, gx - 3, gz), -0.12, 'b-guards-turned.jpg')
+  if (bait) await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), bait.id) }
 // g4 THE END: every other squad drops out (automation: as at 0 hp) -> my squad is the last standing
 await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), kx, kz, TY + 0.3)
 await tough()
