@@ -154,6 +154,9 @@ try {
   published = !(rbOk === true)
   ok(ringOf(await live()) === ringOf(liveBefore), `the live layer is back, byte-for-byte on the ${ring.length} ring tiles`)
   ok((afterRb?.index.versions.length ?? 0) > (afterPub?.index.versions.length ?? 0), `the history GREW (${afterPub?.index.versions.length} -> ${afterRb?.index.versions.length}): nothing deleted`)
+  // M446 last (12-12): a rollback loads the version's layer; when its void cells differ from the draft's, the editor clears its tile
+  //   bases and reloads them (TerrainEditor M104 voidRev), so heightAt answers NaN for a moment. Wait for the reload, then assert as before.
+  await p.waitForFunction(`Number.isFinite(window.__terrain.heightAt(${spot.x}, ${spot.z}))`, { timeout: 60000, polling: 250 }).catch(() => {})
   const hEd = await p.evaluate(`window.__terrain.heightAt(${spot.x}, ${spot.z})`) as number
   ok(Math.abs(hEd - spot.h) < 0.05, `the editor's draft is back too (${hEd.toFixed(2)} vs ${spot.h.toFixed(2)} m)`)
   const gRb = await keeperGround(spot.x, spot.z)
