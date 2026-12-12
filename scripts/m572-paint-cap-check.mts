@@ -6,6 +6,9 @@
 //   B. a mock seed padded to 95% of the cap (synthetic cells 400 km off, never drawn): the counter turns 'near' (amber).
 //   C. a mock seed padded to exactly the cap: a stroke adds NO cell, the counter is 'full' (red) with the 'Paint full' line, the
 //      status says it, and the Fly hook's paintStroke answers false (refused).
+//   s2 (world-M572s2): A also asserts the MAP counter is in view at 40% (any fill, whenever the Paint brush is on) + shoots the PANEL
+//      counter at 40%; C shoots a stroke mid-drag AT the cap, asserts the 'Paint full' banner and the settlement chip do not overlap,
+//      then ERASES at the cap (count drops), paints again into the freed room (count rises, still <= cap) and Save keeps the result.
 //   Z. ALWAYS: the GUARD clean (nothing tried to write a real store), the REAL ather2 store + live route byte-identical. 0 page errors.
 // SETUP: OWNER_KEY from .env or env (BOX; take the browser lock; the 2D builder view only, never the Wilds game).
 //   npx tsx scripts/m572-paint-cap-check.mts [--url https://ather.games] [--out docs/looks/m572-2026-12-12] [--mut-old-cap]
@@ -15,7 +18,7 @@ import { readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { GROUND_PAINT_MAX } from '../src/app/shimmer/open/ather/ground-paint'
 import { MockBuilderStore, closeSafely, realGet, storeHash, type Snap as MSnap } from './lib/mock-builder-store.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m572-2026-12-12')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m572-s2-2026-12-12')
 const MUT = process.argv.includes('--mut-old-cap')
 const LEGS = flag('--legs', 'A,B,C').split(',')   // run legs separately when the box is slow
 mkdirSync(out, { recursive: true })
@@ -63,12 +66,15 @@ const tileRect = (p: Page) => p.evaluate(() => {
   const cs = [...document.querySelectorAll('canvas')].map(c => ({ c, r: c.getBoundingClientRect() })).filter(o => o.r.width > 200 && Math.abs(o.r.width - o.r.height) < o.r.width * 0.1 && !o.c.closest('[data-testid="overview-wrap"]'))
   cs.sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height); const o = cs[0]; if (!o) return null
   return { x: o.r.left, y: o.r.top, w: o.r.width, h: o.r.height } }) as Promise<{ x: number; y: number; w: number; h: number } | null>
-async function drag(p: Page, a: [number, number], b: [number, number]) {
+async function drag(p: Page, a: [number, number], b: [number, number], midShot?: string) {
   const r = await tileRect(p); if (!r) throw new Error('no tile canvas')
   await p.mouse.move(r.x + a[0] * r.w, r.y + a[1] * r.h); await p.mouse.down()
   for (let k = 1; k <= 12; k++) { await p.mouse.move(r.x + (a[0] + (b[0] - a[0]) * k / 12) * r.w, r.y + (a[1] + (b[1] - a[1]) * k / 12) * r.h); await sleep(60) }
-  await sleep(200); await p.mouse.up(); await sleep(600)
+  await sleep(200); if (midShot) await p.screenshot({ path: midShot })   // s2: the brush still down, mid-stroke
+  await p.mouse.up(); await sleep(600)
 }
+const mapCounter = (p: Page) => p.evaluate(() => { const e = document.querySelector('[data-testid="paint-count-map"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { t: e.textContent ?? '', in: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && r.width > 0 } })
+const nCells = async (p: Page) => Object.keys(await T(p, 'paintCells') as GP).length
 const counter = (p: Page) => p.evaluate(() => { const e = document.querySelector('[data-testid="paint-count"]') as HTMLElement | null; const f = document.querySelector('[data-testid="paint-full"]') as HTMLElement | null
   return e ? { n: +(e.dataset.n ?? -1), level: e.dataset.level, text: e.textContent ?? '', color: getComputedStyle(e).color, full: !!f && f.getBoundingClientRect().height > 0, status: [...document.querySelectorAll('div')].map(d => d.textContent ?? '').find(t => /^Paint full:/.test(t)) ?? '' } : null })
 async function paintTool(p: Page, tag: string) {
@@ -83,6 +89,12 @@ try {
   let ed = await openEditor(); await paintTool(ed, 'A')
   const ca = await counter(ed)
   ok(!!ca && ca.n === 400_000 && ca.level === 'ok' && ca.text.includes('400,000 / 1,000,000'), `A. counter beside the brush: "${ca?.text}" (level ${ca?.level})`)
+  const ma = await mapCounter(ed)
+  ok(!!ma?.in && ma.t.includes('400,000 / 1,000,000'), `A. s2: at 40% the counter is ON THE MAP, in view (always while the Paint brush is on): "${ma?.t}"`)
+  const pan = await ed.evaluate(() => { const e = document.querySelector('[data-testid="paint-panel"]') as HTMLElement | null; e?.scrollIntoView({ block: 'center' }); const c = e?.querySelector('[data-testid="paint-count"]'); const r = c?.getBoundingClientRect(); return { t: c?.textContent ?? '', in: !!r && r.top >= 0 && r.bottom <= innerHeight && r.width > 0 } })
+  await sleep(400)
+  ok(pan.in && pan.t.includes('400,000 / 1,000,000'), `A. s2: the PANEL counter at 40%, in view: "${pan.t}"`)
+  await ed.screenshot({ path: `${out}/a-panel-counter-400k.png` })
   const c0 = await T(ed, 'paintCells') as GP
   await drag(ed, [0.40, 0.45], [0.60, 0.45])
   const c1 = await T(ed, 'paintCells') as GP, fresh = Object.keys(c1).filter(k => !(k in c0))
@@ -116,7 +128,7 @@ try {
   store = new MockBuilderStore([withPaint(pad(gp0, GROUND_PAINT_MAX))]); stores.push(store)
   let ed = await openEditor(); await paintTool(ed, 'C')
   const p0 = await T(ed, 'paintCells') as GP
-  await drag(ed, [0.40, 0.45], [0.60, 0.45])
+  await drag(ed, [0.40, 0.45], [0.60, 0.45], `${out}/c-stroke-at-cap-mid.png`)
   const p1 = await T(ed, 'paintCells') as GP, add = Object.keys(p1).filter(k => !(k in p0))
   ok(add.length === 0 && Object.keys(p1).length === GROUND_PAINT_MAX, `C. at the cap a stroke adds no cell (${add.length}; ${Object.keys(p1).length} cells)`)
   const cc = await counter(ed)
@@ -126,7 +138,28 @@ try {
   ok(!!onMap?.in && /Paint full/.test(onMap.t), `C. the counter + 'Paint full' sit ON the map beside the brush, in view: "${onMap?.t}"`)
   const ret = await T(ed, 'paintStroke', 0, 0, 6, 'terrain', 6, 1), p2 = await T(ed, 'paintCells') as GP
   ok(Object.keys(p2).length === GROUND_PAINT_MAX, `C. the Fly hook's paintStroke adds no cell either (answered ${ret}; ${Object.keys(p2).length} cells)`)
+  // s2: the banner reads in full: the settlement chip sits below it, never over it
+  const ov = await ed.evaluate(() => { const a = document.querySelector('[data-testid="map-status"]')?.getBoundingClientRect(), b = document.querySelector('[data-testid="settle-here"]')?.getBoundingClientRect()
+    return { banner: !!a, chip: !!b, overlap: !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, gap: a && b ? Math.round(b.top - a.bottom) : null } })
+  ok(ov.banner && ov.chip && !ov.overlap, `C. s2: the 'Paint full' banner and the settlement chip both show and do not overlap (chip ${ov.gap}px below)`)
   await ed.screenshot({ path: `${out}/c-at-cap-refused.png` })
+  // s2: erase still works AT the cap, and the freed room takes paint again
+  ok(await click(ed, 'paint-erase'), 'C. s2: Eraser'); await sleep(300)
+  const e0 = await nCells(ed)
+  await drag(ed, [0.20, 0.20], [0.55, 0.55])
+  const e1 = await nCells(ed)
+  console.log(`  erase at the cap: ${e0} -> ${e1} cells (${e0 - e1} freed)`)
+  ok(e0 === GROUND_PAINT_MAX && e1 < e0, `C. s2: ERASE works at the cap: ${e0} -> ${e1}`)
+  const ce = await counter(ed); ok(!!ce && ce.n === e1 && ce.level !== 'full', `C. s2: the counter follows the erase: "${ce?.text}" (level ${ce?.level})`)
+  await ed.screenshot({ path: `${out}/d-erased-at-cap.png` })
+  ok(await click(ed, 'paint-sand'), 'C. s2: Sand again'); await sleep(300)
+  await drag(ed, [0.40, 0.45], [0.60, 0.45])
+  const e2 = await nCells(ed)
+  console.log(`  paint into the freed room: ${e1} -> ${e2} cells`)
+  ok(e2 > e1 && e2 <= GROUND_PAINT_MAX, `C. s2: after the erase a stroke paints again (${e1} -> ${e2}, <= cap)`)
+  ok(await T(ed, 'save'), 'C. s2: Save')
+  const ds = Object.keys((store.snapshot('ather2').draft as { gpaint?: GP }).gpaint ?? {}).length
+  ok(ds === e2, `C. s2: the saved (mock) draft holds ${ds} = the editor's ${e2}`)
   await closeSafely(ed)
   }
 } catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) }

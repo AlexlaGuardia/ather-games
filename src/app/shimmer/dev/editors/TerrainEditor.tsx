@@ -1026,7 +1026,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const on = 'bg-amber-500/20 border-amber-400 text-amber-200', off = 'bg-white/5 border-white/15 text-white/60 hover:text-white'
   const mk = { green, solo, nyx, dash, ather2: map === 'ather2' }   // M324: which tools this map can use (builder-layout.ts)
   const toolList = TOOLS.filter(t => t !== 'spray' || dash)
-  const hereTag = <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none rounded bg-black/70 border border-amber-400/40 px-2 py-0.5 text-[11px] font-mono text-amber-200" data-testid="settle-here">{here}</div>   // M437 s2
+  const hereCls = 'pointer-events-none rounded bg-black/70 border border-amber-400/40 px-2 py-0.5 text-[11px] font-mono text-amber-200'
+  const hereTag = <div className={`absolute top-2 left-1/2 -translate-x-1/2 z-20 ${hereCls}`} data-testid="settle-here">{here}</div>   // M437 s2
   const keyHint = placing ? 'Place: click the view, right places, left picks up · E inventory · 1-9 hotbar · wheel size · R turn · T turn step · G snap · M move · X delete · B blocks or not · Ctrl+Z undo · K scatter brush · P back to the brushes · WASD move'
     : `${lockLook ? 'click the view: mouse looks, crosshair = brush, left = sculpt, Esc frees' : 'right-drag look · left-drag sculpt'} · WASD move · Space/C up/down · Shift fast · wheel zoom · T top-down · - = strength · [ ] radius · F fullscreen · O POIs · M settlements · 1-9 tools · ctrl+z undo · ctrl+s save`
   const published = [...(snapB?.index.versions ?? [])].reverse().filter(v => !isCheck(v.note))
@@ -1080,7 +1081,11 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         <canvas ref={canvas} className="w-full h-full block" style={{ cursor: 'none' }}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={endStroke} onPointerCancel={endStroke}
           onPointerLeave={() => { setCursor(null); setHover(null) }} data-testid="terrain-canvas" />
-        {here && view !== 'fly' && hereTag}
+        {/* M572 s2: the status banner ('Paint full: ...') and the settlement chip stack, so the chip never covers the banner */}
+        {((!ready || status) || (here && view !== 'fly')) && <div className="absolute top-2 inset-x-2 z-20 flex flex-col items-center gap-1 pointer-events-none" data-testid="map-top">
+          {(!ready || status) && <div className="self-start text-xs font-mono bg-black/70 px-2 py-1 rounded" data-testid="map-status">{status || 'loading…'}</div>}
+          {here && view !== 'fly' && <div className={hereCls} data-testid="settle-here">{here}</div>}
+        </div>}
         {cursor && B && brush === 'water' && hover && Number.isFinite(hover.h) && <div className="absolute pointer-events-none rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-mono text-sky-200" style={{ left: `${cursor.u * 100}%`, top: `${cursor.v * 100}%`, transform: 'translate(12px, 12px)' }} data-testid="water-level-tag">
           {hoverFill ? `fills the hollow · water ${hoverFill.level.toFixed(1)} m` : waterTag(level ?? Math.round((hover.h + (dash ? DASH_POOL_DEPTH : 1)) * 10) / 10, hover.h)}</div>}
         {cursor && B && (
@@ -1113,7 +1118,6 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           </svg>
         )}
         {dash && B && <CourseOverlay box={{ x0: B.ox - B.meta.sizeX / 2, z0: B.oz - B.meta.sizeZ / 2, sx: B.meta.sizeX, sz: B.meta.sizeZ }} course={dashCourse.course} shape={dashShape} />}
-        {(!ready || status) && <div className="absolute left-2 top-2 text-xs font-mono bg-black/70 px-2 py-1 rounded">{status || 'loading…'}</div>}
         {ready && brush === 'paint' && canPaint && <div className="absolute left-2 bottom-2 max-w-[60%] bg-black/75 px-2 py-1 rounded" data-testid="paint-count-map"><PaintCount n={gpCount()} refused={gpRefused} /></div>}
         <div className="absolute right-2 bottom-2 text-[10px] font-mono text-white/50 bg-black/50 px-1.5 rounded">{MAP_NAME[map]} · +x → · +z ↓ · {dash ? `${DASH_SIZE} m` : green ? `${GREEN_SIZE} m` : '1 km'}</div>
       </div>
