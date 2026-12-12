@@ -45,7 +45,7 @@ const bget = (map: string) => op.evaluate(async (m: string) => {
   for (let i = 0; i < 6; i++) { const r = await fetch(`/shimmer/save-builder?map=${m}`, { cache: 'no-store' }); if (r.ok) return r.json(); await new Promise(z => setTimeout(z, 1500)) }
   return null }, map) as Promise<Snap | null>
 const bpost = (body: Record<string, unknown>) => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: 'glade', ...b }) }); return r.ok ? r.json() : null }, body) as Promise<Snap | null>
-const start = await bget('glade'), wildsStart = await bget('wilds')
+const start = await bget('glade'), wildsStart = await bget('ather2')
 ok(!!start && !!wildsStart, `owner: GET save-builder answers for glade (${start?.index.versions.length ?? '?'} versions, live v${start?.index.live ?? '-'}) and wilds`)
 if (!start || !wildsStart) { await br.close(); console.log('FAIL (no builder)'); process.exit(1) }
 const liveBefore = await pub(), liveV0 = start.index.live
@@ -135,16 +135,16 @@ try {
   ok((afterRb?.index.versions.length ?? 0) > (afterPub?.index.versions.length ?? 0), `the history GREW (${afterPub?.index.versions.length} -> ${afterRb?.index.versions.length})`)
 
   // ── E ──
-  await p.click('[data-testid="map-wilds"]')
-  await p.waitForFunction('window.__terrain?.map === "wilds" && window.__terrain?.ready === true', { timeout: 240000, polling: 500 })
-  ok(new URL(p.url()).searchParams.get('map') === 'wilds', 'the Wilds button switches the editor to the Wilds (url says map=wilds)')
+  await p.click('[data-testid="map-ather2"]')   // M446: the Wilds button = the v2 map 'ather2' (M396 s2; 'wilds' = v1, unlisted)
+  await p.waitForFunction('window.__terrain?.map === "ather2" && window.__terrain?.ready === true', { timeout: 240000, polling: 500 })
+  ok(new URL(p.url()).searchParams.get('map') === 'ather2', 'the Wilds button switches the editor to the Wilds (url says map=ather2)')
   await p.close()
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 finally {
   try {
     if (published) { const r = await bpost({ action: 'rollback', v: liveV0 ?? 1 }); ok(!!r, `cleanup: rolled the check's publish back to v${liveV0 ?? 1}`) }
     const r = await bpost({ action: 'draft', layer: start.draft })
-    const now = await bget('glade'), w = await bget('wilds')
+    const now = await bget('glade'), w = await bget('ather2')
     ok(!!r && !!now && canon(now.draft) === canon(start.draft), "the Glade's draft is back exactly as it was")
     ok(!!w && canon(w.draft) === canon(wildsStart.draft) && canon(w.live) === canon(wildsStart.live), "the Wilds' draft and live layer never changed")
     ok(canon(await pub()) === canon(liveBefore), 'the live Glade layer is as before the check')

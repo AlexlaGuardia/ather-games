@@ -7,7 +7,7 @@
 import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR, WILDS_EDITS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'd3d12'), N = Number(flag('--n', '12'))
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -20,7 +20,7 @@ const g0 = tiles.find(t => t.name === 'first-wilds')!
 const B = { x: g0.tx * 1000 - 300 + 10, z: g0.ty * 1000 + 300 - 8 }   // beside Greg's waymark (m85's flat spot)
 const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] })
 try {
-  const live = JSON.parse(await (await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' } as RequestInit)).text())
+  const live = JSON.parse(await (await fetch(url + WILDS_EDITS_URL, { cache: 'no-store' } as RequestInit)).text())
   const liveT = (live.props ?? []).filter((p: { k: string }) => p.k === 'node:tensacia').length
   console.log(`  live Wilds layer: ${(live.props ?? []).length} props, ${liveT} Tensacia placed`)
   const nodes = Array.from({ length: N }, (_, i) => ({ id: `n${(8e6 + i).toString(36)}`, k: 'node:tensacia', x: B.x + 8 + (i % 4) * 11, z: B.z + 14 + Math.floor(i / 4) * 12, q: 0, s: 1 }))

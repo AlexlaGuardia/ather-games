@@ -41,7 +41,7 @@ const bget = (map: string) => op.evaluate(async (m: string) => {
   for (let i = 0; i < 6; i++) { const r = await fetch(`/shimmer/save-builder?map=${m}`, { cache: 'no-store' }); if (r.ok) return r.json(); await new Promise(z => setTimeout(z, 1500)) }
   return null }, map) as Promise<Snap | null>
 const bpost = (body: Record<string, unknown>) => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: 'nyx', ...b }) }); return r.ok ? r.json() : null }, body) as Promise<Snap | null>
-const start = await bget('nyx'), wildsStart = await bget('wilds'), gladeStart = await bget('glade')
+const start = await bget('nyx'), wildsStart = await bget('ather2'), gladeStart = await bget('glade')
 ok(!!start && !!wildsStart && !!gladeStart, `owner: GET save-builder answers for nyx (${start?.index.versions.length ?? '?'} versions, live v${start?.index.live ?? '-'}), wilds and glade`)
 if (!start || !wildsStart || !gladeStart) { await br.close(); console.log('FAIL (no builder)'); process.exit(1) }
 const liveBefore = await pub(), liveV0 = start.index.live
@@ -152,7 +152,7 @@ finally {
   try {
     if (published) { const r = await bpost({ action: 'rollback', v: liveV0 ?? 1 }); ok(!!r, `cleanup: rolled the check's publish back to v${liveV0 ?? 1}`) }
     const r = await bpost({ action: 'draft', layer: start.draft })
-    const now = await bget('nyx'), w = await bget('wilds'), g = await bget('glade')
+    const now = await bget('nyx'), w = await bget('ather2'), g = await bget('glade')
     ok(!!r && !!now && canon(now.draft) === canon(start.draft), "the Nyx draft is back exactly as it was")
     ok(!!w && canon(w.draft) === canon(wildsStart.draft) && canon(w.live) === canon(wildsStart.live), "the Wilds' draft and live layer never changed")
     ok(!!g && canon(g.draft) === canon(gladeStart.draft) && canon(g.live) === canon(gladeStart.live), "the Glade's draft and live layer never changed")

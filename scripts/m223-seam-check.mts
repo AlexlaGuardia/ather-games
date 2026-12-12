@@ -14,7 +14,7 @@ import { parseWilds, BIOME, type WildsMeta, type Wilds } from '../src/app/shimme
 import type { Zone } from '../src/app/shimmer/open/ather/forestry'
 import { dismissStartCard } from './lib/start-card.mts'
 import { learnLevel } from '../src/app/shimmer/open/ather/prospect-learn'   // M446 s22: the RULED learn level of the metals (M501 s4), read from the game
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR, WILDS_EDITS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m223-2026-11-27')
 mkdirSync(out, { recursive: true })
@@ -47,7 +47,7 @@ for (let r = 40; r <= 200 && spots.length < 2; r += 20) for (let a = 0; a < 16 &
 ok(spots.length === 2, `plan: two dry spots on ${g.name} near Greg's waymark (${spots.map(s => `${s.x.toFixed(0)},${s.z.toFixed(0)}`).join(' / ')})`)
 
 let mockDraft: any = null, mockLive: any = null, real: any = null
-const store = (o: Page) => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store', headers: { 'x-m223-real': '1' } })).json()) as Promise<any>
+const store = (o: Page) => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=ather2', { cache: 'no-store', headers: { 'x-m223-real': '1' } })).json()) as Promise<any>
 const hashes = (s: any) => ({ draft: hash(s.draft), live: hash(s.live), v: s.index.live, n: s.index.versions.length })
 function intercept(o: Page) {
   o.on('request', (r: HTTPRequest) => {
@@ -57,13 +57,13 @@ function intercept(o: Page) {
       const b = JSON.parse(r.postData() ?? '{}'); posts.push(b.action)
       if (b.action === 'draft') mockDraft = b.layer
       if (b.action === 'publish') mockLive = mockDraft
-      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, ok: true, map: 'wilds', draft: mockDraft ?? real.draft, draftAt: Date.now(), live: mockLive ?? real.live, state: 'unpublished changes' }) }); return
+      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, ok: true, map: 'ather2', draft: mockDraft ?? real.draft, draftAt: Date.now(), live: mockLive ?? real.live, state: 'unpublished changes' }) }); return
     }
     if (mockDraft && !r.headers()['x-m223-real']) { r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, draft: mockDraft, draftAt: Date.now() }) }); return }
     r.continue()
   })
 }
-const liveTxt = await (await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' } as any)).text()
+const liveTxt = await (await fetch(url + WILDS_EDITS_URL, { cache: 'no-store' } as any)).text()
 
 const TUT = { v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [], gifts: ['pruner', 'spike'], b2: 'none', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
 const BAG = { v: 1, slots: Array(32).fill(null), gifts: ['bait1'] }
@@ -84,8 +84,8 @@ try {
   console.log(`  real store before ${JSON.stringify(h0)}, live nodes ${Object.keys(real.live.nodes ?? {}).length}`)
   await o.setRequestInterception(true); intercept(o)
   const openEd = async () => {
-    await o.goto(`${url}/shimmer/dev?view=2d&mode=terrain&map=wilds`, { waitUntil: 'load', timeout: 240000 })
-    await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds" && window.__terrain?.tile === "first-wilds" && !!window.__terrain?.origin()', { timeout: 240000, polling: 500 })
+    await o.goto(`${url}/shimmer/dev?view=2d&mode=terrain&map=ather2`, { waitUntil: 'load', timeout: 240000 })
+    await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "ather2" && window.__terrain?.tile === "first-wilds" && !!window.__terrain?.origin()', { timeout: 240000, polling: 500 })
     await sleep(1500)
   }
   await openEd()

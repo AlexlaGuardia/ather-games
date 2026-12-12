@@ -28,7 +28,7 @@ const g = tiles.find(t => t.name === 'first-wilds')!
 const B = { x: g.tx * 1000 - 300 + 10, z: g.ty * 1000 + 300 - 8 }
 const VIEW = { x: B.x - 20, z: B.z - 30 }, SPOTS = [{ x: B.x - 22, z: B.z - 32 }, { x: B.x - 16, z: B.z - 30 }, { x: B.x - 26, z: B.z - 28 }], R = { x: B.x + 20, z: B.z }
 let mockDraft: any = null, mockLive: any = null, real: any = null
-const store = (o: Page) => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store', headers: { 'x-m85-real': '1' } })).json()) as Promise<any>
+const store = (o: Page) => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=ather2', { cache: 'no-store', headers: { 'x-m85-real': '1' } })).json()) as Promise<any>
 const hashes = (s: any) => ({ draft: hash(s.draft), live: hash(s.live), v: s.index.live, n: s.index.versions.length })
 function intercept(o: Page) {
   o.on('request', (r: HTTPRequest) => {
@@ -38,7 +38,7 @@ function intercept(o: Page) {
       const b = JSON.parse(r.postData() ?? '{}'); posts.push(b.action)
       if (b.action === 'draft') mockDraft = b.layer
       if (b.action === 'publish') mockLive = mockDraft
-      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, ok: true, map: 'wilds', draft: mockDraft ?? real.draft, draftAt: Date.now(), live: mockLive ?? real.live, state: 'unpublished changes' }) }); return
+      r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, ok: true, map: 'ather2', draft: mockDraft ?? real.draft, draftAt: Date.now(), live: mockLive ?? real.live, state: 'unpublished changes' }) }); return
     }
     if (mockDraft && !r.headers()['x-m85-real']) { r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...real, draft: mockDraft, draftAt: Date.now() }) }); return }
     r.continue()
@@ -53,8 +53,8 @@ const aim = async (o: Page, x: number, z: number) => { await o.evaluate((a: numb
 const meter = async (o: Page) => { await sleep(2500); return o.evaluate(() => { const m = (window as W).__costMeter, el = document.querySelector('[data-testid="cost-meter"]'); return { ...m, level: el?.getAttribute('data-level'), text: (el as HTMLElement | null)?.innerText.replace(/\n/g, ' | ') ?? '' } }) as Promise<{ calls: number; tris: number; ms: number; level: string; text: string }> }
 const WT = (o: Page, f: string) => o.evaluate((n: string) => { const w = (window as W).__walkTest; return typeof w?.[n] === 'function' ? w[n]() : null }, f) as Promise<any>
 async function openFly(o: Page) {
-  await o.goto(`${url}/shimmer/dev?mode=terrain&map=wilds`, { waitUntil: 'load', timeout: 240000 })
-  await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds"', { timeout: 240000, polling: 500 })
+  await o.goto(`${url}/shimmer/dev?mode=terrain&map=ather2`, { waitUntil: 'load', timeout: 240000 })
+  await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "ather2"', { timeout: 240000, polling: 500 })
   await o.click('[data-testid="view-fly"]')
   await o.waitForFunction('typeof window.__builderFly?.drawnAt === "function" && window.__builderFly.scene().tiles > 0', { timeout: 180000, polling: 500 })
   await aim(o, B.x, B.z); await sleep(3000)

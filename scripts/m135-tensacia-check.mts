@@ -19,7 +19,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { startAnyway } from './lib/node-ask.mts'
 import { EDGE } from '../src/app/shimmer/open/ather/edges'
 import { skillManaMult } from '../src/app/shimmer/open/ather/gather-dials'
-import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_DIR, WILDS_EDITS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m135-tensacia-check'), N = Number(flag('--n', '20')), MIN_N = 10
 mkdirSync(out, { recursive: true })
@@ -44,14 +44,14 @@ try {
     await o.setViewport({ width: 1280, height: 900 }); await o.evaluateOnNewDocument('window.__name = (f) => f')
     await o.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
     await o.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-    const store = () => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store' })).json()) as Promise<any>
+    const store = () => o.evaluate(async () => (await fetch('/shimmer/save-builder?map=ather2', { cache: 'no-store' })).json()) as Promise<any>
     const hs = (s: any) => ({ draft: hash(s.draft), live: hash(s.live), v: s.index?.live, n: s.index?.versions?.length })
     const h0 = hs(await store())
     // every POST to the builder store is refused in the page (this check never writes)
     await o.setRequestInterception(true)
     o.on('request', r => { if (r.method() === 'POST' && r.url().includes('/shimmer/save-builder')) r.respond({ status: 409, contentType: 'application/json', body: '{"error":"m135 check is read-only"}' }); else r.continue() })
-    await o.goto(`${url}/shimmer/dev?mode=terrain&map=wilds`, { waitUntil: 'load', timeout: 240000 })
-    await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds"', { timeout: 240000, polling: 500 })
+    await o.goto(`${url}/shimmer/dev?mode=terrain&map=ather2`, { waitUntil: 'load', timeout: 240000 })
+    await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "ather2"', { timeout: 240000, polling: 500 })
     await o.click('[data-testid="view-fly"]')
     await o.waitForFunction('typeof window.__builderFly?.drawnAt === "function" && window.__builderFly.scene().tiles > 0', { timeout: 180000, polling: 500 })
     await o.evaluate((a: number, b: number) => { const t = (window as W).__terrain, h = t.heightAt(a, b); (window as W).__builderFly.setCam({ x: a, z: b + 10, y: (Number.isFinite(h) ? h : 5) + 7, yaw: 0, pitch: -0.6, top: false }) }, B.x, B.z)
@@ -69,7 +69,7 @@ try {
   }
 
   // ── 2. a fresh keeper in the scratch world: N Tensacia nodes beside Greg's waymark ──
-  const liveTxt = await (await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' } as any)).text()
+  const liveTxt = await (await fetch(url + WILDS_EDITS_URL, { cache: 'no-store' } as any)).text()
   const live = JSON.parse(liveTxt)
   const nodes = Array.from({ length: N }, (_, i) => ({ id: `n${(9e6 + i).toString(36)}`, k: 'node:tensacia', x: B.x + 6 + (i % 5) * 9, z: B.z + 12 + Math.floor(i / 5) * 12, q: 0, s: 1 }))
   const spare = { id: `n${(9e6 + 99).toString(36)}`, k: 'node:tensacia', x: B.x + 6, z: B.z + 12 + (Math.ceil(N / 5) + 1) * 12, q: 0, s: 1 }   // left unworked for step 5
