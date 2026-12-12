@@ -66,7 +66,7 @@ for sp in specs:
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     lo, hi = bounds(dg); ctr = (lo + hi) / 2; span = max(hi - lo) or 1
-    d = span * 2.0
+    d = span * sp.get("dist", 2.0)   # M564 s3: per-spirit camera distance (croakormyr's legs met the frame at 2.0)
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam)
     cam.data.lens = 50
     th = math.radians(sp.get("az", 20)); el = sp.get("el", 0.25)

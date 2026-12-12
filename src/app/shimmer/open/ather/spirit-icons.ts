@@ -9,12 +9,16 @@ import type { Species } from '../../spirits/spirit'
 import { keeperSpiritLook } from './spirit-keeper-look'
 import type { SpiritLook } from './spirit-models'
 import type { Pot } from './spirit-seeds'
+import type { AwakenedBranch } from '../../spirits/spirit'
+import type { FormElement } from '../../spirits/second-form-gate'
+import { keeperFormLook } from './spirit-public'
+import { keeperAwakenedLook } from './spirit-awaken'
 import { SPIRIT_ICON_IDS } from './spirit-icon-ids'
 
-export const ICON_SIZES = [36, 48, 64] as const
+export const ICON_SIZES = [36, 48, 64, 96] as const   // M564 s3: + 96 (the open form page's picture)
 const HAVE = new Set(SPIRIT_ICON_IDS)
 /** cache key for the batch (the files are replaced in place when a batch is re-rendered) */
-const V = 'm564s2'
+const V = 'm564s3'
 
 /** the model id behind a model URL: '/open/spirits/vulnara-rigged.glb' -> 'vulnara'. A base spirit's static body
  *  ('/open/spirits/vulnyx.glb', what spiritModelFor gives a player) is the same spirit as her rig ('vulnyx-rigged.glb'), so
@@ -37,3 +41,9 @@ export const keeperSpiritIcon = (sp: Species | null | undefined, pot: Pot | unde
 
 /** a species' base form (a grimoire base page: her species, not a particular keeper's spirit) */
 export const speciesIcon = (sp: Species | null | undefined, px: number): string | null => keeperSpiritIcon(sp, undefined, false, px)
+
+/** M564 s3 (Alex 12-12): a grimoire FORM page (second form, or awakened when `aw`): the model of that form. The owner gates
+ *  hold exactly as for the spirit herself (PUBLIC_FORMS, the awakened lines' flags): a form a player cannot see drawn returns
+ *  null and the page keeps its 2D form art. The page draws it GREY (M203 s5: a form page is Seen only). */
+export const formPageIcon = (sp: Species, form: FormElement, aw: AwakenedBranch | undefined, owner: boolean, px: number): string | null =>
+  spiritIconOfLook(aw ? keeperAwakenedLook(sp, { seed: '', at: 0, bloomed: true, element: form, awakened: aw } as unknown as Pot, owner) : keeperFormLook(sp, form, owner), px)

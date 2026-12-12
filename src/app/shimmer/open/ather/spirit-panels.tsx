@@ -20,7 +20,7 @@ import { SPIRIT_ART } from '../../voxel3d/spirit-art'
 import { FORM_PAGE_UI, formPageArtKey, formSeenLine } from './grimoire-form-pages'
 import { GRIMOIRE_SIZE } from './plot'
 import { SpiritRoster } from './spirit-roster'
-import { keeperSpiritIcon, speciesIcon } from './spirit-icons'   // M564 s2: model-render icons (concept art = fallback)
+import { keeperSpiritIcon, speciesIcon, formPageIcon } from './spirit-icons'   // M564 s2: model-render icons (concept art = fallback); s3 form pages
 import { BED_UI } from './planter-lines'
 import { bedOrder, keepPicked, orbOffset, setLitBed, grimoireV2On } from './grimoire-beds'   // M542 s1
 import { TEND_REFUSED, bloomedToast, TENDED, tendAgainIn } from './lines-30a'   // SIGNED batch 11-30a T2-T4
@@ -213,7 +213,7 @@ function GrimoireBook({ onClose, footer }: { onClose: () => void; footer: React.
 }
 /** The pages grid + the open page (the book face; M542 s1 also the tablet's interim centre until the field journal, s2). */
 function BookPages() {
-  const b = useBook(), m = useManifest()
+  const b = useBook(), m = useManifest(), owner = useOwner()
   // M203: the base capacity (10 / 15 / 25, from base pages) plus one page per form taken (the slots drawn; the TIERS count
   // every page, base and form: seenCount, M203 s2)
   const size = GRIMOIRE_SIZE(baseCount(b)) + formCount(b)
@@ -224,7 +224,7 @@ function BookPages() {
         <div data-grimoire-count={seenCount(b)} data-grimoire-base={baseCount(b)} data-grimoire-forms={formCount(b)} style={{ fontSize: 13, color: H.inkSoft, fontVariantNumeric: 'tabular-nums' }}>{b.pages.length} / {size} pages</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
           {Array.from({ length: size }, (_, i) => {
-            const p = b.pages[i], c = p && m ? m[nameOf(p.species)] : null, img = p ? (!p.form && speciesIcon(p.species, 44)) || pageImg(p, c) : null   // M564 s2: a base page = her model icon; a form page keeps its grey form art (unsure: listed)
+            const p = b.pages[i], c = p && m ? m[nameOf(p.species)] : null, img = p ? (p.form ? formPageIcon(p.species, p.form, p.aw, owner, 44) : speciesIcon(p.species, 44)) || pageImg(p, c) : null   // M564 s2: a base page = her model icon; s3 (Alex 12-12): a form page = its form's model icon, drawn grey (2D form art = fallback)
             return <button key={i} data-page={i + 1} data-species={p?.species ?? ''} data-form={p?.form ?? ''} data-aw={p?.aw ?? ''} data-stage={p?.stage ?? 'empty'} disabled={!p} onClick={() => setOpen(i)}
               style={{ background: 'none', border: 0, padding: 0, cursor: p ? 'pointer' : 'default', opacity: p ? 1 : 0.4, position: 'relative' }}>
               <Well size={56}>{img ? <img src={img} alt="" width={44} height={44} data-grey={p?.form ? '1' : undefined} style={{ objectFit: 'contain', filter: p?.form ? GREY : undefined }} /> : <span style={{ fontSize: 11, color: H.inkSoft }}>{i + 1}</span>}</Well>
@@ -240,7 +240,7 @@ function BookPages() {
             </div>
             {page.form && <div data-form-of={page.species} data-form-type={page.aw ? 'awakened' : 'second'} style={{ fontSize: 12.5, color: H.inkSoft }}>{page.aw ? FORM_PAGE_UI.awakenedOf(ELEMENT_LABEL[page.form], secondFormName(page, page.form)) : `${ELEMENT_LABEL[page.form]} form of the ${nameOf(page.species)}.`}</div>}{/* M203: neutral, UNSIGNED (@lark) */}
             {/* M203 s5: a form page = Seen only: the grey picture + its Seen line (lark 12-04c second / 12-04d awakened #001-040, UNSIGNED); no Bonded entry */}
-            {page.form && (img => img ? <img data-form-pic data-grey="1" src={img} alt="" width={96} height={96} style={{ objectFit: 'contain', filter: GREY, justifySelf: 'center' }} /> : null)(pageImg(page, null))}
+            {page.form && (img => img ? <img data-form-pic data-grey="1" src={img} alt="" width={96} height={96} style={{ objectFit: 'contain', filter: GREY, justifySelf: 'center' }} /> : null)(formPageIcon(page.species, page.form, page.aw, owner, 96) ?? pageImg(page, null))}
             {page.form && <div data-form-desc style={{ fontSize: 12.5, color: H.inkSoft, fontStyle: 'italic' }}>{formSeenLine(secondFormName(page, page.form), page.aw ? awakenedName(page.species, { element: page.form }, page.aw) : undefined)}</div>}
             {card && !page.form && <div style={{ fontSize: 12.5, color: H.inkSoft }}>Like {/^[aeiou]/i.test(card.analog) ? 'an' : 'a'} {card.analog}. {card.quirk.charAt(0).toUpperCase() + card.quirk.slice(1)}.</div>}
             {card && !page.form && page.stage === 'bonded' && card.entry && <div style={{ fontSize: 13 }}>{card.entry}</div>}

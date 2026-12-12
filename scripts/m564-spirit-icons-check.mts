@@ -3,6 +3,9 @@
 //  (/open/spirits/icons/<rig>-<px>.png, loaded), not the concept art (/grimoire/<name>.png):
 //  1. ?grimoire=2 bed grid: Vulnyx -> vulnyx-36, Manalotl -> manalotl-36.   2. the party view: one model icon per row.
 //  3. the book face (no flag): the Vulnyx page's grid icon -> vulnyx-48.  0 page errors. Screens a-bed-grid, b-party, c-book (+ 2x zooms).
+//  4. M564 s3 (Alex 12-12): FORM pages = the form's MODEL icon, drawn GREY (M203: Seen only), not the 2D form art: a Noctara page
+//     (public form) -> noctara-48 grey; an awakened Vulnarkor page (public line) -> vulnarkor-48 grey, opened -> vulnarkor-96 grey;
+//     a Vulnara page (form NOT public: owner preview) keeps its grey 2D art for a player (the gate holds). Screens d-forms(-2x), e-form-open.
 //   npx tsx scripts/m564-spirit-icons-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -37,7 +40,7 @@ try {
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots: Array(32).fill(null), gifts: ['bait1'] }))
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: s.pieces }))
     localStorage.setItem('open.tutorial.v1', JSON.stringify(s.tut))
-    localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }], pots: s.pots, met: [] }))
+    localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }, { species: 'bat', stage: 'seen', at: 2, form: 'mana' }, { species: 'fox', stage: 'seen', at: 3, form: 'storm', aw: 'champion' }, { species: 'fox', stage: 'seen', at: 4, form: 'mana' }], pots: s.pots, met: [] }))
     for (const k of ['ather.spiritFollow.v1', 'ather.spiritFed.v1', 'ather.trainAssign.v1', 'open.bank.v1', 'ather.spiritParty.v1']) localStorage.removeItem(k)
   }, { pieces: [...BEDS, PED], pots: POTS, tut: TUT })
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
@@ -106,8 +109,23 @@ try {
   const pg = await imgs('[data-page="1"] img'); console.log('   page', JSON.stringify(pg))
   ok(pg.length === 1 && ICON('vulnyx', 48)(pg[0]), `3. the Vulnyx page's grid icon = her model icon, 48 px, loaded (${pg.map(i => `${i.src}@${i.w}`).join(' ')})`)
   await shot('c-book'); await zoom('c-book-2x', '[data-page="1"]')
+  // 4. M564 s3: the form pages
+  const grey = (sel: string) => p.evaluate((s: string) => [...document.querySelectorAll<HTMLImageElement>(s)].map(e => ({ src: e.getAttribute('src') ?? '', w: e.naturalWidth, grey: e.getAttribute('data-grey') === '1' && getComputedStyle(e).filter.includes('grayscale(1)') })), sel)
+  await poll(async () => (await imgs('[data-page] img')).length >= 4 && (await imgs('[data-page] img')).every(i => i.w > 0), 10000)
+  const f2 = await grey('[data-page="2"] img'), f3 = await grey('[data-page="3"] img'), f4 = await grey('[data-page="4"] img')
+  console.log('   forms', JSON.stringify({ f2, f3, f4 }))
+  ok(f2.length === 1 && ICON('noctara', 48)(f2[0]) && f2[0].grey, `4. the Noctara form page = her MODEL icon, 48 px, grey (${f2.map(i => `${i.src}@${i.w} grey=${i.grey}`).join(' ')})`)
+  ok(f3.length === 1 && ICON('vulnarkor', 48)(f3[0]) && f3[0].grey, `4. the awakened Vulnarkor page = her MODEL icon, 48 px, grey (${f3.map(i => `${i.src}@${i.w} grey=${i.grey}`).join(' ')})`)
+  ok([...f2, ...f3].every(i => !i.src.includes('/spirits/grimoire/') && !i.src.includes('/spirits/art/') && i.src.startsWith('/open/spirits/icons/')), '4. no 2D form art on the earned-visible form pages')
+  ok(f4.length === 1 && f4[0].w > 0 && !f4[0].src.startsWith('/open/spirits/icons/') && f4[0].grey, `4. a form a player may not see drawn (Vulnara, owner preview) keeps its grey 2D art (${f4.map(i => `${i.src}@${i.w}`).join(' ')})`)
+  await zoom('d-forms-2x', '[data-page="1"]'); await shot('d-forms')
+  ok(await click('[data-page="3"]'), '4. opened the Vulnarkor page')
+  await poll(async () => (await imgs('[data-form-pic]')).every(i => i.w > 0) && (await imgs('[data-form-pic]')).length === 1, 10000)
+  const fp = await grey('[data-form-pic]'); console.log('   open', JSON.stringify(fp))
+  ok(fp.length === 1 && ICON('vulnarkor', 96)(fp[0]) && fp[0].grey, `4. the open form page's picture = her MODEL icon, 96 px, grey (${fp.map(i => `${i.src}@${i.w} grey=${i.grey}`).join(' ')})`)
+  await shot('e-form-open'); await zoom('e-form-open-2x', '[data-page-open]')
   ok(errs.length === 0, `0 page errors (${errs.join(' | ')})`)
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 await br.close()
-console.log(fails ? `FAIL (${fails})` : 'PASS: M564 s2 spirit icons are the model renders (bed grid, party view, book page grid) at 1280, non-owner')
+console.log(fails ? `FAIL (${fails})` : 'PASS: M564 s2+s3 spirit icons are the model renders (bed grid, party view, book page grid, form pages grey) at 1280, non-owner')
 process.exit(fails ? 1 : 0)
