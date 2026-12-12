@@ -82,7 +82,7 @@ const MODEL_GROUPS: typeof GROUPS = [
     { k: 'ML_PITCH', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01 }, { k: 'ML_YAW', label: 'turn', min: -Math.PI, max: Math.PI, step: 0.01 }, { k: 'ML_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
   ] },
 ]
-// BETA M567 s1 (Alex 12-12): each mitt's "(+) Advanced" fingers round the grip (gun-fingers.ts); placeholder labels (@lark)
+// BETA M567 s1 (Alex 12-12): each mitt's "(+) Fingers" round the grip (gun-fingers.ts); labels SIGNED lark 12-12d ALL MAIN
 const DIGIT_NAMES = [['index', 'index'], ['middle', 'middle'], ['flipper', 'ring+pinky'], ['thumb', 'thumb']] as const
 const fingerKnobs = (s: Side): Knob[] => [
   ...DIGIT_NAMES.map(([d, n]) => ({ k: curlKey(s, d) as keyof GunTune, label: `${n} curl`, min: -1, max: 1, step: 0.01 })),
@@ -307,9 +307,9 @@ export default function GunTuner() {
             ))}
             {g.fingers && (() => { const s = g.fingers, open = !!adv[s]; return (
               <div data-adv={s} style={{ marginTop: 6 }}>
-                <button data-adv-toggle={s} style={{ all: 'unset', cursor: 'pointer', fontSize: 10, color: open ? '#e8b04a' : '#c8b98a' }} onClick={() => setAdv(a => ({ ...a, [s]: !a[s] }))}>{open ? '(-) Advanced' : '(+) Advanced'}</button>
+                <button data-adv-toggle={s} style={{ all: 'unset', cursor: 'pointer', fontSize: 10, color: open ? '#e8b04a' : '#c8b98a' }} onClick={() => setAdv(a => ({ ...a, [s]: !a[s] }))}>{open ? '(-) Fingers' : '(+) Fingers'}</button>
                 {open && <div data-adv-body={s}>
-                  <span style={{ fontSize: 10, color: '#8b8598' }}>fingers round the grip: curl -1 open .. +1 closed</span>
+                  <span style={{ fontSize: 10, color: '#8b8598' }}>Fingers round the grip. Minus opens, plus closes.</span>
                   {fingerKnobs(s).map(n => (
                     <label key={n.k} style={{ display: 'grid', gridTemplateColumns: '92px 1fr 46px', gap: 6, alignItems: 'center', fontSize: 11, marginTop: 4 }}>
                       <span style={{ color: '#b5afc2' }}>{n.label}</span>

@@ -6,7 +6,7 @@
 //    keeps it, another gun stays on today's grip; Reset fingers puts it back. Shots: the right mitt before / thumb back.
 //   OWNER_KEY=... npx tsx scripts/m567-gun-fingers-check.mts [--url https://ather.games] [--out docs/looks/m567-s1-2026-12-12]
 import puppeteer, { type Page } from 'puppeteer-core'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { HAND_POSES } from '../src/app/shimmer/open/shared/hand-model'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m567-s1-2026-12-12')
@@ -96,6 +96,30 @@ const shot = async (p: Page, name: string) => { const c = await p.$('canvas'); i
   say(samePose((await fingers(p)).R.pose, HAND_POSES.grip as unknown as Pose), 'another gun (lance) stays on today\'s grip')
   await load(p, 'charred-rifle'); await toggle(p, 'MR'); await p.click('[data-adv-reset="MR"]'); await afterFrames(p)
   say(samePose((await fingers(p)).R.pose, HAND_POSES.grip as unknown as Pose), 'Reset fingers: back to today\'s grip')
+  await p.browserContext().close()
+}
+// C) M567 labels (12-12d, SIGNED ALL MAIN): the toggle + note read the signed words, verbatim from the canon file; rows 4-13 kept.
+{
+  const canon = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-12d.md', 'utf8')
+  const main = (key: string) => { const r = canon.split('\n').find(l => l.startsWith(`| \`${key}\``)); return r ? r.split('|')[4].trim() : '' }
+  const [plus, minus, note] = [main('dev.guns.fingers.open'), main('dev.guns.fingers.close'), main('dev.guns.fingers.note')]
+  say(plus === '(+) Fingers' && minus === '(-) Fingers' && note === 'Fingers round the grip. Minus opens, plus closes.', `canon 12-12d MAIN read: ${plus} / ${minus} / ${note}`)
+  const p = await page(); await load(p, 'charred-rifle')
+  const txt = (sel: string) => p.evaluate(sel => document.querySelector(sel)?.textContent?.trim() ?? '', sel)
+  for (const s of ['MR', 'ML']) {
+    say(await txt(`[data-adv-toggle="${s}"]`) === plus, `${s}: closed toggle reads "${await txt(`[data-adv-toggle="${s}"]`)}"`)
+    await toggle(p, s)
+    say(await txt(`[data-adv-toggle="${s}"]`) === minus, `${s}: open toggle reads "${await txt(`[data-adv-toggle="${s}"]`)}"`)
+    say(await txt(`[data-adv-body="${s}"] > span`) === note, `${s}: note reads "${await txt(`[data-adv-body="${s}"] > span`)}"`)
+    const labels = await p.evaluate(s => [...document.querySelectorAll(`[data-adv-body="${s}"] label > span:first-child`)].map(e => e.textContent), s)
+    const want = ['index curl', 'middle curl', 'ring+pinky curl', 'thumb curl', 'index turn', 'middle turn', 'ring+pinky turn', 'thumb turn', ...(s === 'MR' ? ['thumb back'] : [])]
+    const rows = ['curl', 'turn', 'back'].flatMap(k => ['index', 'middle', 'ring', 'thumb'].map(d => main(`dev.guns.fingers.${d}.${k}`)).filter(Boolean))
+    say(want.every(w => labels.includes(w)) && want.every(w => rows.includes(w)), `${s}: slider labels = 12-12d MAIN (${labels.join(', ')})`)
+    say(await txt(`[data-adv-reset="${s}"]`) === main('dev.guns.fingers.reset'), `${s}: reset chip "${await txt(`[data-adv-reset="${s}"]`)}"`)
+  }
+  const panel = await p.$('[data-adv="MR"]')
+  const box = await p.evaluate(() => { const a = document.querySelector('[data-adv="MR"]')!.getBoundingClientRect(), b = document.querySelector('[data-adv="ML"]')!.getBoundingClientRect(); return { x: Math.min(a.x, b.x) - 12, y: Math.min(a.y, b.y) - 40, w: Math.max(a.right, b.right) - Math.min(a.x, b.x) + 24, h: Math.max(a.bottom, b.bottom) - Math.min(a.y, b.y) + 52 } })
+  if (panel) await p.screenshot({ path: `${out}/p4-fingers-labels.jpg`, type: 'jpeg', quality: 88, captureBeyondViewport: true, clip: { x: Math.max(0, box.x), y: Math.max(0, box.y), width: box.w, height: box.h } })
   await p.browserContext().close()
 }
 say(errs.length === 0, `page errors: ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
