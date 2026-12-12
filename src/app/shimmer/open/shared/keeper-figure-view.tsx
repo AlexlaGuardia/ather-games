@@ -16,7 +16,7 @@ import type { SculptWear } from './sculpt-wear'   // BETA M301 s2: the owner's d
 import { FAR_M } from './sculpt-bake'   // BETA M302: the far bake's distance
 import type { DollDrive } from './keeper-doll'
 import { applyPoseHint, type PoseHint } from './mp-state'   // BETA M248: a remote keeper's jump / punch / aim hint
-import { newPlayer, stepPlayer, restPose, CLIP_LIMBS, type ClipId, type ClipPose } from './keeper-clips'   // BETA M295: placeholder clips
+import { newPlayer, stepPlayer, restPose, CLIP_LIMBS, KEEPER_CLIPS, type ClipId, type ClipPose, type KeeperClip } from './keeper-clips'   // BETA M295: placeholder clips
 
 /** BETA M295: what a figure is playing, for the checks (window.__keeperClips): 'me' = the local doll, else a peer id */
 export const CLIP_PROBE = new Map<string, { clip: ClipId; limbs: Record<string, [number, number, number]> }>()
@@ -27,11 +27,15 @@ if (typeof window !== 'undefined') (window as unknown as { __keeperClips?: unkno
   all: () => Object.fromEntries(CLIP_PROBE),
   /** play a clip on the local doll for ms (cosmetic only: the doll's pose, nothing in the game) */
   play: (id: ClipId, ms = 1500) => { CLIP_FORCE.set('me', { id, until: performance.now() + ms }) },
+  /** BETA M565 s1: try a clip in place of a built-in one on THIS page only (cosmetic, nothing saved or sent: the checks' keyed-hand
+   *  clip); null puts the shipped one back */
+  swap: (id: ClipId, clip: KeeperClip | null) => { const was = SWAPPED.get(id) ?? KEEPER_CLIPS[id]; if (!SWAPPED.has(id)) SWAPPED.set(id, was); KEEPER_CLIPS[id] = clip ?? was; if (!clip) SWAPPED.delete(id) },
   /** BETA M565 s1: a figure's mitts as they stand: the hand group's turn (rad), the clip's curls, and each joint bone's turn away
    *  from the bake's pose (deg, off the bone matrices the GPU skins with; null = not a skinned mitt) */
   hands: (key = 'me') => { const g = HAND_PROBE.get(key); if (!g) return null
     return Object.fromEntries((['hand-l', 'hand-r'] as const).map(n => { const o = g.getObjectByName(n); return [n, o ? { r: [o.rotation.x, o.rotation.y, o.rotation.z], c: o.userData.clipCurl ?? null, bones: handBoneDeg(o) } : null] })) },
 }
+const SWAPPED = new Map<ClipId, KeeperClip>()
 /** BETA M565 s1: probe key -> the figure's body group (read on demand by __keeperClips.hands) */
 export const HAND_PROBE = new Map<string, THREE.Object3D>()
 /** Seat every mover at rest + the clip's offset, and the whole figure at the root's (re-seated each frame: nothing accumulates). */
