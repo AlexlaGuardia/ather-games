@@ -134,7 +134,7 @@ for (let i = 0; i < wildsN; i++) {
       await A('travel', greg); await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 60000 }); await sleep(2000)
       return
     }
-    if (MUT_LEAK) await p.evaluate(() => { const g = window as any; (g.__m9leak ??= []).push(new Float64Array(524288).fill(Math.random())) })
+    if (MUT_LEAK) await p.evaluate(() => { const g = window as any; (g.__m9leak ??= []).push(Array.from({ length: 524288 }, () => Math.random())) })   // s46: a JS Array of doubles (~4 MB ON the V8 heap); a Float64Array's backing store is off-heap and getHeapUsage never saw it (s46 run 1212-041146 PASSED with it)
     const ns = await A('nodes') as { x: number; z: number }[] | undefined
     const n = ns?.[(i * 3) % Math.max(1, ns.length)]
     if (n) await A('tp', n.x + 22, n.z + 22, 0.8)   // near an infected node: Hollows come
