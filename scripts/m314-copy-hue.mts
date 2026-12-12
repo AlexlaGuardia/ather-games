@@ -17,6 +17,10 @@ import { mkdirSync } from 'fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const LAMP: Record<string, string> = { '73': '282' }   // the aura's lamp vertices after the copies (arcet-idle-copies.json lamp_verts)
 const MUT_GREY = process.argv.includes('--mutate-grey')
+// M314 s3 12-12: Arcet's copies are an afterimage TRAIL (each copy fainter than the one before: vertex alpha 1, 0.6). The frozen frame is her trail's
+// PEAK (clip t 2.0 s: both copies strung out behind her), and the saturation ratio reads the FIRST copy (the full ghost share the bound was derived
+// for); the second copy is in the hue band leg (its own share is 0.6 x that: a fainter copy, by design, not a grey one).
+const FREEZE: Record<string, number> = { '73': 2.0 }
 const url = flag('--url', 'https://ather.games'), row = flag('--row', '53'), lamp = +flag('--lamp', LAMP[flag('--row', '53')] ?? '0'), out = flag('--out', 'docs/looks/idle-props-2026-11-30/prod-hue'), KEY = process.env.OWNER_KEY
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 mkdirSync(out, { recursive: true })
@@ -50,16 +54,17 @@ try {
   ok(s?.idle === 'idle_copies' && (s?.sc ?? 0) > 0.8, `idle_copies playing with a copy out at full size (scale ${s?.sc.toFixed(2)}) after ${((Date.now() - t0) / 1000).toFixed(0)} s`)
   if (MUT_GREY) await p.evaluate(() => { const m = (window as any).__spiritModel?.rigs?.get('gallery')?.body?.meshes?.aura?.material; if (m) { m.vertexColors = false; m.color.set('#8a8a8a'); m.emissive.set('#3a3a3a'); m.needsUpdate = true } })   // the mutation: grey copies
   // freeze her, then project: copy vertices (only the copy that is out) + body vertices, in canvas pixels
-  const pts = await p.evaluate(async (lamp: number) => { const w = window as any, r = w.__spiritModel?.rigs?.get('gallery')?.body; if (!r) return null
-    r.mixer.timeScale = 0; await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res))); await new Promise(res => setTimeout(res, 400))
+  const pts = await p.evaluate(async (lamp: number, ft: number) => { const w = window as any, r = w.__spiritModel?.rigs?.get('gallery')?.body; if (!r) return null
+    r.mixer.timeScale = 0; if (ft >= 0) { const a = (r.mixer as any)._actions.find((x: any) => x.getClip().name === 'idle_copies'); if (a) { a.time = ft; r.mixer.update(0) } }
+    await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res))); await new Promise(res => setTimeout(res, 400))
     const cam = w.__copyCam; if (!cam) return null; r.root.updateMatrixWorld(true)
     const V = r.root.position.constructor, v = new V(), rs = r.root.getWorldScale(new V()).y || 1
     const out = r.bones.filter((b: any) => /^b_e\d_root$/.test(b.name)).map((b: any) => b.getWorldScale(new V()).x / rs > 0.5)
     const proj = (part: string, step: number, keep: (i: number) => boolean) => { const m = r.meshes[part], n = m.geometry.getAttribute('position').count, res: number[][] = []
       for (let i = 0; i < n; i += step) { if (!keep(i)) continue; r.at(part, i, v); v.project(cam); if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1) res.push([v.x, v.y]) }; return res }
     const nA = (r.meshes.aura.geometry.getAttribute('position').count - lamp) / Math.max(1, out.length)   // 12-12: per copy (Croakavis #93 has ONE copy; the foxes two; Arcet's lamp after hers)
-    return { copy: proj('aura', 3, i => i < nA * out.length && out[Math.floor(i / nA)]), body: proj('body', 7, () => true), out, box: w.__copyBox as { x: number; y: number; w: number; h: number } }
-  }, lamp)
+    return { copy: proj('aura', 3, i => i < nA * out.length && out[Math.floor(i / nA)]), copy0: proj('aura', 3, i => i < nA && out[0]), body: proj('body', 7, () => true), out, box: w.__copyBox as { x: number; y: number; w: number; h: number } }
+  }, lamp, FREEZE[row] ?? -1)
   await sleep(300)
   const cb = pts?.box ?? box!; console.log('render canvas', JSON.stringify(cb), 'copy pts', pts?.copy.length, 'body pts', pts?.body.length)
   const png = await p.screenshot({ type: 'png', clip: { x: cb.x, y: cb.y, width: Math.min(cb.w, 1280 - cb.x), height: cb.h } }) as Buffer
@@ -76,8 +81,9 @@ try {
   console.log('body hue hist (30 deg bins)', JSON.stringify(hb)); console.log('copy hue hist', JSON.stringify(hc))
   ok(cc.length > 40 && inBand > 0.8, `the copies are HER colours: ${(inBand * 100).toFixed(0)}% of ${cc.length} coloured copy pixels in her body's hue band (bins ${[...band].map(i => i * 30)} deg)`)
   const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0
-  const cm = med(cs.map(x => x.s)), bm = med(bs.map(x => x.s)), ratio = cm / Math.max(1e-6, bm)
-  ok(bm > 0.05 && ratio >= 0.65 && ratio <= 1.33, `the copies are not grey / taupe, nor a colour she is not: median copy saturation ${cm.toFixed(3)} = ${ratio.toFixed(2)} x her body's ${bm.toFixed(3)} (in [0.65, 1.33])${MUT_GREY ? ' [MUTATION grey copies: must FAIL]' : ''}`)
+  const c0 = FREEZE[row] !== undefined ? (pts?.copy0 ?? []).map(px).map(c => hsv(c[0], c[1], c[2])) : cs
+  const cm = med(c0.map(x => x.s)), bm = med(bs.map(x => x.s)), ratio = cm / Math.max(1e-6, bm)
+  ok(bm > 0.05 && ratio >= 0.65 && ratio <= 1.33, `the copies are not grey / taupe, nor a colour she is not: median ${FREEZE[row] !== undefined ? 'first-' : ''}copy saturation ${cm.toFixed(3)} = ${ratio.toFixed(2)} x her body's ${bm.toFixed(3)} (in [0.65, 1.33])${MUT_GREY ? ' [MUTATION grey copies: must FAIL]' : ''}`)
   await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('gallery')?.body; if (r) r.mixer.timeScale = 1 })
   if (row === '73') { // M314 s2: her lamp SOLID, the copies the ghost; bounds: every copy vertex inside her culling box + ball, sampled over the loop
     const lm = await p.evaluate(() => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body, l = b?.meshes?.lamp?.material, a = b?.meshes?.aura?.material

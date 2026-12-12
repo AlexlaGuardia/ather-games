@@ -5,10 +5,10 @@
 - TWO copies (NC 2), the SAME size as her (S 1.0): her canon line form.arcet.seen (shimmer-lines 12-04d) 'two same-sized fading copies strung
   out behind it'. Her own vertex colours, drawn by the look's ghost glow (spirit-models ghosted()). Her wings + antennae are in her 'eyes' mesh,
   so a copy = her body AND her eyes mesh, each decimated, each vertex its source's colour / joints / weights.
-- They FLY (her run clip: the wings beat by time, the run's hips bob) a lap round her at her height, the second on the same track a beat
-  behind the first (strung out behind it), and each fades back into her. A hoverer: a copy scales about her middle (HC up), not the ground.
-- POSE: she glances at them as they peel off (head up flinch), neck + head follow them round, her antennae lift + swish while they fly.
-  Wings + arms hang off her chest, so they keep the idle's.
+- M314 s3 12-12 (s1/s2 flew a lap ROUND her: the review read extra creatures): an AFTERIMAGE TRAIL. She darts forward (hips +z) and the two copies
+  hang BEHIND her along her own heading, same size, her own pose a beat late (an echo of her bob + dart), the second fainter than the first
+  (vertex alpha), then fold forward back into her as she settles. They scale only while inside her.
+- POSE: the dart + her antennae lift + stream while she darts. Wings + arms keep the idle's.
 - The clip is TWO idle loops (her idle is 2.4 s; the foxes' ~5): her idle re-keyed over both.
 src = her live echo-stripped glb at 878eaa04 (git show), old BIN = byte prefix (asserted), body / eyes / lamp / aura unchanged; the copies are
 merged into her aura (her lamp) as a second primitive-free append: aura = lamp + 2 copies."""
@@ -22,6 +22,7 @@ TRIS = {'body': int(os.environ.get('TB', '5000')), 'eyes': int(os.environ.get('T
 COPY_FPS = int(os.environ.get('COPY_FPS', '50'))   # Arcet 12-12: a hoverer's copies have no floor to dip under, so they key on her own 50 fps grid (100 fps = +330 KB for nothing).   # M314 copydip 11-30: the copy channels keyed at 90 fps (her own posed bones stay on the 30 fps grid). A copy's legs play her run at ~2.3 run keys per 30 fps frame, so at 30 fps a paw dipped 12-17 mm under the floor BETWEEN keys (dense probe); 60 fps still -3.1 mm, 90 fps -0.5 mm (997 samples / loop)
 assert COPY_FPS % FPS == 0
 S = 1.0                                         # copy size vs her: canon 'same-sized'
+FADE = [1.0, 0.6]                               # M314 s3: copy k's vertex alpha (x the ghost opacity 0.7): her 1 > 0.7 > 0.42, 'fading copies'
 A_, B_, ZC = float(os.environ.get('CA', '1.5')), float(os.environ.get('CB', '1.4')), -0.06   # the ellipse (x half, z half, centre z: her middle; body + wings x +-0.52, z -0.57 .. 0.46; a copy's own half width must clear her)
 T0 = [0.5, 0.95]; DUR = 3.2; LAM_IN, LAM_OUT = 0.45, 0.55   # the second copy a beat (0.45 s) behind the first on the same track
 LAPS = float(os.environ.get('LAPS', '1.15'))   # laps of the ellipse in DUR
@@ -113,7 +114,8 @@ LP = acc(J, BIN, aat['POSITION']); LF = acc(J, BIN, ap['indices']).reshape(-1).a
 LAMP = {k: acc(J, BIN, aat[k]) for k in ('COLOR_0', 'JOINTS_0', 'WEIGHTS_0', 'NORMAL')}
 PP, CC, JJ, WW, NN, FF = [], [], [], [], [], []
 for k in range(NC):
-    PP.append(v); CC.append(COL); NN.append(N); WW.append(CW); FF.append(f.reshape(-1) + k * len(v))
+    Ck = COL.copy(); Ck[:, 3] = np.round(Ck[:, 3].astype(float) * FADE[k]).astype(np.uint8)   # M314 s3: each copy fainter than the one before (vertex alpha x the ghost opacity)
+    PP.append(v); CC.append(Ck); NN.append(N); WW.append(CW); FF.append(f.reshape(-1) + k * len(v))
     JJ.append((CJ.astype(int) + nj0 * (1 + k)).astype(np.uint8))
 PP.append(LP); CC.append(LAMP['COLOR_0']); NN.append(LAMP['NORMAL']); WW.append(LAMP['WEIGHTS_0']); JJ.append(LAMP['JOINTS_0']); FF.append(LF + NC * len(v))
 assert nj0 * (1 + NC) <= 255 and NC * len(v) + len(LP) < 65535
@@ -146,57 +148,41 @@ tg = np.round(np.arange(0, T * FPS + 1) / FPS, 6); tg[-1] = T
 CS = COPY_FPS // FPS; tgc = np.append(np.concatenate([tg[i] + (tg[i + 1] - tg[i]) * np.arange(CS) / CS for i in range(len(tg) - 1)]), tg[-1])   # the copies' own key grid: CS keys per key of hers, tgc[::CS] == tg
 assert len(tgc[::CS]) == len(tg) and np.allclose(tgc[::CS], tg)
 
-BANK = 0.3   # a racer leans into the turn (rad, toward her)
-def ell(th): return np.array([A_ * np.cos(th), ZC + B_ * np.sin(th)])
+# ---- M314 s3 12-12 (review FAIL s2: a lap ROUND her read as extra creatures): her canon line is a SPEED ECHO, 'two same-sized fading copies
+# strung out behind it', seen side-on. So the copies are an AFTERIMAGE TRAIL: she darts forward (her hips, +z = her heading), and the two
+# copies hang BEHIND her along her own heading (-z), same size, HER pose (her rotation keys), her hips' bob + dart (k+1) LAG late (they echo
+# her motion), each fainter than the one before (vertex alpha FADE[k] x the ghost opacity), then fold forward back INTO her.
+# A copy scales (1e-3 <-> 1) only while it is inside her (TR_ENV < 0.35), never in view.
+SP = float(os.environ.get('SP', '0.95'))        # trail spacing (glb): her body + wings run z -0.57 .. 0.46 (1.03), so a copy overlaps the one ahead by a few cm (an echo, not a separate creature)
+LAG = 0.07                                      # s: copy k = her pose (k+1) LAG ago
+DART = 0.22                                     # glb: her dart forward (hips +z)
+def dart_env(t): return float(smooth((t - 0.55) / 0.25) * (1 - smooth((t - 3.0) / 1.0)))
+def trail_env(t): return float(smooth((t - 0.6) / 0.45) * (1 - smooth((t - 3.0) / 1.0)))
 def copy_path(k):
-    """per frame: (x, z, yaw, scale, wing-beat phase 0..1, lam): both copies on ONE track, the second a beat behind the first"""
-    t0 = T0[k]; t1 = t0 + DUR
-    rows, prev, yaw = [], None, 0.0
+    """per frame: (x, z, yaw, scale, phase-lag s, env): copy k sits (k+1) SP x env behind her along her heading"""
+    rows = []
     for t in tgc:
-        u = t - t0
-        if u <= 0 or t >= t1: rows.append((0, 0, 0, REST, 0, 0)); prev = None; continue
-        lam = float(smooth(u / LAM_IN) * (1 - smooth((u - (DUR - LAM_OUT)) / LAM_OUT)))
-        p = lam * ell(2 * np.pi * LAPS * u / DUR)
-        if prev is not None:
-            d = p - prev
-            if float(np.linalg.norm(d)) > 1e-5: yaw = float(np.arctan2(d[0], d[1]))
-        else: yaw = 0.0   # out of her facing her way, then round
-        prev = p; sc = max(REST, S * float(smooth((lam - 0.15) / 0.8)))   # full size only once clear of her (the peel overlaps her, small)
-        rows.append((p[0], p[1], yaw, sc, (u / RT) % 1, lam))   # wings beat by time (a hoverer's run: flapCycles)
+        e = trail_env(t); sc = max(REST, float(smooth((e - 0.1) / 0.25)))
+        rows.append((0.0, -(k + 1) * SP * e, 0.0, sc, (k + 1) * LAG, e))
     return np.array(rows)
-PATHC = [copy_path(k) for k in range(NC)]   # on the copies' grid (tgc)
-for P_ in PATHC:   # the yaw is continuous (no 2 pi jumps), so the slerp between keys never spins the long way
-    P_[:, 2] = np.unwrap(P_[:, 2])
-PATHS = [P_[::CS] for P_ in PATHC]   # on her 30 fps grid (tg): her glance + the metrics
+PATHC = [copy_path(k) for k in range(NC)]
+PATHS = [P_[::CS] for P_ in PATHC]
 
-# her glance: neck + head yaw toward the copy nearest her front (low-passed), a flinch up on the peel, antennae up + swish while they fly
-neck, head, aL, aR = NI['b_neck'], NI['b_head'], NI['b_ant_l'], NI['b_ant_r']
-HEAD_AT = np.array([0.0, 0.25])   # her head (x, z), glb
-def glance_target(i):
-    best, bw = 0.0, 0.0
-    for P_ in PATHS:
-        x, z, _, sc, _, lam = P_[i]
-        if lam < 0.15: continue
-        a = np.arctan2(x - HEAD_AT[0], z - HEAD_AT[1])
-        if abs(a) < 1.9 and lam > bw: best, bw = float(np.clip(a, -1.0, 1.0)), lam
-    return best
-yt = np.array([glance_target(i) for i in range(len(tg))]); ys = np.zeros_like(yt); tau = 0.16
-for i in range(1, len(tg)): ys[i] = ys[i - 1] + (yt[i] - ys[i - 1]) * (1 - np.exp(-(tg[i] - tg[i - 1]) / tau))
+# her pose: the dart (hips +z, the hover rig's hips frame = her root frame), antennae lift + stream while she darts; no glance (they are behind her)
+hips, aL, aR = NI['b_hips'], NI['b_ant_l'], NI['b_ant_r']
+assert not J['nodes'][hips].get('rotation') and not J['nodes'][NI['b_hover']].get('rotation'), 'hips frame != her root frame'
 WIN = (0.35, 4.6)
-env = smooth((tg - 0.45) / 0.25) * (1 - smooth((tg - 4.0) / 0.45))
-ys *= env
-flinch = 0.16 * np.exp(-((tg - (GLANCE_T + 0.12)) * 7) ** 2)
-ant_up = 0.3 * smooth((tg - 0.5) / 0.35) * (1 - smooth((tg - 3.8) / 0.6))
-swish = 0.25 * np.sin((tg - 0.5) * 2 * np.pi * 1.6) * ant_up / 0.3
+ant_up = lambda t: 0.3 * float(smooth((t - 0.5) / 0.35) * (1 - smooth((t - 3.8) / 0.6)))
+swish = lambda t: 0.25 * np.sin((t - 0.5) * 2 * np.pi * 1.6) * ant_up(t) / 0.3
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
-def pose(i, node, path, t):
+def pose(node, path, t):
     q = idl(node, path, t)
-    if node == neck: return qmul(q, qmul(qax(Y, 0.45 * ys[i]), qax(X, -0.5 * flinch[i])))
-    if node == head: return qmul(q, qmul(qax(Y, 0.55 * ys[i]), qax(X, -flinch[i])))
-    if node == aL: return qmul(q, qmul(qax(X, -ant_up[i]), qax(Z, swish[i])))
-    if node == aR: return qmul(q, qmul(qax(X, -ant_up[i]), qax(Z, swish[i])))
+    if not (WIN[0] < t < WIN[1]): return q
+    if node == hips and path == 'translation': return q + np.array([0.0, 0.0, DART * dart_env(t)])
+    if node in (aL, aR) and path == 'rotation': return qmul(q, qmul(qax(X, -ant_up(t)), qax(Z, swish(t))))
     return q
-POSED = [(neck, 'rotation'), (head, 'rotation'), (aL, 'rotation'), (aR, 'rotation')]
+POSED = [(hips, 'translation'), (aL, 'rotation'), (aR, 'rotation')]
+ys = np.zeros(len(tg))   # metrics: no glance
 an = {'name': 'idle_copies', 'channels': [], 'samplers': []}
 tgi = add_acc(tg.astype(np.float32), 5126, 'SCALAR', mm=True)
 tgci = tgi if CS == 1 else add_acc(tgc.astype(np.float32), 5126, 'SCALAR', mm=True)
@@ -209,27 +195,26 @@ def chan(node, path, arr, inp=None, outp=None):
         outp = add_acc(arr, 5126, {3: 'VEC3', 4: 'VEC4'}[arr.shape[1]])
     an['samplers'].append({'input': tgi if inp is None else inp, 'output': outp, 'interpolation': 'LINEAR'})
     an['channels'].append({'sampler': len(an['samplers']) - 1, 'target': {'node': node, 'path': path}})
-for c in idle['channels']:   # her idle, re-keyed over both loops on the 30 fps grid (the posed bones posed in the window)
-    key = (c['target']['node'], c['target']['path'])
-    chan(key[0], key[1], [pose(i, *key, t) if key in POSED and WIN[0] < t < WIN[1] else idl(*key, t) for i, t in enumerate(tg)])
 for key in POSED: assert key in TI, key
+HER = {}   # her own posed channels' output accessors: a copy's ROTATIONS reuse them (the same pose as her, key for key: her wings flutter ~1 rad in 0.07 s, so a lagged wing read as a different creature)
+for c in idle['channels']:   # her idle, re-keyed over both loops on her own grid, posed in the window
+    key = (c['target']['node'], c['target']['path'])
+    chan(key[0], key[1], [pose(*key, t) for t in tg]); HER[key] = an['samplers'][-1]['output']
+assert CS == 1, 'a copy reuses her keys: one grid'
+CV = np.array([0.0, HC, 0.0])   # a copy scales about her middle (HC up), not b_root on the ground: t = p + C - sc C
 for k, P_ in enumerate(PATHC):
     m = cmap[k]
-    RQ = [qmul(qax(Y, yw), qax(Z, BANK * lam)) for yw, lam in zip(P_[:, 2], P_[:, 5])]   # her heading, banked into the turn
-    def qrot(q, vv): u = np.array(q[:3]); return vv + 2 * np.cross(u, np.cross(u, vv) + q[3] * vv)
-    CV = np.array([0.0, HC, 0.0])   # turned + scaled about her middle (HC up), not b_root on the ground: t = p + C - sc R C
-    chan(m[broot], 'translation', [list(np.array([x, 0.0, z]) + CV - sc * qrot(q, CV)) if sc > 2 * REST else [0, LIFT, 0] for (x, z, _, sc, _, _), q in zip(P_, RQ)], tgci)
-    chan(m[broot], 'rotation', RQ, tgci)
+    chan(m[broot], 'translation', [list(np.array([x, 0.0, z]) + CV - sc * CV) if sc > 2 * REST else [0, LIFT, 0] for (x, z, _, sc, _, _) in P_], tgci)
     chan(m[broot], 'scale', [[sc] * 3 for sc in P_[:, 3]], tgci)
-    for jn in joints:
-        if jn == broot: continue
-        for path in ('rotation', 'translation'):   # her run keys the hips' bob too
-            if (jn, path) in TR: chan(m[jn], path, [local(TR, jn, path, ph * RT) for ph in P_[:, 4]], tgci)
+    for c in idle['channels']:   # her own pose: rotations = hers key for key; her translations (the hips' bob + dart) (k+1) LAG late: the echo of her motion
+        key = (c['target']['node'], c['target']['path'])
+        if key[1] == 'rotation': chan(m[key[0]], key[1], None, tgci, HER[key])
+        else: chan(m[key[0]], key[1], [pose(*key, max(0.0, t - lag)) for t, lag in zip(tgc, P_[:, 4])], tgci)
 J['animations'].append(an)
 
 # metrics: how far apart the two copies fly while both are out, and how much of the loop they are out
 both = (PATHS[0][:, 3] > 0.97 * S) & (PATHS[-1][:, 3] > 0.97 * S)
-gap = float(np.min(np.hypot(PATHS[0][both, 0] - PATHS[1][both, 0], PATHS[0][both, 1] - PATHS[1][both, 1]))) if both.any() else 9.0
+gap = float(np.min(np.abs(PATHS[0][both, 1] - PATHS[1][both, 1]))) if both.any() else 9.0
 J['buffers'][0]['byteLength'] = len(BIN)
 while len(BIN) % 4: BIN.append(0)
 js = json.dumps(J, separators=(',', ':')).encode(); js += b' ' * ((4 - len(js) % 4) % 4)
@@ -239,7 +224,7 @@ open(OUT, 'wb').write(blob)
 meta = dict(spirit=SPIRIT, colour='her own (nearest body / eyes-mesh vertex COLOR_0), drawn as the ghost glow', src=f'git 878eaa04:public/open/spirits/{SPIRIT}-rigged.glb', out=os.path.relpath(OUT, R), clip='idle_copies', dur_s=T, idle_loops=2, copies=NC, copy_tris=int(len(f)),
             copy_verts=int(len(v)), copy_parts=['body', 'eyes'], lamp_verts=int(len(LP)), body_tris=int(len(BF)), tris_before=int(len(BF)) + int(len(LF) // 3),
             aura_tris=int(NC * len(f)), bones_before=nj0, bones_after=len(sk['joints']), glb_bytes=len(blob), src_bytes=len(SRC_BYTES), size=S, hover_mid_glb=HC,
-            ellipse=dict(a=A_, b=B_, zc=ZC), laps=LAPS, starts_s=T0, dur_each_s=DUR, min_gap_glb=round(gap, 3), pose_window_s=list(WIN), fade='scale + slide into her middle (no shader)',
+            ellipse=dict(zc=ZC), trail=dict(spacing=SP, lag_s=LAG, dart=DART, fade=FADE, peak_s=[1.2, 2.9]), min_gap_glb=round(gap, 3), pose_window_s=list(WIN), fade='vertex alpha per copy; folds forward into her, scales only inside her',
             out_frac=round(float(np.mean(np.max([P_[:, 3] for P_ in PATHS], 0) > 0.5 * S)), 3), max_glance_rad=round(float(np.max(np.abs(ys))), 3))
 meta['tris_after'] = meta['tris_before'] + meta['aura_tris']
 meta['copy_fps'] = COPY_FPS

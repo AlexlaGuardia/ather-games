@@ -20,12 +20,12 @@ import { AWAKENED_FORMS } from './spirit-models'
 let pass = 0; const fails: string[] = []
 const ok0 = (c: boolean, m: string) => { if (process.env.V && m.startsWith(process.env.V)) console.log(c ? "ok  " : "BAD ", m); if (c) pass++; else fails.push(m) }
 const SPIRITS = ['vulnavex', 'arcvex', 'vulnoris', 'vulnisk', 'croakavis', 'arcet'] as const
-type Rig = { paws: RegExp; cpaw: string; outside: number[]; inside: number[]; head: number[]; nc: number; loops: number; hover?: true; centre?: string; parts?: string[] }
+type Rig = { paws: RegExp; cpaw: string; outside: number[]; inside: number[]; head: number[]; nc: number; loops: number; hover?: true; centre?: string; parts?: string[]; trail?: true }
 const FOX: Rig = { paws: /^b_(fl|fr|hl|hr)_paw$/, cpaw: 'fl_paw', outside: [0.2, 0.4, 4.45, 4.6], inside: [1.2, 2.0, 2.8], head: [1.0, 1.5, 2.0, 2.5, 3.0], nc: 2, loops: 1 }
 const RIGS: Record<(typeof SPIRITS)[number], Rig> = { vulnavex: FOX, arcvex: FOX, vulnoris: FOX, vulnisk: FOX,
   croakavis: { paws: /^b_(paw|foot)_[lr]$/, cpaw: 'paw_l', outside: [0.2, 0.4, 5.6, 5.8], inside: [1.6, 2.6, 3.6], head: [1.4, 2.0, 2.6, 3.2, 3.8], nc: 1, loops: 1 },
   // the hover rig: 'paws' = her four wing roots (they hang off her chest: the idle's); cpaw = a copy's fore wing (it BEATS); centre = a copy's hips (her root is on the ground)
-  arcet: { paws: /^b_(fw|hw)_[lr]$/, cpaw: 'fw_l', outside: [0.1, 0.25, 4.65, 4.7], inside: [1.5, 2.5, 3.5], head: [1.2, 1.8, 2.4, 3.0, 3.6], nc: 2, loops: 2, hover: true, centre: 'hips', parts: ['body', 'eyes'] } }
+  arcet: { paws: /^b_(fw|hw)_[lr]$/, cpaw: 'fw_l', outside: [0.1, 0.25, 4.65, 4.7], inside: [1.5, 2.5, 3.5], head: [1.2, 1.8, 2.4, 3.0, 3.6], nc: 2, loops: 2, hover: true, centre: 'hips', parts: ['body', 'eyes'], trail: true } }   // M314 s3: an afterimage TRAIL behind her, not a lap round her
 let si = 0
 const next = () => si < SPIRITS.length ? run(SPIRITS[si++]) : done()
 function run(name: (typeof SPIRITS)[number]) {
@@ -68,6 +68,10 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
     const dm = b.meshes.auraDepth
     ok(!!G?.front && !!dm && dm.material === depthM && dm.renderOrder === 1 && dm.geometry === am.geometry, `a copy draws only its FRONT surface: a depth-only pass of the copies after her body (renderOrder ${dm?.renderOrder}), not the shards behind it`)
     ok(!!G?.lamp && G.lamp.emissive === '#dcf2ff' && G.lamp.lo === 0.35 && G.lamp.hi === 0.7 && G.lamp.hz === 0.35, `her lamp's glow = the one she had before the copies (${JSON.stringify(G?.lamp)})`)
+    { // M314 s3: 'fading copies': each copy fainter than the one before (vertex alpha x the ghost opacity), her own lamp + body solid
+      const ac = src.geometry.getAttribute('color'), al = KS.map(k => { let t = 0; for (let i = k * NV; i < (k + 1) * NV; i++) t += ac.getW(i); return t / NV })
+      ok(al.every((a, k) => k === 0 ? a > 0.95 : a < al[k - 1] - 0.2) && al[NC - 1] > 0.3, `each copy fainter than the one before: vertex alpha ${al.map(a => a.toFixed(2))} x ghost ${G?.ghost} (her body 1)`)
+    }
     ok(meta.copy_tris >= 7000, `copies rebuilt at a budget that does not shard from behind (${meta.copy_tris} tris per copy, s1 had 3999)`)
   }
   const roots = KS.map(k => b.bones.find(x => x.name === `b_e${k}_root`)!), cen = KS.map(k => b.bones.find(x => x.name === `b_e${k}_${RIG.centre ?? 'root'}`)!), cpaw = KS.map(k => b.bones.find(x => x.name === `b_e${k}_${RIG.cpaw}`)!)
@@ -77,18 +81,24 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   const NL = (meta.lamp_verts ?? 0) as number
   ok(nA === NC * NV + NL, `aura = the copies${NL ? ' + her lamp' : ''} (${nA} verts = ${NC} x ${NV}${NL ? ` + ${NL}` : ''})`)
   const s = new THREE.Vector3(), v = new THREE.Vector3(), inv = new THREE.Matrix4(), dt = 1 / 30, o = { look: 0, sniff: 0, tilt: 0 }
-  type Row = { blow: number; t: number; sc: number[]; idle: string; jump: number; low: number; r: number[]; cp: number[]; cq: THREE.Quaternion[]; paws: THREE.Vector3[]; head: THREE.Quaternion; body: THREE.Vector3[]; near: number }
+  type Row = { dz: number[]; dx: number[]; scr: number[]; pq: number; hz: number; blow: number; t: number; sc: number[]; idle: string; jump: number; low: number; r: number[]; cp: number[]; cq: THREE.Quaternion[]; paws: THREE.Vector3[]; head: THREE.Quaternion; body: THREE.Vector3[]; near: number }
   const rows: Row[] = [], prev: THREE.Vector3[] = []
   const bodyBox = new THREE.Box3()
   for (let k = 0; k * dt < (4 + L) * T + 0.2; k++) {
     b.step(dt, 'idle', 0, 1, o); b.root.updateMatrixWorld(true); inv.copy(b.root.matrixWorld).invert()
     const sc = roots.map(r => r.getWorldScale(s).x), r = cen.map(x => { x.getWorldPosition(v).applyMatrix4(inv); return Math.hypot(v.x, v.z - ZC) })
     const cp = cpaw.map(x => x.getWorldPosition(v).applyMatrix4(inv).y), cq = cpaw.map(x => x.quaternion.clone())
+    // M314 s3 (Arcet's trail): each copy's centre vs HER centre along her heading (her root +z), its scale vs hers, its pose vs hers (local bone turns)
+    const herC = b.bones.find(x => x.name === `b_${RIG.centre ?? 'root'}`)!.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv), hrs = b.root.getWorldScale(new THREE.Vector3()).x
+    const cc0 = cen.map(x => x.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv)), dz = cc0.map(q => q.z - herC.z), dx = cc0.map(q => q.x - herC.x)
+    const scr = roots.map(r => r.getWorldScale(new THREE.Vector3()).x / hrs)
+    let pq = 0; for (const x of b.bones) { const mm = /^b_e\d_(.+)$/.exec(x.name); if (!mm || mm[1] === 'root') continue; const h = b.bones.find(y => y.name === `b_${mm[1]}`); if (h) pq = Math.max(pq, x.quaternion.angleTo(h.quaternion)) }
+    for (const r of roots) pq = Math.max(pq, r.quaternion.angleTo(new THREE.Quaternion()))
     let low = 9, near = 9; bodyBox.makeEmpty(); const body: THREE.Vector3[] = []; let jump = 0
     for (let i = 0, j = 0; i < nB; i += 97, j++) { b.at('body', i, v).applyMatrix4(inv); body.push(v.clone()); bodyBox.expandByPoint(v); if (prev[j]) jump = Math.max(jump, v.distanceTo(prev[j])); prev[j] = v.clone() }
     for (let c = 0; c < NC; c++) { if (sc[c] < 0.97 * S) continue
       for (let i = c * NV; i < (c + 1) * NV; i++) { b.at('aura', i, v).applyMatrix4(inv); low = Math.min(low, v.y); near = Math.min(near, bodyBox.distanceToPoint(v)) } }
-    rows.push({ t: (k + 1) * dt, sc, idle: (b.state() as { idle?: string }).idle ?? '?', jump, low, r, cp, cq, near, blow: bodyBox.min.y,
+    rows.push({ dz, dx, scr, pq, hz: herC.z, t: (k + 1) * dt, sc, idle: (b.state() as { idle?: string }).idle ?? '?', jump, low, r, cp, cq, near, blow: bodyBox.min.y,
       paws: paws.map(p => p.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv)), head: headB.getWorldQuaternion(new THREE.Quaternion()), body })
   }
   // loops: idle 0..T, idle T..2T, idle_copies 2T..(2+L)T, idle (2+L)T..(4+L)T
@@ -102,8 +112,15 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   const full = vr.filter(r => mx(r) > 0.97 * S)
   for (const c of KS) {
     const f = vr.filter(r => r.sc[c] > 0.97 * S)
-    ok(f.length > 20 && Math.min(...f.map(r => r.r[c])) > 0.7, `copy ${c} runs ROUND her, clear of her middle (nearest ${Math.min(...f.map(r => r.r[c])).toFixed(2)} glb from her centre)`)
-    if (RIG.hover) { const qs = f.map(r => r.cq[c]), sw = Math.max(...qs.map(q => Math.max(...qs.map(p => q.angleTo(p))))); ok(sw > 0.5, `copy ${c} FLIES: its fore wing beats (${sw.toFixed(2)} rad swing)`) }
+    if (RIG.trail) { // M314 s3 (review FAIL s2: the lap round her read as extra creatures): canon 'two same-sized fading copies strung out BEHIND it'
+      const mz = Math.max(...f.map(r => r.dz[c])), mx0 = Math.max(...f.map(r => Math.abs(r.dx[c]))), pk = Math.min(...f.map(r => r.dz[c]))
+      ok(f.length > 20 && mz < -0.3 && mx0 < 0.05, `copy ${c} sits BEHIND her along her heading whenever it is out: centre ${mz.toFixed(2)} .. ${pk.toFixed(2)} glb along her forward axis (negative), ${mx0.toFixed(3)} glb off her line`)
+      ok(Math.abs(pk + (c + 1) * meta.trail.spacing) < 0.08, `copy ${c} strung out to ${pk.toFixed(2)} glb behind her at the trail's peak (${c + 1} x spacing ${meta.trail.spacing})`)
+      const sd = Math.max(...f.map(r => Math.abs(r.scr[c] - 1))); ok(sd < 0.05, `copy ${c} is HER size whenever it is out: scale vs hers within ${(sd * 100).toFixed(2)}% (< 5%)`)
+      const pq = Math.max(...f.map(r => r.pq)); ok(pq < 0.02, `copy ${c} is in HER pose (her own bone turns; only her hips' bob + dart ${(c + 1) * meta.trail.lag_s} s late): max bone turn vs hers ${pq.toFixed(3)} rad`)
+      if (c > 0) { const lag = f.every(r => r.dz[c] < r.dz[c - 1] - 0.3); ok(lag, `copy ${c} hangs further back than copy ${c - 1} every frame (strung out, in order)`) }
+    } else ok(f.length > 20 && Math.min(...f.map(r => r.r[c])) > 0.7, `copy ${c} runs ROUND her, clear of her middle (nearest ${Math.min(...f.map(r => r.r[c])).toFixed(2)} glb from her centre)`)
+    if (RIG.hover && !RIG.trail) { const qs = f.map(r => r.cq[c]), sw = Math.max(...qs.map(q => Math.max(...qs.map(p => q.angleTo(p))))); ok(sw > 0.5, `copy ${c} FLIES: its fore wing beats (${sw.toFixed(2)} rad swing)`) }
     else { const ys = f.map(r => r.cp[c]); ok(Math.max(...ys) - Math.min(...ys) > 0.04, `copy ${c} RUNS: its front paw lifts and lands (${(Math.max(...ys) - Math.min(...ys)).toFixed(3)} glb)`) }
     const shown = vr.filter(r => r.sc[c] > 0.01), first = shown[0], last = shown[shown.length - 1]
     ok(!!first && !!last && first.r[c] < 0.5 && last.r[c] < 0.5, `copy ${c} peels out of her and fades back INTO her (from ${first?.r[c].toFixed(2)}, ends ${last?.r[c].toFixed(2)} glb from her centre)`)
@@ -111,7 +128,7 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   const low = Math.min(...full.map(r => r.low)), herLow = Math.min(...plainA.map(r => r.blow))
   if (RIG.hover) ok(low > herLow - 0.2 && low < herLow + 0.3, `the copies FLY level with her (lowest copy vertex ${low.toFixed(3)} glb vs her body's ${herLow.toFixed(3)})`)
   else ok(low > -0.0015 && low < 0.04, `the copies run ON the ground, not through it (lowest copy vertex ${(low * 1000).toFixed(1)} mm glb)`)
-  ok(Math.min(...full.map(r => r.near)) > 0.02, `the copies never run through her (2 cm clear) (nearest copy vertex to her body box ${Math.min(...full.map(r => r.near)).toFixed(3)} glb)`)
+  if (!RIG.trail) ok(Math.min(...full.map(r => r.near)) > 0.02, `the copies never run through her (2 cm clear) (nearest copy vertex to her body box ${Math.min(...full.map(r => r.near)).toFixed(3)} glb)`)
   // her body vs the plain idle at the same phase
   const at = (t: number) => rows.reduce((a, r) => Math.abs(r.t - t) < Math.abs(a.t - t) ? r : a)
   // vs the plain idle's 2nd loop at her phase (the 1st loop fades in from rest)
@@ -119,9 +136,15 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   const outside = RIG.outside.map(dev), inside = RIG.inside.map(dev)
   ok(Math.max(...outside) < 0.004, `outside the pose window her body = the plain idle (max ${(Math.max(...outside) * 1000).toFixed(2)} mm glb; at ${RIG.outside} s: ${outside.map(x => (x * 1000).toFixed(1))})`)
   ok(Math.min(...inside) > 0.03, `while they run she is POSED (head follows them), not the idle (min body move vs idle ${Math.min(...inside).toFixed(3)} glb)`)
+  if (RIG.trail) { // M314 s3: she DARTS forward (her centre along +z), and her wings ride her body (the idle's pose, carried by the dart only)
+    const dz = Math.max(...vr.map(r => r.hz - at(r.t - L * T).hz)); ok(dz > 0.15 && dz < meta.trail.dart + 0.01, `she darts forward along her heading (${dz.toFixed(3)} glb; build dart ${meta.trail.dart})`)
+    const wd = Math.max(...vr.map(r => { const c = at(r.t - L * T), d = r.hz - c.hz; return Math.max(...r.paws.map((p, i) => Math.hypot(p.x - c.paws[i].x, p.y - c.paws[i].y, p.z - c.paws[i].z - d))) }))
+    ok(wd < 0.001, `her wings keep the idle's pose, carried by the dart (max ${(wd * 1000).toFixed(3)} mm glb off it)`)
+  } else {
   const hd = RIG.head.map(t => at(2 * T + t).head.angleTo(at(T + t % T).head)); ok(Math.max(...hd) > 0.3, `her head turns to the copies (max head turn vs idle ${Math.max(...hd).toFixed(2)} rad)`)
-  const pd = Math.max(...vr.map(r => { const c = at(r.t - L * T); return Math.max(...r.paws.map((p, i) => p.distanceTo(c.paws[i]))) }))
-  ok(pd < 0.001, `her paws stay planted: every paw = the plain idle's the whole loop (max ${(pd * 1000).toFixed(3)} mm glb)`)
+  }
+  const pd = RIG.trail ? 0 : Math.max(...vr.map(r => { const c = at(r.t - L * T); return Math.max(...r.paws.map((p, i) => p.distanceTo(c.paws[i]))) }))
+  if (!RIG.trail) ok(pd < 0.001, `her paws stay planted: every paw = the plain idle's the whole loop (max ${(pd * 1000).toFixed(3)} mm glb)`)
   const med = [...rows.map(r => r.jump)].sort((a, c) => a - c)[rows.length >> 1], seam = rows.filter(r => [2, 2 + L].some(l => Math.abs(r.t - l * T) < 2.5 * dt)).map(r => r.jump)
   ok(Math.max(...seam) < Math.max(4 * med, 0.004), `the swaps at the seams do not pop (max per-frame body move there ${Math.max(...seam).toFixed(4)} glb, median ${med.toFixed(4)})`)
   ok(WIN.length === 2, 'pose window read from the build metrics')

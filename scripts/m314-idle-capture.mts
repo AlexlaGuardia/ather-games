@@ -2,6 +2,7 @@
 // spirit-model + rig body. Waits for the body's idle to swap to the variant (every 3rd idle loop), screenshots the stage through it, and
 // checks the swap really happened (state().idle) + the bolt bone struck out + 0 page errors.
 //   OWNER_KEY=... npx tsx scripts/m314-idle-capture.mts [--url https://ather.games] [--out docs/looks/idle-props-2026-11-30/prod] [--row 127]
+//   M314 s3 (Arcet's trail, side-on + from behind): --row 73 --clip idle_copies --bone b_e0_root --secs 6 --freeze 2.0 --trail [--yaw 1.5708 | --yaw 3.1416]
 //   roll-out #2 (Luminthar): --row 71 --clip idle_forks --bone b_fork0 --secs 5.5 (the prop bone's biggest world scale axis / her root's)
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -32,6 +33,29 @@ try {
   ok(!!s && s.idle === 'idle', `${s?.title}: rig body up, plays the plain idle first (${s?.idle})`)
   while (Date.now() - t0 < 150000 && (s = await st()) && s.idle !== CLIP) await sleep(250)
   ok(s?.idle === CLIP, `the idle swapped to ${CLIP} after ${((Date.now() - t0) / 1000).toFixed(0)} s`)
+  const shotFrozen = async () => { const bx = await p.evaluate(() => { const cs = [...document.querySelectorAll('[data-spirit-gallery] canvas')] as HTMLCanvasElement[]; const c = cs.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]
+    if (!c) return null; c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); return { x: r.x, y: Math.max(0, r.y), width: Math.min(r.width, 1280 - r.x), height: Math.min(r.height, 800 - Math.max(0, r.y)) } })
+    await p.screenshot({ path: `${out}/frozen.jpg`, type: 'jpeg', quality: 88, ...(bx ? { clip: bx } : {}) }) }
+  // M314 s3 12-12 (Arcet's trail): --freeze <clip t> holds her at that moment (the trail's PEAK: both copies strung out) for a 'frozen' shot, and
+  // --trail asserts the canon shape there: every copy BEHIND her along her heading (negative on her forward axis, in order) and HER size (5%)
+  const FZ = Number(flag('--freeze', '-1')), TRAIL = process.argv.includes('--trail')
+  if (FZ >= 0) {
+    await sleep(1500)   // past the cross-fade into the variant (a part-weighted copy track mixes toward its 1e-3 rest scale)
+    const fr = await p.evaluate(async (CLIP: string, FZ: number) => { const r = (window as any).__spiritModel?.rigs?.get('gallery')?.body; const a = (r?.mixer as any)?._actions?.find((x: any) => x.getClip().name === CLIP); if (!a) return null
+      r.mixer.timeScale = 0; a.time = FZ; r.mixer.update(0); await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res))); await new Promise(res => setTimeout(res, 500))
+      r.root.updateMatrixWorld(true); const V = r.root.position.constructor, inv = r.root.matrixWorld.clone().invert(), rs = r.root.getWorldScale(new V()).x || 1
+      const by = (n: string) => r.bones.find((b: any) => b.name === n), her = by('b_hips').getWorldPosition(new V()).applyMatrix4(inv), out: { k: number; dz: number; dx: number; sc: number }[] = []
+      for (let k = 0; by(`b_e${k}_root`); k++) { const c = by(`b_e${k}_hips`).getWorldPosition(new V()).applyMatrix4(inv); out.push({ k, dz: +(c.z - her.z).toFixed(3), dx: +(c.x - her.x).toFixed(3), sc: +(by(`b_e${k}_root`).getWorldScale(new V()).x / rs).toFixed(4) }) }
+      return { t: +a.time.toFixed(2), out } }, CLIP, FZ)
+    console.log('frozen at clip t', fr?.t, JSON.stringify(fr?.out))
+    await shotFrozen()
+    if (TRAIL) {
+      const cs = fr?.out ?? []
+      ok(cs.length >= 2 && cs.every(c => c.dz < -0.3 && Math.abs(c.dx) < 0.05) && cs.every((c, i) => i === 0 || c.dz < cs[i - 1].dz - 0.3), `TRAIL: every copy BEHIND her along her heading, in order (copy centre vs hers on her forward axis: ${cs.map(c => c.dz).join(', ')} glb; off her line ${cs.map(c => c.dx).join(', ')})`)
+      ok(cs.length >= 2 && cs.every(c => Math.abs(c.sc - 1) < 0.05), `TRAIL: every copy HER size within 5% (scale vs hers ${cs.map(c => c.sc).join(', ')})`)
+    }
+    await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('gallery')?.body; if (r) r.mixer.timeScale = 1 })
+  }
   // the stage = the biggest canvas in the gallery, scrolled into view (the first canvas found was a small one: the 1st capture was cut off)
   const box = await p.evaluate(() => { const cs = [...document.querySelectorAll('[data-spirit-gallery] canvas')] as HTMLCanvasElement[]; const c = cs.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]
     if (!c) return null; c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); return { x: r.x, y: Math.max(0, r.y), width: Math.min(r.width, 1280 - r.x), height: Math.min(r.height, 800 - Math.max(0, r.y)) } })
