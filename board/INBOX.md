@@ -490,3 +490,4 @@
 - 2026-12-12 05:1x (Alex, hands tuner): "the sliders displayed should be 1. a default set of sliders to control the hands in that tabs action.. 2. a set of sliders specific to that action/tab". Rinnstick tab duplicates Actions > Grip. Expected M563 to catch tool issues like this. -> M562 s3
 - 2026-12-12 08:1x (Alex, hands tuner): "the tilt, is more of a flat turn.. the roll is a virticle flip.. and we are still missing the horizontal roll" -> M562 s4 (added to play-M562s4 in flight)
 - 2026-12-12 12:0x (Alex, anim editor): "each key in the loop has a label like hand-r.. can we add more sliders per key to give me more control of that part? the hands specifically rn so i can update the running animations to our new hands" -> M565
+- 2026-12-12 12:3x (Alex, gun bench): "the limitations on the sliders wont let me reach the range of motion i need its very restrictive on the values" -> M566
