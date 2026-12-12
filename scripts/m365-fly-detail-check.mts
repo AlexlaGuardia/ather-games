@@ -68,6 +68,9 @@ try {
 
   // ── B. OLD behaviour (near detail off): a 4 m dab on the hidden vertex does not show ──
   await p.evaluate('window.__builderFly.nearDetail(false)'); await sleep(1500)
+  // M446 s48: the stride is re-picked per FRAME (BuilderFly flyStride in the frame loop): at the box's ~2 fps 1.5 s was ~3 frames. Wait (cap 30 s) for
+  // the tile to report stride 2 before the assert reads it; the assert itself is unchanged.
+  await p.waitForFunction((t: string) => (window as any).__builderFly.detail().tiles.find((d: any) => d.name === t)?.stride === 2, { timeout: 30000, polling: 500 }, TILE).catch(() => {})
   const dOff = await detail()
   ok(dOff.tiles.find(t => t.name === TILE)?.stride === 2, 'B near detail off: the tile under the camera is back to stride 2 (the old Fly)')
   await sleep(500); const costOff = await cost(); const fpsOff = await fps()
