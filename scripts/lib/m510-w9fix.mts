@@ -64,11 +64,14 @@ export function w9fixVerdict(beats: readonly W9Beat[]): W9Verdict[] {
   const after = (b: W9Beat) => recorded ? !!b.s.gwalk?.said.includes('walk-handoff') : (b.s.messages ?? '').includes(HANDOFF)
   const wq = bs.filter(b => walking(b) && b.s.objective), aq = bs.filter(b => after(b) && b.s.objective)
   const q = (b: W9Beat) => b.s.objective!.replace(/^▲\s*/, '')   // the pill's arrow glyph reads first
-  const wBad = wq.filter(b => !q(b).startsWith(WALK_FOLLOW_QUEST)), aBad = aq.filter(b => q(b).startsWith(WALK_FOLLOW_QUEST))
+  // the tracker re-reads on its own 250 ms tick (quest-line.tsx SpineQuestLine): the FIRST beat the handoff line shows may still hold
+  // the old step (prod 12-12 1412: g 249.6 line, g 249.7 'Talk to Bonn.'); every beat after it must not
+  const a0 = bs.findIndex(after)
+  const wBad = wq.filter(b => !q(b).startsWith(WALK_FOLLOW_QUEST)), aBad = aq.filter(b => bs.indexOf(b) !== a0 && q(b).startsWith(WALK_FOLLOW_QUEST))
   out.push({ id: 'N2f', pass: wBad.length || aBad.length ? false : wq.length ? true : null,
     why: wBad.length ? `tracker "${wBad[0].s.objective}" while Greg walks (${wBad.length}/${wq.length} beats, first ${at(wBad[0])})`
       : aBad.length ? `"${WALK_FOLLOW_QUEST}" still up after the handoff (${at(aBad[0])})`
-      : wq.length ? `"${WALK_FOLLOW_QUEST}" ${wq.length} walk beats (first ${at(wq[0])}), back to "${aq[0]?.s.objective ?? '(not read after)'}" after the handoff` : 'tracker not read during the walk' })
+      : wq.length ? `"${WALK_FOLLOW_QUEST}" ${wq.length} walk beats (first ${at(wq[0])}), back to "${aq.find(b => bs.indexOf(b) !== a0)?.s.objective ?? '(not read after)'}" after the handoff` : 'tracker not read during the walk' })
   // N2s: the set-off line
   const so = bs.filter(b => (b.s.messages ?? '').includes(SETOFF)), st1 = bs.findIndex(b => STOP_LINES.some(l => (b.s.messages ?? '').includes(l)))
   const saidN = Math.max(0, ...bs.map(b => b.s.gwalk?.said.filter(x => x === 'walk-setoff').length ?? 0))
