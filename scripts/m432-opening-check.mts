@@ -318,7 +318,7 @@ async function leg(br: Awaited<ReturnType<typeof puppeteer.launch>>, pad: boolea
     ok(await poll(() => ev(() => !!(window as any).__hall.reach()), 10000), `${tag}. s6: at Veyra's counter (${JSON.stringify(await ev(() => (window as any).__hall.dbg()))})`)
     await sleep(1200)
     { const said = (await ev((n: number) => (window as any).__say.slice(n).map((x: any) => x.text), n0)) as string[]
-      ok(said.includes(C.COUNTER_PROMPT) && !said.some(t => /E to go in/.test(t)), `${tag}. s6: the counter prompt "${C.COUNTER_PROMPT}", no 'E to go in' (${JSON.stringify(said.slice(-4))})`) }
+      ok(said.includes(C.COUNTER_PROMPT) && !said.some(t => /E to go in|^E · Travelers Station$/.test(t)), `${tag}. s6: the counter prompt "${C.COUNTER_PROMPT}", no door line (M568: 'E · Travelers Station') (${JSON.stringify(said.slice(-4))})`) }
     await shot('k-counter-prompt.jpg')
     await p.keyboard.press('KeyE')
     const bodyHas = (t: string) => ev((x: string) => document.body.innerText.includes(x), t)

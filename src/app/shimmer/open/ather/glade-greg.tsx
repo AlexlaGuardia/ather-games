@@ -33,7 +33,7 @@ export interface GregLive { x: number; z: number; seated: boolean }
 /** the tour as the scene needs it: which stop he is heading for / standing at, and whether its talk is open */
 export interface GregTourState { i: number; talk: boolean }
 /** BETA M554: Greg walks the keeper to Bonn (greg-walk.ts): the plan, and what the page does when he speaks / the walk ends */
-export interface GregEscort { plan: WalkPlan; onSay: (id: WalkTrigger) => void; onDone: (s: WalkState) => void }
+export interface GregEscort { plan: WalkPlan; onSay: (id: WalkTrigger) => void; onDone: (s: WalkState) => void; /** lark 12-12e: he sets off (once a walk) */ onSetoff?: () => void }
 
 type Mode = 'sit' | FolkAction
 export function GladeGreg({ loaded, land, tour = null, hold = false, wait = false, keeper, onArrive, live, escort = null }: {
@@ -84,6 +84,7 @@ export function GladeGreg({ loaded, land, tour = null, hold = false, wait = fals
       const dtE = Math.min(0.1, dtRaw)   // the keeper's own frame cap (game time): on a starved box he slows with the keeper, never past
       const out = walkStep(e.plan, e.s, { greg: w, keeper: k ?? w, atStop: e.legDone === e.s.i }, dtE, id => WALK_LINES[id].length)
       const i = e.s.i; e.s = out.s
+      if (out.setoff) escRef.current?.onSetoff?.()   // lark 12-12e glade:walk-setoff: his real set-off (the rules run only once the lock closes)
       for (const id of out.say) escRef.current?.onSay(id)
       if (out.s.phase === 'done') escRef.current?.onDone(out.s)
       if (out.hold) {

@@ -17,7 +17,7 @@
 //   says walk-wait; still away WAIT2_AFTER s later, walk-wait2 (once a walk). A keeper who runs AHEAD (along the route) is let go:
 //   stops they are not at are skipped, and past LETGO_M ahead the walk ends and Greg goes home. No lock, no rubber band.
 import type { Pt } from '../shared/folk-path'
-import type { WalkTrigger } from './greg-walk-lines'
+import { WALK_FOLLOW_QUEST, type WalkTrigger } from './greg-walk-lines'
 
 export const ESCORT_SPEED = 3.6   // m/s (the keeper walks 4.2, locomotion.ts WALK_SPEED)
 export const STOP_R = 12, WANDER_R = 16, BACK_R = 10, WAIT_AFTER = 2.5, WAIT2_AFTER = 8, WAIT_COOLDOWN = 12, AHEAD_M = 6, LETGO_M = 45
@@ -108,22 +108,23 @@ export function homeWay(route: readonly Pt[], p: Pt): Pt[] {
 }
 
 export type WalkPhase = 'walk' | 'arrive' | 'stop' | 'done'
-export interface WalkState { i: number; phase: WalkPhase; t: number; stopT: number; /** when the last stop's lines began (game s) */ saidT: number; lagT: number | null; waits: 0 | 1 | 2; lastWaitT: number; wait2: boolean; said: WalkTrigger[]; letGo: boolean }
+export interface WalkState { i: number; phase: WalkPhase; t: number; stopT: number; /** when the last stop's lines began (game s) */ saidT: number; lagT: number | null; waits: 0 | 1 | 2; lastWaitT: number; wait2: boolean; said: WalkTrigger[]; letGo: boolean; /** lark 12-12e: the set-off line has been asked for */ setOff?: boolean }
 export const startWalkState = (): WalkState => ({ i: 0, phase: 'walk', t: 0, stopT: 0, saidT: -1e9, lagT: null, waits: 0, lastWaitT: -1e9, wait2: false, said: [], letGo: false })
 export interface WalkIn { greg: Pt; keeper: Pt; /** Greg has walked leg `i` to its end */ atStop: boolean }
 /** hold = Greg stands (does not walk this frame); face = what he turns to */
-export interface WalkOut { s: WalkState; say: WalkTrigger[]; hold: boolean; face: 'keeper' | 'look' | null; /** the set-off cue: he waves at the keeper */ cue?: boolean }
+export interface WalkOut { s: WalkState; say: WalkTrigger[]; hold: boolean; face: 'keeper' | 'look' | null; /** the set-off cue: he waves at the keeper */ cue?: boolean
+  /** lark 12-12e glade:walk-setoff: the walk's FIRST frame of rules (his real set-off: the rig runs no rules while the pack tour holds him), once */ setoff?: boolean }
 
 /** one frame of the walk's rules (`dt` = game seconds) */
 export function walkStep(plan: WalkPlan, s0: WalkState, inp: WalkIn, dt: number, lines: (id: WalkTrigger) => number = () => 1): WalkOut {
   if (s0.phase === 'done') return { s: s0, say: [], hold: true, face: null }
-  const s: WalkState = { ...s0, t: s0.t + Math.max(0, dt) }, say: WalkTrigger[] = []
+  const s: WalkState = { ...s0, t: s0.t + Math.max(0, dt), setOff: true }, say: WalkTrigger[] = []
   const d = Math.hypot(inp.keeper.x - inp.greg.x, inp.keeper.z - inp.greg.z)
   const ahead = routeArc(plan.route, inp.keeper) > routeArc(plan.route, inp.greg) + AHEAD_M
   if (ahead && routeArc(plan.route, inp.keeper) - routeArc(plan.route, inp.greg) > LETGO_M) return { s: { ...s, phase: 'done', letGo: true }, say, hold: true, face: null }
   const next = () => { s.i++; s.phase = s.i >= plan.stops.length ? 'done' : 'walk' }
   // M554 s7: the set-off cue (first SETOFF_CUE game s of the walk, before his first step): he faces the keeper and waves
-  if (s.i === 0 && s.phase === 'walk' && s.t <= SETOFF_CUE) return { s, say, hold: true, face: 'keeper', cue: true }
+  if (s.i === 0 && s.phase === 'walk' && s.t <= SETOFF_CUE) return { s, say, hold: true, face: 'keeper', cue: true, ...(s0.setOff ? {} : { setoff: true }) }
   if (s.phase === 'stop') {
     if (s.t - s.stopT >= LINE_PAUSE * lines(plan.stops[s.i].id)) next()
     return { s, say, hold: true, face: 'look' }
@@ -158,3 +159,8 @@ export function gladeTalkPick(o: { sentToBonn: boolean; gregSeated: boolean; wal
   const away = o.sentToBonn && !o.gregSeated
   return { greg: !o.touring && !o.walking && !away, bonnReach: o.sentToBonn ? BONN_SENT_REACH : undefined }
 }
+
+/** lark 12-12e quest.walk.follow (M510 walk 9 N2): the tracker's line while Greg walks the keeper (glade:walk-start, 'Lead on.') through
+ *  the stops = 'Follow Greg.'; at glade:walk-handoff (or when the walk ends: a let-go walks alone) back to the step's own line. */
+export const walkQuest = (step: string, walking: boolean, said: readonly { id: string }[]): string =>
+  walking && !said.some(x => x.id === 'walk-handoff') ? WALK_FOLLOW_QUEST : step

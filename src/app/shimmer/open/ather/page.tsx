@@ -181,9 +181,9 @@ import { ShopPanel } from '../business/shop-panel'   // M114 s2: a Shop zone ope
 import { useLedger } from '../trade-ui'
 import { loadSpot, saveSpot, clearSpot, makeSpot, resumeFrom, gateHopLoad } from './last-spot'   // where you were (a reload in the Wilds resumes there)
 import { GladeGreg, type GregTourState, type GregLive, type GregEscort } from './glade-greg'
-import { walkPlan, gladeTalkPick } from './greg-walk'   // BETA M554: Greg walks the newborn to Bonn (s7: + who E talks to round Bonn)
+import { walkPlan, gladeTalkPick, walkQuest } from './greg-walk'   // BETA M554: Greg walks the newborn to Bonn (s7: + who E talks to round Bonn)
 import { gregWalkPlaces, walkFree, nearestFree } from './greg-walk-places'
-import { WALK_LINES, WALK_SPEAKER, type WalkTrigger } from './greg-walk-lines'
+import { WALK_LINES, WALK_SPEAKER, WALK_SETOFF, type WalkTrigger } from './greg-walk-lines'
 import { biomeGround } from './hollow-goop'   // M34: what a Hollow's sheen borrows
 import { tourStops, giveGloveWord, TABLE_STOP, TABLE_KEEPER, GLOVE_GIVE, TOUR_NEXT, TOUR_SKIP, TOUR_DONE } from './greg-tour'
 import { GregModel } from '../shared/greg-model'
@@ -2628,6 +2628,8 @@ function AtherSliceGame() {
     const L = gwalkLog.current; L.said.push({ id, at: performance.now() })
     WALK_LINES[id].forEach((l, k) => { if (k === 0) hudSay(`${WALK_SPEAKER}: ${l}`, 'chat'); else setTimeout(() => hudSay(`${WALK_SPEAKER}: ${l}`, 'chat'), 1600 * k) })
   }, [])
+  // lark 12-12e glade:walk-setoff (M510 walk 9 N2): his line the moment he moves off, once a walk (the rig calls it at his real set-off)
+  const gwalkSetoff = useCallback(() => { gwalkLog.current.said.push({ id: 'walk-setoff', at: performance.now() }); hudSay(`${WALK_SPEAKER}: ${WALK_SETOFF}`, 'chat') }, [])
   useEffect(() => {
     const W = window as unknown as { __gwalk?: unknown }
     const tick = () => {
@@ -2643,7 +2645,7 @@ function AtherSliceGame() {
         const g = gregLive.current, k = poseRef.current
         if (Math.hypot(g.x - k.x, g.z - k.z) < 40) {
           L.started = true
-          setGwalk({ plan: walkPlan(gregWalkPlaces({ x: g.x, z: g.z }, gregWalkFreeRef.current)), onSay: gwalkSay, onDone: () => setGwalk(null) })
+          setGwalk({ plan: walkPlan(gregWalkPlaces({ x: g.x, z: g.z }, gregWalkFreeRef.current)), onSay: gwalkSay, onSetoff: gwalkSetoff, onDone: () => setGwalk(null) })
         }
       }
       // checks: read the walk; again() = a second walk from where Greg stands (the check's run-ahead leg, without a second newborn)
@@ -2651,7 +2653,7 @@ function AtherSliceGame() {
     }
     tick(); const id = setInterval(tick, 400)
     return () => { clearInterval(id); delete W.__gwalk }
-  }, [gwalkSay])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gwalkSay, gwalkSetoff])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (zone.kind !== 'glade') setGwalk(null) }, [zone.kind])
   const openFriend = (f: Talker) => {
     // M554: lark 12-11j, the handoff fires before Bonn's own welcome: E at Bonn with Greg still walking you = his handoff first
@@ -2846,7 +2848,9 @@ function AtherSliceGame() {
     const at = [e.where, ...(e.also ?? [])].find(w => !!w && w.zone === z) ?? null
     // M554 s7 (walk 8 N2): while Greg walks the keeper to Bonn the arrow points at HIM (the distance stays hers): the marker and Greg agree
     const g = gwalkRef.current && z === 'glade' ? gregLive.current : null
-    return { text: e.note, at: at ? { x: at.x, z: at.z } : null, lead: g ? { x: g.x, z: g.z } : null }
+    // lark 12-12e quest.walk.follow (M510 walk 9 N2): while his walk is on (glade:walk-start, 'Lead on.') through the stops 'Follow
+    // Greg.'; back to the First Steps step ('Talk to Bonn.') at glade:walk-handoff (or when the walk ends: a let-go walks alone)
+    return { text: walkQuest(e.note, !!g, gwalkLog.current.said), at: at ? { x: at.x, z: at.z } : null, lead: g ? { x: g.x, z: g.z } : null }
   }, [])
   useEffect(() => {
     const post = () => postEntries('first-steps', firstStepsUnderSpine(getSpine()) ? firstStepsEntries(loadTut(), fsWorld.current()) : [])   // off = [] (M72: the tool quests stay until tried; M402 s8: none beside the spine)

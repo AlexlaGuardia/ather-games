@@ -17,3 +17,10 @@ export const WALK_LINES: Readonly<Record<WalkTrigger, readonly string[]>> = {
 }
 /** the speaker's name on the message line (the name the quest line and his talk plate use, M553 N1) */
 export const WALK_SPEAKER = 'Greg'
+
+// ── lark 12-12e (SIGNED by Alex 12-12 ALL MAIN, athernyx 15493da; M510 walk 9 N2), shimmer-lines-batch-2026-12-12e.md ──────
+/** glade:walk-setoff: Greg's line the moment he moves off (once a walk, at his real set-off: after the pack tour if it holds him) */
+export const WALK_SETOFF = "Bonn's this way. Come along."
+/** quest.walk.follow: the QUEST tracker from his set-off through the stops, back to 'Talk to Bonn.' at the handoff (the HUD draws
+ *  the line without 'QUEST: ', as every tracker line) */
+export const WALK_FOLLOW_QUEST = 'Follow Greg.'

@@ -58,6 +58,9 @@ const RECORDER = `(function () {
       // 3 letters, walk 9 N6 'Cou' for the Courser keys): scripts/lib/m510-w9fix.mts reads both
       walk: (function () { var e = document.querySelector('[data-walk-step]'); return e && vis(e) ? e.getAttribute('data-walk-step') + ': ' + (e.innerText || '').replace(/\\s+/g, ' ').trim() : '' })(),
       bagStub: Array.prototype.slice.call(document.querySelectorAll('[data-slot]')).filter(function (b) { return vis(b) && !b.querySelector('img') }).map(function (b) { var t = Array.prototype.slice.call(b.querySelectorAll('span')).map(function (x) { return (x.textContent || '').trim() }).filter(function (x) { return /^[A-Za-z][A-Za-z ]{0,2}$/.test(x) }); return t[0] || '' }).filter(Boolean),
+      // M568 + M510 N2 (lark 12-12e, 12-12): the door in reach (its name: the door pill is 'E · {NAME}') and Greg's walk (on + what he said)
+      door: (function () { try { var m = w.__market, k = m && m.reach(); if (!k) return ''; var d = m.doors().filter(function (x) { return x.key === k })[0]; return d ? d.name : '' } catch (e) { return '' } })(),
+      gwalk: w.__gwalk ? { on: !!w.__gwalk.on, said: (w.__gwalk.said || []).map(function (x) { return x.id }) } : null,
       talk: document.querySelector('[data-talk-bubble]') ? { name: txt('[data-talk-name]'), scene: txt('[data-talk-scene]'), bubble: txt('[data-talk-bubble]'), options: all('[data-talk-option]') } : null,
       panels: Array.prototype.slice.call(document.querySelectorAll('[data-panel]')).filter(vis).map(function (e) { return e.getAttribute('data-panel') }),
       overlay: Array.prototype.slice.call(document.querySelectorAll('div')).filter(function (d) { return d.children.length === 0 && /^(Click to play|Tap to start|Loading.*)$/i.test((d.textContent || '').trim()) && vis(d) }).map(function (d) { return d.textContent.trim() }).slice(0, 2)
@@ -432,7 +435,7 @@ log('M523:', m523.length && m523.every(m => m.pass) ? 'PASS' : 'FAIL', JSON.stri
 log('STOP:', stopWhy || 'time box', '| walked:', JSON.stringify(walked), '| walk speed m/game-s:', speedMs.toFixed(2), '| talks:', talks, '| page errors:', errs.length, errs.slice(0, 3))
 log('M515 card:', JSON.stringify(cardLog))
 log('walk 8 Greg walk-along:', JSON.stringify({ gwalk: await GW(), follows, followM: Math.round(followM) }))
-const w9fix = w9fixVerdict(beats as W9Beat[])   // M510 w9fix: N1 dial asked once, N6 keys icon, N7 door line gone in talks
+const w9fix = w9fixVerdict(beats as W9Beat[])   // M510 w9fix: N1 dial asked once, N6 keys icon, N7 door line gone in talks; 12-12e: M568 door pill, N2 follow quest + set-off
 for (const v of w9fix) log(`W9FIX ${v.id} ${v.pass === null ? 'NOT MEASURED' : v.pass ? 'PASS' : 'FAIL'}: ${v.why}`)
 writeFileSync(`${out}/beats.json`, JSON.stringify({ beats, errs, walked, speedMs, stopWhy, m523, cardLog, w9fix }, null, 1))
 await br.close()
