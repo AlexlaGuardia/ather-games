@@ -9,7 +9,7 @@ import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { buildKeeper, poseKeeper } from './keeper-figure'
 import { mergeKeeper, disposeMergedKeeper } from './keeper-merge'
 import { gunProp, TWIN_L } from './held-gun-prop'
-import { handsModelOn } from './hand-model'   // BETA M513 s3   // M27 slice 4: a peer's held gun on the right hand; M152 s2: the Twins' left gun on the left
+import { handsModelOn, curlBodyHand, handBoneDeg } from './hand-model'   // BETA M513 s3   // M27 slice 4: a peer's held gun on the right hand; M152 s2: the Twins' left gun on the left
 import type { Look } from './keeper-look'
 import { proportionsFor, type Proportions } from './keeper-proportions'
 import type { SculptWear } from './sculpt-wear'   // BETA M301 s2: the owner's dev skin
@@ -27,7 +27,13 @@ if (typeof window !== 'undefined') (window as unknown as { __keeperClips?: unkno
   all: () => Object.fromEntries(CLIP_PROBE),
   /** play a clip on the local doll for ms (cosmetic only: the doll's pose, nothing in the game) */
   play: (id: ClipId, ms = 1500) => { CLIP_FORCE.set('me', { id, until: performance.now() + ms }) },
+  /** BETA M565 s1: a figure's mitts as they stand: the hand group's turn (rad), the clip's curls, and each joint bone's turn away
+   *  from the bake's pose (deg, off the bone matrices the GPU skins with; null = not a skinned mitt) */
+  hands: (key = 'me') => { const g = HAND_PROBE.get(key); if (!g) return null
+    return Object.fromEntries((['hand-l', 'hand-r'] as const).map(n => { const o = g.getObjectByName(n); return [n, o ? { r: [o.rotation.x, o.rotation.y, o.rotation.z], c: o.userData.clipCurl ?? null, bones: handBoneDeg(o) } : null] })) },
 }
+/** BETA M565 s1: probe key -> the figure's body group (read on demand by __keeperClips.hands) */
+export const HAND_PROBE = new Map<string, THREE.Object3D>()
 /** Seat every mover at rest + the clip's offset, and the whole figure at the root's (re-seated each frame: nothing accumulates). */
 export function applyClipPose(group: THREE.Group, pose: ClipPose) {
   const r = pose.root
@@ -37,6 +43,11 @@ export function applyClipPose(group: THREE.Group, pose: ClipPose) {
     const o = group.getObjectByName(l); if (!o) continue
     const rest = (o.userData.rest ??= o.position.clone()) as THREE.Vector3, q = pose[l].p
     o.position.set(rest.x + q[0], rest.y + q[1], rest.z + q[2])
+    if (l === 'hand-l' || l === 'hand-r') {   // BETA M565 s1: a hand key's turn (about the mitt's centre) + finger curls
+      const r = pose[l].r, c = pose[l].c
+      o.rotation.set(r[0], r[1], r[2])
+      if (curlBodyHand(o, c)) o.userData.clipCurl = c
+    }
   }
 }
 
@@ -57,10 +68,11 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
   probe?: string }) {
   // M154 follow-up: merged after sizing (keeper-merge.ts), so the dials still drive everything and a new look / shape re-merges
   const grip = !!gun && handsModelOn()   // BETA M513 s3: a held gun closes the modelled right mitt round it
-  const bodyNear = useMemo(() => mergeKeeper(sculpt ? buildKeeper(look, shape ?? proportionsFor(look), grip ? { sculpt, grip } : { sculpt }) : grip ? buildKeeper(look, shape ?? proportionsFor(look), { grip }) : shape ? buildKeeper(look, shape) : buildKeeper(look)), [look, shape, sculpt, grip])
+  // M565 s1: handRig = skinned mitts, so the clips' hand keys turn + curl them per frame
+  const bodyNear = useMemo(() => mergeKeeper(buildKeeper(look, shape ?? proportionsFor(look), { ...(sculpt ? { sculpt } : {}), ...(grip ? { grip } : {}), handRig: true })), [look, shape, sculpt, grip])
   const body = bodyNear
   // M302: the owner's FAR body (his baked FAR pieces), shown instead of the near one beyond FAR_M from the camera (one figure, two LODs)
-  const farBody = useMemo(() => (sculpt?.far ? mergeKeeper(buildKeeper(look, shape ?? proportionsFor(look), { sculpt: sculpt.far })) : null), [look, shape, sculpt])
+  const farBody = useMemo(() => (sculpt?.far ? mergeKeeper(buildKeeper(look, shape ?? proportionsFor(look), { sculpt: sculpt.far, handRig: true })) : null), [look, shape, sculpt])
   useEffect(() => () => { if (farBody) { disposeMergedKeeper(farBody.group); farBody.group.clear() } }, [farBody])
   const lod = useRef<{ far: boolean; dist: number }>({ far: false, dist: 0 })
   useEffect(() => {   // M301 s2: which pieces the local keeper wears, for the checks (null = the shape's own torso)
@@ -97,6 +109,7 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
   const t = useRef(0)
   const player = useRef(newPlayer()), pose = useRef(restPose()), scratch = useRef(restPose())   // M295
   useEffect(() => () => { if (probe) CLIP_PROBE.delete(probe) }, [probe])
+  useEffect(() => { if (!probe) return; HAND_PROBE.set(probe, bodyNear.group); return () => { HAND_PROBE.delete(probe) } }, [probe, bodyNear])   // M565 s1
   useEffect(() => () => { disposeMergedKeeper(body.group); body.group.clear() }, [body])   // merged geometry is the figure's own; materials are shared
   const wp = useRef(new THREE.Vector3()), handR = useRef(new THREE.Vector3())   // handR: the scratch d.handR is written into (never a new one in the frame)
   useFrame((st, dt) => {

@@ -265,7 +265,7 @@ export function curledPose(base: HandPose, c: Curls): HandPose {
 export const curlsZero = (c: Curls) => !c.index && !c.middle && !c.flipper && !c.thumb
 
 /** The posed hand baked in `frame`, UNCACHED (the caller owns the geometries: dispose them when replaced). */
-export function bakeHandPose(pose: HandPose, frame: THREE.Matrix4): BakedHand {
+export function bakeHandPose(pose: HandPose, frame: THREE.Matrix4, skin = false): BakedHand {
   const rig = buildHandRig(); poseHandRig(rig, pose)
   const flip = frame.determinant() < 0
   const parts: Record<HandPart | 'ring', THREE.BufferGeometry[]> = { glove: [], stitch: [], cuff: [], cord: [], gem: [], ring: [] }
@@ -275,6 +275,7 @@ export function bakeHandPose(pose: HandPose, frame: THREE.Matrix4): BakedHand {
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(frame, m.matrixWorld))
     if (flip) g = flipWinding(g)
     g.deleteAttribute('uv')
+    if (skin) skinRigid(g, Math.max(0, HAND_SKIN_BONES.indexOf(m.parent!.name as typeof HAND_SKIN_BONES[number])))   // M565 s1
     parts[m.userData.part as HandPart | 'ring'].push(g)
   })
   const out = {} as BakedHand; let tris = 0
@@ -288,6 +289,74 @@ export function bakeHandPose(pose: HandPose, frame: THREE.Matrix4): BakedHand {
   rig.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose() })
   return out
 }
+
+// ── M565 s1 (Alex 12-12: "more sliders per key ... the hands specifically, so i can update the running animations to our new
+//    hands"): A BODY MITT THE CLIPS POSE PER FRAME. The keeper's hand is baked ONCE (as before) but each vertex keeps the joint
+//    it rode on (skinIndex, weight 1: the segments are rigid), and keeper-merge turns the hand mover's merged meshes into
+//    SkinnedMeshes over 9 bones (palm + the 8 joints). A clip's finger curls then re-seat 9 bone matrices on a joint-only rig
+//    (curledPose -> poseHandRig -> bone = rel * frame * joint): no geometry rebake, the same 2 draws per hand as the merged mitt.
+//    Curls are -1 open .. 0 as modelled (the bake's own pose) .. +1 closed, the M562 convention (curledPose).
+export const HAND_SKIN_BONES = ['hand-model', ...DIGITS.flatMap(d => HAND_BONES[d])] as const
+function skinRigid(g: THREE.BufferGeometry, bone: number) {
+  const n = g.attributes.position.count, idx = new Uint16Array(n * 4), w = new Float32Array(n * 4)
+  for (let i = 0; i < n; i++) { idx[i * 4] = bone; w[i * 4] = 1 }
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(w, 4))
+}
+/** bakeHand with per-vertex joint indices (cached apart from the plain bake) */
+export function bakeHandSkinned(poseId: HandPoseId, frame: THREE.Matrix4, key: string): BakedHand {
+  const k = `skin|${poseId}|${key}`, hit = BAKES.get(k); if (hit) return hit
+  const out = bakeHandPose(HAND_POSES[poseId], frame, true)
+  BAKES.set(k, out); return out
+}
+/** what bodyHand leaves on a skinnable hand group (userData.handBake), for keeper-merge to rig it */
+export interface HandBake { frame: THREE.Matrix4; base: HandPoseId }
+/** a skinned mitt's live state (the hand group's userData.handSkin) */
+export interface HandSkin { rig: HandRig; bones: THREE.Bone[]; bind: THREE.Matrix4[]; relF: THREE.Matrix4; base: HandPose; c: [number, number, number, number]; skel: THREE.Skeleton }
+export type Curl4 = [number, number, number, number]
+function seatHandBones(s: HandSkin, pose: HandPose) {
+  poseHandRig(s.rig, pose)
+  HAND_SKIN_BONES.forEach((n, i) => { const b = s.bones[i]; b.matrix.multiplyMatrices(s.relF, i ? s.rig.joints[n].matrixWorld : s.rig.root.matrixWorld); b.matrixWorldNeedsUpdate = true })
+}
+/** keeper-merge: a merged hand geometry (it carries skinIndex) -> a SkinnedMesh on the hand group `own`; `rel` = the parts' own
+ *  transform in the group (put()'s scale + tilt). The bones are made once per group (both meshes, toon + ink, share them). */
+export function skinHandMesh(own: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, rel: THREE.Matrix4): THREE.SkinnedMesh {
+  let s = own.userData.handSkin as HandSkin | undefined
+  if (!s) {
+    const hb = own.userData.handBake as HandBake
+    const rig = buildHandRig(); rig.root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose() })   // the joints only
+    const bones = HAND_SKIN_BONES.map(n => { const b = new THREE.Bone(); b.name = `${own.name}:${n}`; b.matrixAutoUpdate = false; own.add(b); return b })
+    s = { rig, bones, bind: [], relF: rel.clone().multiply(hb.frame), base: HAND_POSES[hb.base], c: [0, 0, 0, 0], skel: null as unknown as THREE.Skeleton }
+    seatHandBones(s, s.base); s.bind = bones.map(b => b.matrix.clone())
+    own.updateMatrixWorld(true)
+    s.skel = new THREE.Skeleton(bones)   // inverses from the bones as built = the bake's own pose
+    own.userData.handSkin = s
+  }
+  const m = new THREE.SkinnedMesh(geo, mat); own.add(m); m.updateMatrixWorld(true); m.bind(s.skel, m.matrixWorld)
+  m.computeBoundingSphere(); if (m.boundingSphere) m.boundingSphere.radius *= 1.6   // room for the fingers to open
+  return m
+}
+/** Seat a skinned mitt's fingers: c = [index, middle, ring + pinky, thumb], -1 open .. 0 the bake's pose .. +1 closed. Cheap when
+ *  nothing changed (the last curls are kept); false = not a skinned mitt (the oval, or a figure built without handRig). */
+export function curlBodyHand(own: THREE.Object3D, c: readonly number[]): boolean {
+  const s = own.userData.handSkin as HandSkin | undefined; if (!s) return false
+  if (s.c[0] === c[0] && s.c[1] === c[1] && s.c[2] === c[2] && s.c[3] === c[3]) return true
+  for (let i = 0; i < 4; i++) s.c[i] = c[i]
+  const k: Curls = { index: c[0], middle: c[1], flipper: c[2], thumb: c[3] }
+  seatHandBones(s, curlsZero(k) ? s.base : curledPose(s.base, k))
+  return true
+}
+const DQ = new THREE.Quaternion(), DM = new THREE.Matrix4(), DV = new THREE.Vector3(), DS = new THREE.Vector3()
+/** the checks' reading: each bone's turn away from the bake's pose (deg), off the bone matrices the GPU skins with */
+export function handBoneDeg(own: THREE.Object3D): Record<string, number> | null {
+  const s = own.userData.handSkin as HandSkin | undefined; if (!s) return null
+  const out: Record<string, number> = {}
+  HAND_SKIN_BONES.forEach((n, i) => {
+    DM.copy(s.bind[i]).invert().premultiply(s.bones[i].matrix).decompose(DV, DQ, DS)
+    out[n] = Math.round(THREE.MathUtils.radToDeg(2 * Math.acos(Math.min(1, Math.abs(DQ.w)))) * 10) / 10
+  })
+  return out
+}
+
 function flipWinding(g: THREE.BufferGeometry): THREE.BufferGeometry {
   if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()])
   const a = g.index!.array as ArrayLike<number> & { [i: number]: number }

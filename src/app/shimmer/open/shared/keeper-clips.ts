@@ -18,8 +18,11 @@ export const CLIP_IDS = ['idle', 'walk', 'run', 'jump', 'fall', 'cast', 'hit', '
 export type ClipId = typeof CLIP_IDS[number]
 type V3 = [number, number, number]
 
-/** one key: `t` = 0..1 through the clip; `p` = position offset (m), `r` = rotation (rad, root only reads it), `s` = root y scale */
-export interface LimbKey { t: number; p?: V3; r?: V3; s?: number }
+type C4 = [number, number, number, number]
+/** one key: `t` = 0..1 through the clip; `p` = position offset (m), `r` = rotation (rad: the root's, and since M565 s1 a hand's: the
+ *  mitt turned about its own centre, x / y / z = flip / turn / roll), `s` = root y scale, `c` = M565 s1 a HAND's finger curls
+ *  [index, middle, ring + pinky, thumb], -1 open .. 0 as modelled .. +1 closed (hand-model curledPose). Missing = 0 (old clips). */
+export interface LimbKey { t: number; p?: V3; r?: V3; s?: number; c?: C4 }
 /** `dur` = seconds per cycle at rate 1; `loop` false = a one-shot that holds its last key */
 export interface KeeperClip { dur: number; loop: boolean; tracks: Partial<Record<ClipLimb, LimbKey[]>> }
 
@@ -124,9 +127,9 @@ export const PLACEHOLDER_CLIPS: Record<ClipId, KeeperClip> = JSON.parse(JSON.str
 Object.assign(KEEPER_CLIPS, savedKeeperClips(SAVED_CLIPS as Record<string, unknown>))
 
 /** A limb's sampled offset. Missing fields = rest (0 offset, scale 1). */
-export interface LimbPose { p: V3; r: V3; s: number }
+export interface LimbPose { p: V3; r: V3; s: number; c: C4 }
 export type ClipPose = Record<ClipLimb, LimbPose>
-const zero = (): LimbPose => ({ p: [0, 0, 0], r: [0, 0, 0], s: 1 })
+const zero = (): LimbPose => ({ p: [0, 0, 0], r: [0, 0, 0], s: 1, c: [0, 0, 0, 0] })
 export const restPose = (): ClipPose => Object.fromEntries(CLIP_LIMBS.map(l => [l, zero()])) as ClipPose
 
 const ease = (u: number) => u * u * (3 - 2 * u)   // smoothstep between keys: placeholder motion without corners
@@ -140,13 +143,14 @@ function sampleTrack(keys: LimbKey[], u: number, out: LimbPose) {
     out.r[j] = (a.r?.[j] ?? 0) + ((b.r?.[j] ?? 0) - (a.r?.[j] ?? 0)) * w
   }
   out.s = (a.s ?? 1) + ((b.s ?? 1) - (a.s ?? 1)) * w
+  for (let j = 0; j < 4; j++) out.c[j] = (a.c?.[j] ?? 0) + ((b.c?.[j] ?? 0) - (a.c?.[j] ?? 0)) * w   // M565 s1
 }
 
 /** A clip at `time` seconds into it (already scaled by rate). A loop wraps; a one-shot holds its last key. */
 export function sampleClip(clip: KeeperClip, time: number, out: ClipPose = restPose()): ClipPose {
   const raw = clip.dur > 0 ? time / clip.dur : 1
   const u = clip.loop ? raw - Math.floor(raw) : Math.min(1, Math.max(0, raw))
-  for (const l of CLIP_LIMBS) { const o = out[l]; o.p[0] = o.p[1] = o.p[2] = 0; o.r[0] = o.r[1] = o.r[2] = 0; o.s = 1; const k = clip.tracks[l]; if (k) sampleTrack(k, u, o) }
+  for (const l of CLIP_LIMBS) { const o = out[l]; o.p[0] = o.p[1] = o.p[2] = 0; o.r[0] = o.r[1] = o.r[2] = 0; o.s = 1; o.c[0] = o.c[1] = o.c[2] = o.c[3] = 0; const k = clip.tracks[l]; if (k) sampleTrack(k, u, o) }
   return out
 }
 
@@ -156,6 +160,7 @@ export function blendPose(a: ClipPose, b: ClipPose, w: number): ClipPose {
     const x = a[l], y = b[l]
     for (let j = 0; j < 3; j++) { x.p[j] += (y.p[j] - x.p[j]) * w; x.r[j] += (y.r[j] - x.r[j]) * w }
     x.s += (y.s - x.s) * w
+    for (let j = 0; j < 4; j++) x.c[j] += (y.c[j] - x.c[j]) * w
   }
   return a
 }
@@ -176,7 +181,7 @@ export function stepPlayer(pl: ClipPlayer, want: ClipId, rate: number, dt: numbe
   else pl.prev = null
   return out
 }
-function copyPose(from: ClipPose, to: ClipPose) { for (const l of CLIP_LIMBS) { const a = from[l], b = to[l]; for (let j = 0; j < 3; j++) { b.p[j] = a.p[j]; b.r[j] = a.r[j] } b.s = a.s } }
+function copyPose(from: ClipPose, to: ClipPose) { for (const l of CLIP_LIMBS) { const a = from[l], b = to[l]; for (let j = 0; j < 3; j++) { b.p[j] = a.p[j]; b.r[j] = a.r[j] } b.s = a.s; for (let j = 0; j < 4; j++) b.c[j] = a.c[j] } }
 
 // ── which clip ────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** how long a hit shows after the keeper took damage (s) */

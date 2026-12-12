@@ -7,6 +7,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { KeeperBody } from './keeper-figure'
+import { skinHandMesh, type HandSkin } from './hand-model'   // BETA M565 s1
 
 /** the parts that move on their own (poseKeeper): each keeps its own merged meshes so its motion is untouched */
 export const KEEPER_MOVERS = ['head', 'hand-l', 'hand-r', 'foot-l', 'foot-r'] as const
@@ -35,6 +36,7 @@ function bake(mesh: THREE.Mesh, rel: THREE.Matrix4, color: THREE.Color): THREE.B
   let g = src.index ? src.toNonIndexed() : src.clone()
   const out = new THREE.BufferGeometry()
   out.setAttribute('position', g.attributes.position.clone())
+  if (g.attributes.skinIndex) { out.setAttribute('skinIndex', g.attributes.skinIndex.clone()); out.setAttribute('skinWeight', g.attributes.skinWeight.clone()) }   // M565 s1: a skinned mitt's joints
   if (g.attributes.normal) out.setAttribute('normal', g.attributes.normal.clone())
   else out.computeVertexNormals()
   g = out
@@ -58,7 +60,7 @@ export function mergeKeeper(k: KeeperBody): KeeperBody {
   const movers = new Set<THREE.Object3D>(KEEPER_MOVERS.map(n => root.getObjectByName(n)).filter((o): o is THREE.Object3D => !!o && o.parent === root))
   const owner = (o: THREE.Object3D) => { for (let p: THREE.Object3D | null = o; p && p !== root; p = p.parent) if (movers.has(p)) return p; return root }
   // bucket every mergeable mesh by (owner, material kind), in build order (so ties draw in the order they were built)
-  const buckets = new Map<THREE.Object3D, Map<string, { mat: Mat; parts: THREE.BufferGeometry[] }>>()
+  const buckets = new Map<THREE.Object3D, Map<string, { mat: Mat; parts: THREE.BufferGeometry[]; rel?: THREE.Matrix4 }>>()
   const done: THREE.Mesh[] = []
   root.traverse(o => {
     const mesh = o as THREE.Mesh
@@ -68,14 +70,21 @@ export function mergeKeeper(k: KeeperBody): KeeperBody {
     INV.copy(own.matrixWorld).invert(); M.multiplyMatrices(INV, mesh.matrixWorld)
     let byKind = buckets.get(own); if (!byKind) buckets.set(own, byKind = new Map())
     let b = byKind.get(vc.key); if (!b) byKind.set(vc.key, b = { mat: vc.mat, parts: [] })
-    b.parts.push(bake(mesh, M, src.color)); done.push(mesh)
+    const part = bake(mesh, M, src.color)
+    if (part.attributes.skinIndex) b.rel ??= M.clone()   // M565 s1: the mitt's parts all sit at put()'s one scale + tilt
+    b.parts.push(part); done.push(mesh)
   })
   for (const mesh of done) mesh.parent?.remove(mesh)
   for (const [own, byKind] of buckets) for (const b of byKind.values()) {
+    const skin = b.parts.some(p => p.attributes.skinIndex)
+    if (skin) for (const p of b.parts) if (!p.attributes.skinIndex) {   // M565 s1: anything else on a skinned mitt rides the palm (bone 0)
+      const n = p.attributes.position.count, w = new Float32Array(n * 4); for (let i = 0; i < n; i++) w[i * 4] = 1
+      p.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(n * 4), 4)); p.setAttribute('skinWeight', new THREE.Float32BufferAttribute(w, 4))
+    }
     const geo = mergeGeometries(b.parts, false); for (const p of b.parts) p.dispose()
     if (!geo) continue
-    const m = new THREE.Mesh(geo, b.mat); m.name = 'merged'; m.userData.merged = true
-    own.add(m)
+    const m = skin && b.rel && own.userData.handBake ? skinHandMesh(own, geo, b.mat, b.rel) : new THREE.Mesh(geo, b.mat); m.name = 'merged'; m.userData.merged = true
+    if (!m.parent) own.add(m)
   }
   root.userData.mergedKeeper = true
   return k
@@ -83,7 +92,7 @@ export function mergeKeeper(k: KeeperBody): KeeperBody {
 
 /** free the merged geometries (each figure owns its own; the materials are shared caches) */
 export function disposeMergedKeeper(group: THREE.Object3D) {
-  group.traverse(o => { if (o.userData.merged) (o as THREE.Mesh).geometry.dispose() })
+  group.traverse(o => { if (o.userData.merged) (o as THREE.Mesh).geometry.dispose(); (o.userData.handSkin as HandSkin | undefined)?.skel.dispose() })   // M565 s1: a skinned mitt's bones
   ;(group.userData.skeleton as THREE.Skeleton | undefined)?.dispose()   // M299 s2: a skinned one (figure-skin skinMergedKeeper)
 }
 

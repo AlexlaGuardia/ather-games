@@ -22,11 +22,13 @@ import { OpenHands, type OpenHandsApi } from '../../../open/shared/open-hands'
 import { EYE_STAND } from '../../../open/shared/locomotion'
 import { Timeline, type AnimClock, type KeySel } from './timeline'
 import { clipKey, clipU, cleanClip, MAX_P, MAX_R, fromKeeperClip, keyAt, sampleTrack, setKey, deleteKey, sealLoop, isLoopEnd, customNameError, customNames, newCustomClip, type AnimClip } from '../../../open/shared/anim-clips'
-import { CLIP_IDS, CLIP_LIMBS, KEEPER_CLIPS, restPose } from '../../../open/shared/keeper-clips'
+import { CLIP_IDS, CLIP_LIMBS, KEEPER_CLIPS, restPose, type LimbKey } from '../../../open/shared/keeper-clips'
 import { buildKeeper } from '../../../open/shared/keeper-figure'
 import { mergeKeeper, disposeMergedKeeper } from '../../../open/shared/keeper-merge'
 import { applyClipPose } from '../../../open/shared/keeper-figure-view'
 import { DEFAULT_LOOK } from '../../../open/shared/keeper-look'
+import { proportionsFor } from '../../../open/shared/keeper-proportions'
+import { rotWord } from '../../../open/shared/fp-hands-pose'   // M565 s1: a hand's turn sliders are labelled by what they do
 
 type V3 = [number, number, number]
 type RigRow = { rig: string; url: string }
@@ -50,7 +52,7 @@ function ClockDriver({ clock, clip }: { clock: React.MutableRefObject<AnimClock>
 
 // ── the Keeper ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 function KeeperRig({ clock, clip, fp }: { clock: React.RefObject<AnimClock>; clip: React.RefObject<AnimClip>; fp: React.MutableRefObject<FpEye> }) {
-  const body = useMemo(() => mergeKeeper(buildKeeper(DEFAULT_LOOK)), [])
+  const body = useMemo(() => mergeKeeper(buildKeeper(DEFAULT_LOOK, proportionsFor(DEFAULT_LOOK), { handRig: true })), [])   // M565 s1: skinned mitts (the hand keys curl them)
   // M296 s3: the FIRST-PERSON panel is the game's: the eye at EYE_STAND over the feet, level, along the keeper's facing (+Z here), and
   // the keeper's own doll hidden from it (the game draws the doll only in third person; first person shows the gloves, below).
   // (s1 put the eye on the ANIMATED head + 16 cm forward, pitched 0.35 rad down: it bobbed with every head key and looked at the chest.)
@@ -126,14 +128,20 @@ function FpGloves({ onFp }: { onFp: React.MutableRefObject<((cam: THREE.Perspect
 }
 
 // ── the pose sliders ────────────────────────────────────────────────────────────────────────────────────────────────────
-type Chan = { id: string; label: string; f: 'p' | 'r' | 's'; j: number; min: number; max: number; step: number }
+type Chan = { id: string; label: string; f: 'p' | 'r' | 's' | 'c'; j: number; min: number; max: number; step: number }
 const P = (lim: number): Chan[] => [0, 1, 2].map(j => ({ id: `p${j}`, label: `move ${'xyz'[j]}`, f: 'p', j, min: -lim, max: lim, step: 0.005 }))
 const R = (lim: number): Chan[] => [0, 1, 2].map(j => ({ id: `r${j}`, label: `turn ${'xyz'[j]}`, f: 'r', j, min: -lim, max: lim, step: 0.01 }))
 function channels(rig: string, track: string): Chan[] {
   if (rig !== 'keeper') return [...R(Math.PI), ...P(1.5)]
   if (track === 'root') return [...P(1.5), ...R(Math.PI), { id: 's', label: 'squash', f: 's', j: 0, min: 0.5, max: 1.5, step: 0.005 }]
-  return P(1.5)   // the floating limbs move; only the root turns (keeper-clips: r is read on the root)
+  if (HANDS.has(track)) return [...P(1.5), ...R(Math.PI), ...CURL]   // M565 s1: a mitt also turns about its centre and curls its fingers
+  return P(1.5)   // the head + feet only move (keeper-clips: r is read on the root and the hands)
 }
+const HANDS = new Set(['hand-l', 'hand-r'])
+/** M565 s1: the mitt's finger curls (hand-model curledPose: - open, 0 as modelled, + closed), the hands tuner's words */
+const CURL: Chan[] = ['index', 'middle', 'ring + pinky', 'thumb'].map((label, j) => ({ id: `c${j}`, label, f: 'c', j, min: -1, max: 1, step: 0.01 }))
+/** a hand key's turn slider, labelled by what it does to the mitt as the key stands (fp-hands-pose rotWord, as the hands tuner) */
+const chanLabel = (ch: Chan, track: string, r: readonly number[]) => ch.f === 'r' && HANDS.has(track) ? rotWord(r[0], r[1], r[2], 'xyz'[ch.j] as 'x' | 'y' | 'z') : ch.label
 
 export default function AnimEditor() {
   const [rigs, setRigs] = useState<RigRow[]>([])
@@ -184,13 +192,16 @@ export default function AnimEditor() {
   const u = clipU(clip, clock.current.t)
   const ki = keyAt(clip, track, u)
   const cur = sampleTrack(clip.tracks[track], u)
-  const keyHere = () => { const k = ki >= 0 ? clip.tracks[track][ki] : null; return { t: k ? k.t : Math.round(u * 120) / 120, p: [...cur.p] as V3, r: [...cur.r] as V3, s: cur.s } }
+  const keyHere = () => { const k = ki >= 0 ? clip.tracks[track][ki] : null; return { t: k ? k.t : Math.round(u * 120) / 120, p: [...cur.p] as V3, r: [...cur.r] as V3, s: cur.s, c: [...(cur.c ?? [0, 0, 0, 0])] as [number, number, number, number] } }
   const setChan = (ch: Chan, v: number) => {
     clock.current.playing = false
     const k = keyHere()
-    if (ch.f === 's') k.s = v; else k[ch.f][ch.j] = v
-    if (rig === 'keeper' && track !== 'root') { const kk: { t: number; p: V3 } = { t: k.t, p: k.p }; setClip(setKey(clipRef.current, track, kk)) }
-    else setClip(setKey(clipRef.current, track, k))
+    if (ch.f === 's') k.s = v; else if (ch.f === 'c') k.c[ch.j] = v; else k[ch.f][ch.j] = v
+    if (rig === 'keeper' && HANDS.has(track)) {   // M565 s1: a hand key keeps its turn + curls (only when set: an old key stays p-only)
+      const kk: LimbKey = { t: k.t, p: k.p }; if (k.r.some(x => x)) kk.r = k.r; if (k.c.some(x => x)) kk.c = k.c
+      setClip(setKey(clipRef.current, track, kk))
+    } else if (rig === 'keeper' && track !== 'root') { const kk: { t: number; p: V3 } = { t: k.t, p: k.p }; setClip(setKey(clipRef.current, track, kk)) }
+    else { const { c: _c, ...rest } = k; void _c; setClip(setKey(clipRef.current, track, rest)) }
     placeClock(k.t)
   }
   /** M296 s3: put the playhead on a key's time; a loop's end key (= the start key) keeps the playhead at the END, never wraps it to 0 */
@@ -303,16 +314,16 @@ export default function AnimEditor() {
         {rig !== 'keeper' && <select data-pick="track" value={track} style={sel} onChange={e => { setTrack(e.target.value); setKsel(null) }}>{tracks.map(t => <option key={t} value={t}>{t}</option>)}</select>}
         <p style={{ margin: '4px 0', color: '#8b8598', lineHeight: 1.4 }}>{ki >= 0 ? 'Editing the key at the playhead.' : 'No key here: moving a slider adds one.'}</p>
         {track && channels(rig, track).map(ch => {
-          const v = ch.f === 's' ? cur.s : cur[ch.f][ch.j]
+          const v = ch.f === 's' ? cur.s : ch.f === 'c' ? cur.c?.[ch.j] ?? 0 : cur[ch.f][ch.j]
           return <label key={ch.id} style={{ display: 'grid', gridTemplateColumns: '58px 1fr 60px', gap: 6, alignItems: 'center', marginTop: 3 }}>
-            <span style={{ color: '#b5afc2' }}>{ch.label}</span>
+            <span data-label={ch.id} style={{ color: '#b5afc2' }}>{chanLabel(ch, track, cur.r)}</span>
             <input type="range" data-chan={ch.id} min={ch.min} max={ch.max} step={ch.step} value={v} onChange={e => setChan(ch, Number(e.target.value))} />
             <input type="number" data-num={ch.id} step={ch.step} value={Number(v.toFixed(3))} style={{ width: 60, background: '#1b1826', color: '#d8d3e4', border: '1px solid #38344a', fontSize: 11 }}
-              onChange={e => { const n = Number(e.target.value); if (e.target.value !== '' && Number.isFinite(n)) setChan(ch, ch.f === 's' ? Math.min(3, Math.max(0.2, n)) : ch.f === 'p' ? Math.min(MAX_P, Math.max(-MAX_P, n)) : Math.min(MAX_R, Math.max(-MAX_R, n))) }} />
+              onChange={e => { const n = Number(e.target.value); if (e.target.value !== '' && Number.isFinite(n)) setChan(ch, ch.f === 's' ? Math.min(3, Math.max(0.2, n)) : ch.f === 'c' ? Math.min(1, Math.max(-1, n)) : ch.f === 'p' ? Math.min(MAX_P, Math.max(-MAX_P, n)) : Math.min(MAX_R, Math.max(-MAX_R, n))) }} />
           </label>
         })}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-          <button data-act="add-key" style={chip} onClick={() => { clock.current.playing = false; const k = keyHere(); setClip(setKey(clipRef.current, track, k)); placeClock(k.t) }}>Add key</button>
+          <button data-act="add-key" style={chip} onClick={() => { clock.current.playing = false; const { c, ...k0 } = keyHere(), k: LimbKey = HANDS.has(track) && c.some(x => x) ? { ...k0, c } : k0; setClip(setKey(clipRef.current, track, k)); placeClock(k.t) }}>Add key</button>
           <button data-act="del-key" style={{ ...chip, opacity: ksel || ki >= 0 ? 1 : 0.4 }} onClick={() => { const s = ksel ?? (ki >= 0 ? { track, i: ki } : null); if (s) { setClip(deleteKey(clipRef.current, s.track, s.i)); setKsel(null) } }}>Delete key</button>
         </div>
         <div style={h}>Save</div>

@@ -55,6 +55,8 @@ export function cleanKey(v: unknown): LimbKey | null {
   const k: LimbKey = { t: r4(t) }
   const p = v3(o.p, MAX_P), r = v3(o.r, MAX_R), s = num(o.s, 0.2, 3)
   if (p) k.p = p; if (r) k.r = r; if (s !== null) k.s = r4(s)
+  // M565 s1: a hand key's finger curls [index, middle, ring + pinky, thumb], -1 open .. +1 closed (all four, or none)
+  if (Array.isArray(o.c) && o.c.length === 4) { const c = o.c.map(x => num(x, -1, 1)); if (c.every(x => x !== null)) k.c = (c as number[]).map(r4) as [number, number, number, number] }
   return k
 }
 /** any input -> a whole clip (keys sorted by t, one key per t, bad keys dropped) */
@@ -108,11 +110,11 @@ export const deleteKey = (c: AnimClip, track: string, i: number): AnimClip => wi
 export const keyAt = (c: AnimClip, track: string, t: number, eps = 0.004) => (c.tracks[track] ?? []).findIndex(k => Math.abs(k.t - t) <= eps)
 
 // ── playback ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-export interface TrackPose { p: V3; r: V3; s: number }
+export interface TrackPose { p: V3; r: V3; s: number; /** M565 s1: a hand's finger curls (filled when the out has it) */ c?: [number, number, number, number] }
 const ease = (u: number) => u * u * (3 - 2 * u)   // the same smoothstep keeper-clips plays with, so the editor shows what the game plays
 /** one track at u (0..1 of the clip) */
-export function sampleTrack(keys: LimbKey[] | undefined, u: number, out: TrackPose = { p: [0, 0, 0], r: [0, 0, 0], s: 1 }): TrackPose {
-  out.p[0] = out.p[1] = out.p[2] = 0; out.r[0] = out.r[1] = out.r[2] = 0; out.s = 1
+export function sampleTrack(keys: LimbKey[] | undefined, u: number, out: TrackPose = { p: [0, 0, 0], r: [0, 0, 0], s: 1, c: [0, 0, 0, 0] }): TrackPose {
+  out.p[0] = out.p[1] = out.p[2] = 0; out.r[0] = out.r[1] = out.r[2] = 0; out.s = 1; if (out.c) out.c[0] = out.c[1] = out.c[2] = out.c[3] = 0
   if (!keys?.length) return out
   let i = 0; while (i < keys.length - 1 && keys[i + 1].t <= u) i++
   const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)]
@@ -122,6 +124,7 @@ export function sampleTrack(keys: LimbKey[] | undefined, u: number, out: TrackPo
     out.r[j] = (a.r?.[j] ?? 0) + ((b.r?.[j] ?? 0) - (a.r?.[j] ?? 0)) * w
   }
   out.s = (a.s ?? 1) + ((b.s ?? 1) - (a.s ?? 1)) * w
+  if (out.c) for (let j = 0; j < 4; j++) out.c[j] = (a.c?.[j] ?? 0) + ((b.c?.[j] ?? 0) - (a.c?.[j] ?? 0)) * w
   return out
 }
 /** seconds into the clip -> u (a loop wraps; a one-shot holds its ends) */
