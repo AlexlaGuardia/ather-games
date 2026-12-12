@@ -59,7 +59,7 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
 }
 // ── M562 s3: per tab, only that tab's groups; a slider keeps the tab; the rinstick grip exactly once ──
 // Alex's rule as the spec (12-12): (1) where the hands sit in that action, then (2) what only that action has
-const WANT: Record<string, string[]> = { rest: ['rest', 'fingers'], run: ['run', 'stride'], jump: ['jump'], cast: ['cast'], hold: ['hold', 'item', 'fingers'], hidden: [], 'actions:rinstick.cast': ['rod', 'fingers'], 'actions:melee.swing': ['fingers'] }
+const WANT: Record<string, string[]> = { rest: ['rest', 'fingers'], run: ['run', 'stride'], jump: ['jump'], cast: ['cast'], hold: ['hold', 'item', 'fingers'], hidden: [], 'actions:rinstick.cast': ['rod', 'grip', 'fingers'], 'actions:melee.swing': ['fingers'] }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const setRange = (el: any, v: number) => el.evaluate((inp: HTMLInputElement, v: number) => {
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!; set.call(inp, String(v)); inp.dispatchEvent(new Event('input', { bubbles: true }))

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { ORDER } from './open-hands'
-import { FP, FP_DEFAULTS, loadFpTune, setFpTune, ROD_LEGACY_KEY, type FpTune } from './fp-hands-pose'
+import { FP, FP_DEFAULTS, fpGrip, loadFpTune, setFpTune, ROD_LEGACY_KEY, type FpTune } from './fp-hands-pose'
 
 /** THE GRIP (Alex 11-22: "the rinnstick and the hand can be moved independently.. which makes it hard to get it right"): where the
  *  rod sits IN the mitt, set in the hands tuner (Rinnstick, and Actions › Grip), so every pose after only moves the hand and the rod
@@ -27,7 +27,12 @@ export function loadRodGrip(): void { loadFpTune() }
 export function setRodGrip(patch: Partial<RodGrip>): void {
   setFpTune(Object.fromEntries(ROD_KEYS.filter(k => typeof patch[k] === 'number' && Number.isFinite(patch[k])).map(k => [ROD_FP[k], patch[k]])) as Partial<FpTune>)
 }
-export function resetRodGrip(): void { try { localStorage.removeItem(ROD_LEGACY_KEY) } catch { /* */ } setRodGrip({ ...ROD_DEFAULTS }) }
+export function resetRodGrip(): void {
+  try { localStorage.removeItem(ROD_LEGACY_KEY) } catch { /* */ }
+  setRodGrip({ ...ROD_DEFAULTS })
+  // M562 s4: and the fingers round it (GRIP_CURL_*), which live with the grip in the tuner
+  setFpTune({ GRIP_CURL_INDEX: FP_DEFAULTS.GRIP_CURL_INDEX, GRIP_CURL_MIDDLE: FP_DEFAULTS.GRIP_CURL_MIDDLE, GRIP_CURL_FLIPPER: FP_DEFAULTS.GRIP_CURL_FLIPPER, GRIP_CURL_THUMB: FP_DEFAULTS.GRIP_CURL_THUMB })
+}
 const live = { tip: null as THREE.Object3D | null }
 
 /** the rod tip's world position into `out`, from the transforms as they stand NOW (the hands were posed this frame) */
@@ -51,10 +56,11 @@ export function HeldRod() {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#9a8160', roughness: 0.8, transparent: true, opacity: 1 }), [])
   useEffect(() => {
     loadRodGrip()
+    fpGrip.rod++   // M562 s4: the right mitt closes round the rod (GRIP_CURL_*) while it is drawn
     const t = tip.current; live.tip = t
     // probe for checks (reading only): the tip's world position, or null when no rod is in a visible mitt
     ;(window as unknown as { __heldRod?: unknown }).__heldRod = { tip: () => { const v = new THREE.Vector3(); return heldRodTip(v) ? { x: v.x, y: v.y, z: v.z } : null } }
-    return () => { if (live.tip === t) live.tip = null; mat.dispose() }
+    return () => { fpGrip.rod = Math.max(0, fpGrip.rod - 1); if (live.tip === t) live.tip = null; mat.dispose() }
   }, [mat])
   return (
     <group ref={grip} position={[ROD.x, ROD.y, ROD.z]} rotation={[ROD.tilt, ROD.turn, ROD.roll]}>

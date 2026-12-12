@@ -44,7 +44,7 @@ const ATTITUDE: Partial<Record<GroupId, () => { e: [number, number, number]; par
   rod: () => ({ e: [FP.ROD_TILT, FP.ROD_TURN, FP.ROD_ROLL], parent: ROD_KEY0() }),
 }
 const knobLabel = (g: GroupId, n: Knob) => { const at = n.rot && ATTITUDE[g]?.(); return at ? rotWord(at.e[0], at.e[1], at.e[2], n.rot!, at.parent) : n.label }
-type GroupId = 'rest' | 'fingers' | 'run' | 'stride' | 'jump' | 'cast' | 'hold' | 'item' | 'rod'
+type GroupId = 'rest' | 'fingers' | 'run' | 'stride' | 'jump' | 'cast' | 'hold' | 'item' | 'rod' | 'grip'
 const GROUPS: Record<GroupId, { title: string; note: string; knobs: Knob[] }> = {
   rest: { title: 'Rest', note: 'both hands, mirrored', knobs: [
     { k: 'X', label: 'apart', min: 0.05, max: 0.5, step: 0.005 },
@@ -107,6 +107,13 @@ const GROUPS: Record<GroupId, { title: string; note: string; knobs: Knob[] }> = 
     { k: 'ROD_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01, rot: 'z' },
     { k: 'ROD_LEN', label: 'length', min: 0.2, max: 0.8, step: 0.005 },
   ] },
+  // M562 s4 (Alex 12-12: the curls "only when gripping"): the right mitt's fingers round the rod; the Fingers set stays the open hand
+  grip: { title: 'Grip fingers', note: 'the right mitt round the rod; - open · + closed', knobs: [
+    { k: 'GRIP_CURL_INDEX', label: 'index', min: -1, max: 1, step: 0.01 },
+    { k: 'GRIP_CURL_MIDDLE', label: 'middle', min: -1, max: 1, step: 0.01 },
+    { k: 'GRIP_CURL_FLIPPER', label: 'ring + pinky', min: -1, max: 1, step: 0.01 },
+    { k: 'GRIP_CURL_THUMB', label: 'thumb', min: -1, max: 1, step: 0.01 },
+  ] },
 }
 /** M562 s3 (Alex 12-12: "the sliders displayed should be 1. a default set of sliders to control the hands in that tabs action..
  *  2. a set of sliders specific to that action/tab"): per tab, (1) PLACE = where the hands sit in that action, (2) OWN = what
@@ -119,7 +126,7 @@ const TAB_GROUPS: Record<Preview, { place: GroupId[]; own: GroupId[] }> = {
   cast: { place: ['cast'], own: [] },
   hold: { place: ['hold'], own: ['item', 'fingers'] },
   hidden: { place: [], own: [] },
-  actions: { place: [], own: ['rod', 'fingers'] },
+  actions: { place: [], own: ['rod', 'grip', 'fingers'] },
 }
 /** M562 s4: ONE label column width for every slider row (was 72 px on the Actions key rows, 92 px elsewhere) */
 const LABEL_COL = 92
@@ -362,7 +369,7 @@ function ActionsPanel({ clock, onTune }: { clock: React.RefObject<Clock>; onTune
       {/* M562 s3 (2): what only this action has. The rinstick grip is the ONE copy of the rod's sliders (M82 11-22 Grip + the s2
           ROD_* keys were two views onto the same numbers); it shows for a rinstick action only. The fingers close round it. */}
       <span data-set="own" style={setHead}>This action only</span>
-      {TAB_GROUPS.actions.own.filter(g => g !== 'rod' || a.item === 'rinstick').map(g => <TuneGroup key={g} id={g} onChange={() => { bump(n => n + 1); onTune() }} />)}
+      {TAB_GROUPS.actions.own.filter(g => (g !== 'rod' && g !== 'grip') || a.item === 'rinstick').map(g => <TuneGroup key={g} id={g} onChange={() => { bump(n => n + 1); onTune() }} />)}
       {a.item === 'rinstick' && <button style={chip} data-act="grip-reset" onClick={() => { resetRodGrip(); bump(n => n + 1); onTune() }}>Reset grip</button>}
     </section>
   )

@@ -21,7 +21,7 @@ import { OPT } from './keeper-look'
 import { useEffect, useImperativeHandle, useMemo, useRef, forwardRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { useThree } from '@react-three/fiber'
-import { newFpState, stepFpHands, loadFpTune, FP, fpLive, type FpInput, type HandPose } from './fp-hands-pose'
+import { newFpState, stepFpHands, loadFpTune, FP, fpLive, fpGrip, type FpInput, type HandPose } from './fp-hands-pose'
 import { loadActions } from './fp-actions'
 import { useMoveFx } from './move-fx-view'
 import { handsModelOn, bakeHand, bakeHandPose, curledPose, curlsZero, HAND_POSES, fpFrame, noteHand, HAND_COLORS, leatherOf, FP_LEATHER_GLOW, RING_COLOR, type HandPoseId } from './hand-model'   // BETA M513 s2   // M292: a cast's saved Move Workbench look, from the glove
@@ -69,13 +69,17 @@ export function buildHand(side: 1 | -1, seatMat: THREE.MeshStandardMaterial | nu
   return g
 }
 
-/** M562 s2: the tune's finger curls (FP CURL_*), as one string, so a change is cheap to spot every frame */
-export const fpCurlSig = () => `${FP.CURL_INDEX}|${FP.CURL_MIDDLE}|${FP.CURL_FLIPPER}|${FP.CURL_THUMB}`
+/** M562 s4 (Alex 12-12 "only when gripping"): the curls a mitt wears now: the RIGHT one round the rinstick takes the grip set */
+export const fpCurls = (side: 1 | -1) => side === 1 && fpGrip.rod > 0
+  ? { index: FP.GRIP_CURL_INDEX, middle: FP.GRIP_CURL_MIDDLE, flipper: FP.GRIP_CURL_FLIPPER, thumb: FP.GRIP_CURL_THUMB }
+  : { index: FP.CURL_INDEX, middle: FP.CURL_MIDDLE, flipper: FP.CURL_FLIPPER, thumb: FP.CURL_THUMB }
+/** the curls as one string, so a change is cheap to spot every frame */
+const curlSigOf = (side: 1 | -1) => { const c = fpCurls(side); return `${c.index}|${c.middle}|${c.flipper}|${c.thumb}` }
 /** M562 s2: re-bake a modelled first-person hand (buildHand) with the tune's finger curls. All zero = the cached rest bake, the
  *  hand exactly as before; otherwise an own bake, whose geometries are disposed when the next one replaces them. */
 export function curlHand(g: THREE.Object3D) {
   const side = g.userData.fpSide as 1 | -1 | undefined; if (!side) return
-  const c = { index: FP.CURL_INDEX, middle: FP.CURL_MIDDLE, flipper: FP.CURL_FLIPPER, thumb: FP.CURL_THUMB }
+  const c = fpCurls(side)
   const frame = fpFrame(side, FP_MODEL_SIZE), own = !curlsZero(c)
   const h = own ? bakeHandPose(curledPose(HAND_POSES.rest, c), frame) : bakeHand('rest', frame, `fp${side}`)
   for (const o of g.children) {
@@ -111,7 +115,7 @@ export const OpenHands = forwardRef<OpenHandsApi, { held?: ReactNode }>(function
   useEffect(() => {
     (window as unknown as { __fpHands?: unknown }).__fpHands = () => { let c = ''; rig.R.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (!c && m?.userData?.mitten) c = '#' + m.color.getHexString() }); return c }
   }, [rig])
-  const st = useRef(newFpState()), curlSig = useRef('0|0|0|0')   // buildHand bakes the rest hand: curls all zero, whatever FP holds yet
+  const st = useRef(newFpState()), curlSig = useRef({ R: '0|0|0|0', L: '0|0|0|0' })   // buildHand bakes the rest hand: curls all zero, whatever FP holds yet
   const place = (o: THREE.Group, p: HandPose) => { o.position.set(p.x, p.y, p.z); o.quaternion.set(p.q[0], p.q[1], p.q[2], p.q[3]);   /* 11-21: the orientation, slerped (fp-hands-pose HandPose.q) */ o.scale.setScalar(FP.SCALE) }
   useImperativeHandle(ref, () => ({
     step: (i, dt) => {
@@ -124,7 +128,10 @@ export const OpenHands = forwardRef<OpenHandsApi, { held?: ReactNode }>(function
       // Now a hidden rig is not drawn; coming back still rises from below (s.low eases 1 -> 0).
       rig.root.visible = !i.hidden
       place(rig.R, R); place(rig.L, L)
-      const cs = fpCurlSig(); if (cs !== curlSig.current) { curlSig.current = cs; curlHand(rig.R); curlHand(rig.L) }   // M562 s2: a finger slider (or a loaded tune) moved
+      // M562 s2: a finger slider (or a loaded tune) moved; s4: or the rinstick came into / left the right mitt (its grip curls)
+      const sR = curlSigOf(1), sL = curlSigOf(-1)
+      if (sR !== curlSig.current.R) { curlSig.current.R = sR; curlHand(rig.R) }
+      if (sL !== curlSig.current.L) { curlSig.current.L = sL; curlHand(rig.L) }
     },
     right: out => { rig.R.updateWorldMatrix(true, false); return rig.R.getWorldPosition(out) },
     seat: lit => { seatMat.emissiveIntensity = 0.3 + 1.6 * Math.max(lit, gemGlow(performance.now() / 1000)); seatMat.emissive.set(gemTalk() ? GEM_TALK_COLOR : C.seat) },   // M521: teal-white while Morel speaks

@@ -6,7 +6,8 @@
 // hand holds still); the fingers sit there too, and moving them no longer jumps to Rest: the tab must stay Actions.
 //   OWNER_KEY=... npx tsx scripts/m562-s2-rod-fingers-check.mts [--url https://ather.games] [--out docs/looks/m562-s2-2026-12-11]
 import puppeteer from 'puppeteer-core'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+const T12 = JSON.parse(readFileSync('docs/handoff/hands-tune-2026-12-12.json', 'utf8')) as Record<string, number>   // M562 s4: Alex's shipped 12-12 tune
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m562-s2-2026-12-11')
 mkdirSync(out, { recursive: true })
@@ -43,9 +44,10 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
   await p.evaluate(() => { localStorage.removeItem('open:hands-tune.v1'); localStorage.removeItem('open:rod-grip.v1') })
   await open()
   const vals0 = JSON.parse(await p.$eval('[data-values]', el => el.textContent ?? '{}'))
-  check(`${w}: fresh = today's look (11-22 grip, fingers 0)`, vals0.ROD_X === 0.01 && vals0.ROD_Y === -0.01 && vals0.ROD_Z === 0.02 && vals0.ROD_TILT === 0.12 && vals0.ROD_LEN === 0.46
-    && [vals0.CURL_INDEX, vals0.CURL_MIDDLE, vals0.CURL_FLIPPER, vals0.CURL_THUMB].every(v => v === 0) && vals0.X === 0.345, JSON.stringify(vals0).slice(0, 80))
-  const sels = ['X', 'Y', 'Z', 'TILT', 'TURN', 'ROLL', 'LEN'].map(k => `[data-knob="ROD_${k}"]`).concat(['INDEX', 'MIDDLE', 'FLIPPER', 'THUMB'].map(k => `[data-knob="CURL_${k}"]`))
+  // M562 s4: the shipped look moved to Alex's 12-12 tune (rod re-seated; his curls = the GRIP set, the open CURL_* stay 0)
+  check(`${w}: fresh = the shipped look (12-12 grip, grip fingers his, open fingers 0)`, ['X', 'Y', 'Z', 'TILT', 'TURN', 'ROLL', 'LEN'].every(k => Math.abs(vals0[`ROD_${k}`] - T12[`ROD_${k}`]) < 1e-9)
+    && ['INDEX', 'MIDDLE', 'FLIPPER', 'THUMB'].every(k => vals0[`GRIP_CURL_${k}`] === T12[`CURL_${k}`] && vals0[`CURL_${k}`] === 0) && vals0.X === 0.345, JSON.stringify(vals0).slice(0, 80))
+  const sels = ['X', 'Y', 'Z', 'TILT', 'TURN', 'ROLL', 'LEN'].map(k => `[data-knob="ROD_${k}"]`).concat(['INDEX', 'MIDDLE', 'FLIPPER', 'THUMB'].map(k => `[data-knob="GRIP_CURL_${k}"]`), ['INDEX', 'MIDDLE', 'FLIPPER', 'THUMB'].map(k => `[data-knob="CURL_${k}"]`))
   const vis = await Promise.all(sels.map(visible))
   check(`${w}: every rinnstick + finger slider is on screen and clickable`, vis.every(Boolean), sels.filter((_, i) => !vis[i]).join(' '))
   const h0 = await settled(), t0 = await tip(), r0 = await reach()
@@ -53,19 +55,23 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
   const h1 = await settled(), t1 = await tip()
   check(`${w}: the rinnstick sliders move the rod on its own (the hand stays)`, d(t0, t1) > 0.05 && d(h0, h1) < 1e-3, `tip ${d(t0, t1).toFixed(3)} m, hand ${d(h0, h1).toFixed(4)} m`)
   await p.screenshot({ path: `${out}/rod-moved-${w}.jpg`, type: 'jpeg', quality: 82 })
+  // M562 s4: round the rod the right mitt wears the GRIP fingers (closed by default): the open-hand Fingers set does not move it
   for (const k of ['INDEX', 'MIDDLE', 'FLIPPER']) await setRange(`[data-knob="CURL_${k}"]`, 0.8)
-  await setRange('[data-knob="CURL_THUMB"]', 0.6); await sleep(600)
+  await sleep(600); const rOpenSet = await reach()
+  check(`${w}: the open-hand Fingers set leaves the gripping mitt alone`, Math.abs(rOpenSet - r0) < 1e-3, `reach ${r0.toFixed(3)} -> ${rOpenSet.toFixed(3)} m`)
+  for (const k of ['INDEX', 'MIDDLE', 'FLIPPER']) await setRange(`[data-knob="GRIP_CURL_${k}"]`, -0.5)
+  await setRange('[data-knob="GRIP_CURL_THUMB"]', 0.6); await sleep(600)
   const tabNow = await p.evaluate(() => document.querySelector('[data-tab]')?.getAttribute('data-tab'))
   check(`${w}: the finger sliders keep the tab (Actions)`, tabNow === 'actions' && !!(await p.$('[data-knob="ROD_TILT"]')), `tab ${tabNow}`)
   const h2 = await settled(), r1 = await reach(), t2 = await tip()
-  check(`${w}: the finger sliders close the fingers (the hand stays)`, r1 < r0 - 0.03 && d(h1, h2) < 1e-3, `reach ${r0.toFixed(3)} -> ${r1.toFixed(3)} m, hand ${d(h1, h2).toFixed(4)} m`)
+  check(`${w}: the grip finger sliders open the gripping fingers (the hand stays)`, r1 > r0 + 0.03 && d(h1, h2) < 1e-3, `reach ${r0.toFixed(3)} -> ${r1.toFixed(3)} m, hand ${d(h1, h2).toFixed(4)} m`)
   await p.screenshot({ path: `${out}/rod-fingers-${w}.jpg`, type: 'jpeg', quality: 82 })
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('open:hands-tune.v1') ?? 'null'))
-  check(`${w}: saved into the one tune JSON`, Math.abs(saved?.ROD_Z - 0.16) < 0.003 && Math.abs(saved?.ROD_TILT - 0.9) < 0.01 && Math.abs(saved?.CURL_INDEX - 0.8) < 0.006 && saved?.X === 0.345, JSON.stringify(saved).slice(0, 120))
+  check(`${w}: saved into the one tune JSON`, Math.abs(saved?.ROD_Z - 0.16) < 0.003 && Math.abs(saved?.ROD_TILT - 0.9) < 0.01 && Math.abs(saved?.GRIP_CURL_INDEX + 0.5) < 0.006 && Math.abs(saved?.CURL_INDEX - 0.8) < 0.006 && saved?.X === 0.345, JSON.stringify(saved).slice(0, 120))
   await open()
   const h3 = await settled(), t3 = await tip(), r3 = await reach()
-  const z = await p.$eval('[data-knob="ROD_Z"]', el => Number((el as HTMLInputElement).value)), ci = await p.$eval('[data-knob="CURL_INDEX"]', el => Number((el as HTMLInputElement).value))
-  check(`${w}: reload keeps the values (sliders, rod, fingers)`, Math.abs(z - 0.16) < 0.003 && Math.abs(ci - 0.8) < 0.006 && d(t2, t3) < 2e-3 && Math.abs(r3 - r1) < 1e-3 && d(h2, h3) < 1e-3, `ROD_Z ${z}, CURL_INDEX ${ci}, tip ${d(t2, t3).toFixed(4)}, reach ${r3.toFixed(3)}`)
+  const z = await p.$eval('[data-knob="ROD_Z"]', el => Number((el as HTMLInputElement).value)), ci = await p.$eval('[data-knob="GRIP_CURL_INDEX"]', el => Number((el as HTMLInputElement).value))
+  check(`${w}: reload keeps the values (sliders, rod, fingers)`, Math.abs(z - 0.16) < 0.003 && Math.abs(ci + 0.5) < 0.006 && d(t2, t3) < 2e-3 && Math.abs(r3 - r1) < 1e-3 && d(h2, h3) < 1e-3, `ROD_Z ${z}, GRIP_CURL_INDEX ${ci}, tip ${d(t2, t3).toFixed(4)}, reach ${r3.toFixed(3)}`)
   await p.evaluate(() => { localStorage.removeItem('open:hands-tune.v1') })
 }
 check('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '))

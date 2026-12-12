@@ -98,6 +98,9 @@ export interface FpTune {
   ROD_X: number; ROD_Y: number; ROD_Z: number; ROD_TILT: number; ROD_TURN: number; ROD_ROLL: number; ROD_LEN: number
   /** M562 s2: each digit open (-1, flat) .. as modelled (0) .. closed (+1, the grip pose's curl); both mitts (hand-model curledPose) */
   CURL_INDEX: number; CURL_MIDDLE: number; CURL_FLIPPER: number; CURL_THUMB: number
+  /** M562 s4 (Alex 12-12: the finger curls "only when gripping"): the RIGHT mitt's curls while it holds the rinstick (fpGrip.rod);
+   *  every other pose (and the left mitt always) keeps CURL_* */
+  GRIP_CURL_INDEX: number; GRIP_CURL_MIDDLE: number; GRIP_CURL_FLIPPER: number; GRIP_CURL_THUMB: number
 }
 // ★ ALEX'S TUNE (11-17, from /shimmer/dev/hands "Copy values"): these ARE the shipped hands. Change them in the tuner, not here.
 export const FP_DEFAULTS: Readonly<FpTune> = {
@@ -125,8 +128,10 @@ export const FP_DEFAULTS: Readonly<FpTune> = {
   ITEM_SPIN: 0.25,          // radians a second about screen-up (the voxel rig's turn)
   ITEM_BOB: 0.016,         // metres of slow bob
   // M562 s2 (Alex 12-11 eve): the rinnstick + the fingers in the tuner. These defaults ARE today's look (the 11-22 grip, the modelled rest hand)
-  ROD_X: 0.01, ROD_Y: -0.01, ROD_Z: 0.02, ROD_TILT: 0.12, ROD_TURN: 0, ROD_ROLL: 0, ROD_LEN: 0.46,
-  CURL_INDEX: 0, CURL_MIDDLE: 0, CURL_FLIPPER: 0, CURL_THUMB: 0,
+  // Alex 12-12 (docs/handoff/hands-tune-2026-12-12.json): the rinnstick re-seated in the mitt, longer; his finger curls are the GRIP set
+  ROD_X: 0.066, ROD_Y: -0.014, ROD_Z: -0.03, ROD_TILT: -0.081592653589793, ROD_TURN: 0.138407346410207, ROD_ROLL: 1.13840734641021, ROD_LEN: 0.64,
+  CURL_INDEX: 0, CURL_MIDDLE: 0, CURL_FLIPPER: 0, CURL_THUMB: 0,   // open (as modelled) at Rest / Run / Jump / Cast / Hold
+  GRIP_CURL_INDEX: 1, GRIP_CURL_MIDDLE: 0.89, GRIP_CURL_FLIPPER: 0.84, GRIP_CURL_THUMB: 0.45,   // closed round the rod (Alex 12-12 "only when gripping")
 }
 /** LIVE numbers: the defaults, overwritten by this browser's tune (loadFpTune). Read every frame, so a slider moves the hands. */
 export const FP = {
@@ -165,6 +170,8 @@ const rest = (side: 1 | -1): HandPose => ({ x: side * FP.X, y: FP.REST_Y, z: FP.
 export const newFpState = (): FpState => ({ phase: 0, run: 0, air: 0, low: 0, wasAir: false, landAt: -Infinity, chop: 0, hold: 0, R: rest(1), L: rest(-1) })
 /** How far the right mitt has turned to present (0..1), written each step by the rig; the held item grows in with it. */
 export const fpLive = { hold: 0 }
+/** M562 s4: is the rinstick in the right mitt right now (held-rod.tsx counts its mounts)? Then that mitt takes the GRIP_CURL_* set. */
+export const fpGrip = { rod: 0 }
 
 /** Advance the state by dt seconds and return the two hands (R = right/glove, L = left/bracelet). */
 export function stepFpHands(s: FpState, i: FpInput, dt: number): { R: HandPose; L: HandPose } {

@@ -42,6 +42,24 @@ await p.evaluate(() => { localStorage.removeItem('open:hands-tune.v1'); localSto
 await open()
 const clk = await installGameClock(p)
 
+// ── (k, l) a fresh browser = Alex's 12-12 tune; his curls only round the rod ──
+const T12 = JSON.parse(readFileSync('docs/handoff/hands-tune-2026-12-12.json', 'utf8')) as Record<string, number>
+const v12 = JSON.parse(await p.$eval('[data-values]', el => el.textContent ?? '{}')) as Record<string, number>
+const bad12 = Object.entries(T12).filter(([k, v]) => k.startsWith('CURL_') ? !(v12[k] === 0 && v12[`GRIP_${k}`] === v) : Math.abs(v12[k] - v) > 1e-9).map(([k]) => k)
+check('(k) fresh browser = Alex 12-12 tune (his curls as the GRIP set, open curls 0)', bad12.length === 0, bad12.join(',') || `${Object.keys(T12).length} keys`)
+const reachR = () => p.evaluate(() => (window as any).__openHands.reach()) as Promise<number>
+await click('[data-preview="rest"]'); await waitGameSeconds(clk, 1.5)
+const rRest = await reachR()
+await p.screenshot({ path: `${out}/rest-open.jpg`, type: 'jpeg', quality: 80 })
+await click('[data-preview="actions"]'); await p.waitForSelector('[data-actions]'); await click('[data-action="rinstick.cast"]'); await click('[data-key="0"]')
+await p.waitForFunction(() => !!(window as any).__heldRod?.tip?.(), { timeout: 30000 }); await waitGameSeconds(clk, 1.5)
+const rRod = await reachR()
+await p.$eval('[data-group="grip"]', el => el.scrollIntoView({ block: 'center' })).catch(() => {}); await sleep(200)
+await p.screenshot({ path: `${out}/rod-grip.jpg`, type: 'jpeg', quality: 80 })
+await click('[data-action="melee.swing"]'); await waitGameSeconds(clk, 1.5)
+const rMelee = await reachR()
+check('(l) open hand at Rest, closed round the rod in a rinstick action, open again off it', rRod < rRest - 0.03 && Math.abs(rMelee - rRest) < 1e-3, `reach rest ${rRest.toFixed(3)} rod ${rRod.toFixed(3)} melee ${rMelee.toFixed(3)} m`)
+
 // ── (a) Reset to defaults: in-page confirm ──
 await click('[data-preview="rest"]'); await sleep(300)
 const x0 = await p.$eval('[data-knob="X"]', el => Number((el as HTMLInputElement).value))
