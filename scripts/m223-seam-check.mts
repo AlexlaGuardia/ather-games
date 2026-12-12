@@ -97,7 +97,11 @@ try {
   ok(labels.includes('Venium seam') && labels.includes('Eurleen seam'), `1a. the Nodes brush offers the seams (${labels.join(' / ')})`)
   const before = Object.keys(await o.evaluate(() => (window as W).__terrain.nodeCells())).length
   for (const [k, s] of [['venium', spots[0]], ['eurleen', spots[1]]] as const) {
-    await o.$eval(`[data-testid="nodes-${k}"]`, b => { b.scrollIntoView({ block: 'center' }); (b as HTMLElement).click() }); await o.waitForSelector('[data-testid="nodes-d4"]', { timeout: 30000 }); await o.click('[data-testid="nodes-d4"]'); await sleep(300)   // M446 s48: wait for the Thickness row (the v2 editor re-renders slower on the edesk; a 300 ms sleep missed it)
+    await o.$eval(`[data-testid="nodes-${k}"]`, b => { b.scrollIntoView({ block: 'center' }); (b as HTMLElement).click() }); await o.waitForSelector('[data-testid="nodes-d4"]', { timeout: 30000 })   // M446 s48: wait for the Thickness row (the v2 editor re-renders slower on the edesk; a 300 ms sleep missed it)
+    // M446 s49: a mouse click at d4's box landed on the side panel's 'Draft saved' button (probe: elementFromPoint = BUTTON 'Draft saved'),
+    // so the brush kept thickness 2 and painted codes 32/42, which 1b (thickness 4 = 34/44) counted as 0. DOM-click it, then wait until it reads SELECTED.
+    await o.$eval('[data-testid="nodes-d4"]', b => { b.scrollIntoView({ block: 'center' }); (b as HTMLElement).click() })
+    await o.waitForFunction(() => /amber-400/.test(document.querySelector('[data-testid="nodes-d4"]')?.className ?? ''), { timeout: 30000 }); await sleep(300)
     const c = px(TX + s.x, TZ + s.z); await o.mouse.click(c.x, c.y); await sleep(800)
   }
   await o.screenshot({ path: `${out}/a-owner-brush.png` }).catch(() => {})
