@@ -306,8 +306,18 @@ try {
     }
     ok(fOk, 'F: set down on Bonn\'s path facing her')
     ok(/Bonn/.test(await promptTxt()), `F: her E prompt is up ("${await promptTxt()}")`)
+    // pad2 (run 1212-144434: the pill said 'E · Bonn', E opened nothing, bonn-welcome never logged): what E would act on at the press
+    const eDiag = () => p.evaluate(() => { const a = (window as any).__ather, n = a?.near?.(); return JSON.stringify({ near: n ? { kind: n.kind, f: n.f, id: n.id } : null, panel: a?.panel?.() ?? null, focus: document.activeElement?.tagName ?? null, veil: !!document.querySelector('[data-veil="fade"]'), walk: !!document.querySelector('[data-walk]'), prompt: document.querySelector('[data-hud="prompt"]')?.textContent ?? '' }) }) as Promise<string>
+    console.log(`  (F before E: ${await eDiag()}; options up ${await optsUp()})`)
     await p.keyboard.press('e')
-    ok(await poll(async () => !!(await bubble()), 30000), 'F: E at Bonn opens her talk')
+    const fTalk = await poll(async () => !!(await bubble()), 30000)
+    if (!fTalk) console.log(`  (F after E, no talk: ${await eDiag()}; options up ${await optsUp()}; said ${JSON.stringify((await GW()).said)})`)
+    ok(fTalk, 'F: E at Bonn opens her talk')
+    // pad2 (hub 12-12: 'Bonn hidden'): the figure in 1212-144434's f was Bonn herself from behind (her talk never opened, so she never
+    // turned). In a talk she turns to the keeper (M229 npc-face, ~1-2 game s); the shot waits for that, on GAME time (1-3 fps edesk)
+    if (fTalk) { const fc = await waitFor(clk, async () => { const f = await p.evaluate(() => (window as any).__npcFace?.['friend:bonn'] ?? null) as { err: number } | null; return !!f && f.err < 20 }, { gameS: 6, capRealS: 120 })
+      const f = await p.evaluate(() => (window as any).__npcFace?.['friend:bonn'] ?? null) as { err: number } | null
+      ok(fc.ok, `F: Bonn turns to face the keeper in her welcome (${f ? f.err.toFixed(0) : '?'} deg off, < 20)`) }
     const allF = await p.evaluate(() => ((window as any).__gwalk?.said ?? []).map((x: any) => x.id)) as string[]
     ok(allF.filter(x => x === 'bonn-welcome').length === 1 && allF.filter(x => x === 'walk-handoff').length === 1, `F: her welcome, his handoff not repeated (${JSON.stringify(allF)})`)
     const welcome = (await bubble()) ?? ''
