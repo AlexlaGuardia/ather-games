@@ -1,0 +1,177 @@
+# M575 awakened forms: one line each (for the starter-awakened pick)
+
+Generated from docs/looks/m575-roster-2026-12-12/manifest.json (sprites-M575roster 2026-12-12). Line = the SIGNED
+Seen line (CANON/game/shimmer-lines-batch-2026-12-04d.md) where one exists (#001-040); otherwise [ledger] = the stage-3
+Grimoire ledger note (internal art note, not player text). Face: docs/looks/m575-roster-2026-12-12/faces/<key>.webp.
+
+## Mana
+
+- **Vulnarok** (Vulnara · Champion): A tall, upright, muscled spirit of violet crystal with gold rune-marks on shoulder and forearm, a gold blaze on its chest, and four gold-lit copies of itself standing behind.
+- **Vulnalys** (Vulnara · Virtuoso): A big, heavy spirit of violet crystal with a brow gem and a bright gold throat-ruff, violet spiral sigils hanging in the air beside its head.
+- **Vulnavex** (Vulnara · Ace): A lean spirit of violet crystal with a brow gem and a gold throat-ruff, whole gold copies of itself running behind in the space it just crossed.
+- **Vulnamyr** (Vulnara · Enigma): A spirit of violet crystal under a gold crown-halo, gold chevron marks down its legs and shoulders, and eight separate crystal tails.
+- **Luminok** (Luminel · Champion): A winged spirit of living light with violet eyes and a radiant gold ringed disc on its belly.
+- **Lumilys** (Luminel · Virtuoso): A gold-banded winged spirit of light with violet eyes, gold constellations woven around it.
+- **Lumivex** (Luminel · Ace): A winged spirit of light with violet eyes, dashing forward with a long ribbon of gold light behind it.
+- **Elhae** (Luminel · Enigma): A violet-eyed spirit around a blazing gold core, rays of light spreading from it like roots.
+- **Croakgulp** (Croakara · Champion): An enormous, heavy-bellied spirit with lilac eyes and a glowing lure, plates and bowls and bones about it.
+- **Croakalys** (Croakara · Virtuoso): A tall spirit with arms flung wide, a glowing belly, and small motes of light drifting about it.
+- **Croakavis** (Croakara · Ace): A spirit caught mid-leap, a see-through violet copy of itself where it was, a bulb lure on its brow.
+- **Araeth** (Croakara · Enigma): A spirit with a copper pot and three potion bottles hanging from its lure on chains.
+- **Mystowk** (Mystowl · Champion): [ledger] Rerun: wings wide, halo now plain gold circles/dots, no glyphs; violet eyes + brow gem; reads evolved.
+- **Mystowelle** (Mystowl · Virtuoso): [ledger] Perched on branch among blank scrolls, violet eyes + brow gem after edit; reads evolved, pose a bit calm.
+- **Mystowis** (Mystowl · Ace): [ledger] Sleek swept-wing glider, violet eyes + brow gem; gold streaks faint.
+- **Mysteth** (Mystowl · Enigma): [ledger] Pure: eyes down both wings + glowing third-eye gem; strongest of the set.
+- **Aurmerok** (Aurmere · Champion): [ledger] Rerun: circle is plain concentric gold disc, no rune/text.
+- **Aurmelys** (Aurmere · Virtuoso): [ledger] Rings of sound, notes removed by edit; ok.
+- **Aurmevex** (Aurmere · Ace): [ledger] Rerun: violet/gold shell, amber belly, antennae, gold ring; lock palette restored.
+- **Aurhael** (Aurmere · Enigma): [ledger] Rerun: violet/gold palette, antennae restored, crystal crown kept.
+- **Lepaurok** (Lepaura · Champion): [ledger] Upright fighter with glowing gold orbs in its fists, crescent moon on brow; clover and dice removed by edit.
+- **Lepaurelle** (Lepaura · Virtuoso): [ledger] Rerun: coins gone, gold ribbons and moon-glow around a dancing violet hare, crescent moon kept, lock violet. Good.
+- **Lepauris** (Lepaura · Ace): [ledger] Mid-leap with gold sparks; dark indigo body vs lock lavender, brow crescent lost.
+- **Aurun** (Lepaura · Enigma): [ledger] PURE Aurun: sits in a violet crystal crescent moon; mortar and pestle removed by edit (a small gold crescent floats beside it); body greyer than lock.
+- **Lumebrak** (Lumebear · Champion): [ledger] Rerun: lilac-violet bear hulk roaring, big crystal plates bursting from its back with gold light, no barrel left; clear break-out. Good.
+- **Lumebaya** (Lumebear · Virtuoso): [ledger] Rerun: slender upright lilac bear with a stave-petal skirt and gold runes, dancer arms; reads thin and weakly bear-like but a distinct silhouette. Fair.
+- **Lumebis** (Lumebear · Ace): [ledger] Alex 2026-11-28: lock 05. Clean lilac bear running with a gold light streak; no runes; loses the barrel shape on purpose.
+- **Lumun** (Lumebear · Enigma): [ledger] Rerun: hooded sage bear seated in the cracked barrel shell as a robe, moon halo, no galaxy; distinct silhouette, still cute and cocoon-like, evolved bar marginal. Fair.
+- **Aurlok** (Aurlotl · Champion): [ledger] Rerun from lock: violet body and pink gills restored, gold crystal shoulder plates and gold gauntlets, grounded brawler; bigger but still chubby, gold plates edge toward armour. Fa
+- **Aurlysse** (Aurlotl · Virtuoso): [ledger] Rerun: violet, pink gills kept, mid-leap with long lilac veils and tail ribbon; reads as a dancer, only modestly bigger than the lock. Fair.
+- **Aurlis** (Aurlotl · Ace): [ledger] Rerun: violet, glider with swept-back pink-lilac plume tail, horizontal dive; palette fixed, modest size gain. Fair.
+- **Aureth** (Aurlotl · Enigma): [ledger] Alex 2026-11-28: lock 05. Edit from 02: big glassy lilac crystal frills, soft inner glow; no crown, no marks.
+- **Lumarkor** (Lumari · Champion): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Lumarelle** (Lumari · Virtuoso): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Lumaris** (Lumari · Ace): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Sylun** (Lumari · Enigma): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctarok** (Noctara · Champion): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctaralys** (Noctara · Virtuoso): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctavex** (Noctara · Ace): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Aethun** (Noctara · Enigma): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+
+## Storm
+
+- **Vulnarkor** (Vulnarc · Champion): An upright, heavy-armed spirit with claws, steel to ice blue with cream-white shards, a crystal mantle over neck and shoulders, its brush swept up and bolts round its chest.
+- **Vulnarcelle** (Vulnarc · Virtuoso): A steel-and-ice-blue spirit with its head held high inside a round mane of crystal points, bolts running through the mane and a plume raised behind.
+- **Arcvex** (Vulnarc · Ace): A long, low, ice-blue racer with a jagged crystal crest from crown to spine, a bolt-kinked brush, and two see-through copies running beside it.
+- **Vulnarceth** (Vulnarc · Enigma): A steel-blue spirit with huge ears, a full chest ruff, a crest and a curled brush, standing in a storm cloud between two six-sided crystal discs.
+- **Luminthar** (Luminarc · Champion): A broad, armoured spirit of crystal with a fierce grin, thin bolts of lightning around it.
+- **Lumicelle** (Luminarc · Virtuoso): A grown spirit of storm light, conducting a ring of six bright lightning orbs.
+- **Arcet** (Luminarc · Ace): A fierce racer seen side-on, with two same-sized fading copies strung out behind it.
+- **Lumiceth** (Luminarc · Enigma): A spirit with its wings folded round its body like a cloak, a storm-lit core glowing inside.
+- **Croakarkor** (Croakarc · Champion): An armoured, bolt-fisted spirit with bared teeth and a white-cyan bulb lure.
+- **Croakarielle** (Croakarc · Virtuoso): A spirit juggling glowing lightning orbs in an arc.
+- **Arcvik** (Croakarc · Ace): A spirit caught in a long diagonal leap, one jagged bolt running down to the flash where it takes off and lands.
+- **Croakarcun** (Croakarc · Enigma): A spirit with its eyes shut beneath a floating white-cyan ball of lightning, tied to it by one thread of current.
+- **Voltowrak** (Voltowl · Champion): [ledger] Armoured dive with talons out and lightning; evolved; violet brow gem faint.
+- **Voltowaya** (Voltowl · Virtuoso): [ledger] Hub-seat edits x2: bigger, wings spread, but the figure-eight ribbons stay thin. WEAK; Kontext will not thicken them.
+- **Voltwis** (Voltowl · Ace): [ledger] Rerun: lean falcon-like diver in a diagonal spear of cyan lightning; violet gem; cream ground.
+- **Voltoweth** (Voltowl · Enigma): [ledger] Rerun: cyclone eye kept, now soft washes on cream paper, cyan lightning, violet chest/brow gem.
+- **Voltmerkor** (Voltmere · Champion): [ledger] Spiked lightning-crystal shell warden; clearly evolved.
+- **Voltmeraya** (Voltmere · Virtuoso): [ledger] Hub-seat re-transform from the lock: ancient four-flippered turtle, pearly shell, mid-stride; lightning faint. (_05 rejected: upright bipedal pose read as a famous cartoon turtle.)
+- **Voltvis** (Voltmere · Ace): [ledger] Pure: jet-streak with lightning jet; ok.
+- **Voltmeth** (Voltmere · Enigma): [ledger] Carries own storm cloud; strong.
+- **Arclotar** (Arclotl · Champion): [ledger] Broad upright bruiser with lightning-crystal frills and veins, tail fin; good line identity, modest size gain.
+- **Arclelle** (Arclotl · Virtuoso): [ledger] Ribbon dancer on one leg with lightning ribbons; pink frills repainted pale blue.
+- **Arcis** (Arclotl · Ace): [ledger] PURE: curled inside a glowing lightning orb; reads cute, not much bigger than the second form.
+- **Arclun** (Arclotl · Enigma): [ledger] Sleek speeding axolotl with concentric sonic rings behind it; rings read pale cream, not lightning.
+- **Voltbrok** (Voltbear · Champion): [ledger] Seat edit: plates now the bear's own crystal hide, no seams. Lands.
+- **Voltbelle** (Voltbear · Virtuoso): [ledger] Rerun: plump bear with a spiky static-fur ruff and sparks, waving like a performer; a bear again, more evolved than the fluffball, performer cue modest. Fair-good.
+- **Voltik** (Voltbear · Ace): [ledger] PURE: heavy lightning-veined bear mid-stride, splash at foot; evolved, in-line palette, strongest of the row.
+- **Voltbeth** (Voltbear · Enigma): [ledger] Rerun: hushed seated ice-blue bear, eyes half closed, thin lightning thread, rain pool; own quiet motif, not a brawler. Good.
+- **Leparkor** (Leparc · Champion): [ledger] Rerun: bold cyan lightning all around a high-kicking grey-blue hare, violet brow gem. Good.
+- **Leparaya** (Leparc · Virtuoso): [ledger] Flowing crackling dancer, ribbons of pale cyan lightning; good line palette.
+- **Brontis** (Leparc · Ace): [ledger] PURE Brontis: crystal-pointed ears, bursting through a cyan ring; ring is faint but read ok.
+- **Leparceth** (Leparc · Enigma): [ledger] Alex 2026-11-28: lock 07. Meditative, hovering, eyes closed, faint ring; no element prop (Alex: poses and new ideas over solid element props).
+- **Voltarok** (Voltari · Champion): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Voltarelle** (Voltari · Virtuoso): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Fulvex** (Voltari · Ace): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Voltareth** (Voltari · Enigma): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctarkor** (Noctarc · Champion): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctarcelle** (Noctarc · Virtuoso): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Keravis** (Noctarc · Ace): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctarceth** (Noctarc · Enigma): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+
+## Earth
+
+- **Orethar** (Vulnore · Champion): A hulking spirit in stone-and-crystal armour, orange and green, with cracking claws, a snarl, and a small gold gem on its brow.
+- **Vulnoraya** (Vulnore · Virtuoso): A moss-and-amber spirit in a mantle of leaves, a crown of crystal flowers on its head.
+- **Vulnoris** (Vulnore · Ace): A quick moss-and-amber spirit with whole copies of itself bunched at its side.
+- **Vulnorun** (Vulnore · Enigma): A calm moss-and-amber spirit with a small tree growing from its back, flowers on it and vines for legs.
+- **Orebrak** (Luminore · Champion): A heavy, four-legged spirit in armour, with horns, gold plates down its back, a tuft of amber at its tail and brown hide.
+- **Lumoraya** (Luminore · Virtuoso): A two-legged spirit with a big amber frill fanned out behind its head.
+- **Lumorvex** (Luminore · Ace): A beaked, two-legged runner with a swept gold crest, vanes on its arms and a finned tail.
+- **Lumorun** (Luminore · Enigma): A sprawled, four-legged spirit with a long neck hanging low, eyes shut, plates and moss along its back and an amber glow.
+- **Oregrak** (Croakore · Champion): A stone-plated, armoured spirit with its fist slammed into the ground, rings of cracked earth around it, an orange bulb lure.
+- **Croakorelle** (Croakore · Virtuoso): A spirit sitting proud on wet mud, glowing lures worn like long hair.
+- **Croakoris** (Croakore · Ace): An upright spirit with two glowing lures cracked like whips.
+- **Croakormyr** (Croakore · Enigma): A round tangle of glowing-tipped lures with a cheeky face peeking out, little teeth, and four long legs curling at the ends.
+- **Mesathar** (Mesamere · Champion): [ledger] Pure: heavy cracked-stone tank with amber glow; evolved but close to lock pose.
+- **Mesamelle** (Mesamere · Virtuoso): [ledger] Opal iridescent shell; body gets multicolour mottling.
+- **Mesamis** (Mesamere · Ace): [ledger] Charging tortoise, no wheel; gold drifted from lock.
+- **Mesamun** (Mesamere · Enigma): [ledger] Crystal spires on back, buildings removed by edit; strong.
+- **Cragrend** (Cragowl · Champion): [ledger] Rerun: FOUR-LEGGED griffin: owl head+antlers+wings+front talons, heavy lion-like stone-clad hind body on four legs, full Earth palette (_04 = same without wings/antlers).
+- **Cragowenne** (Cragowl · Virtuoso): [ledger] Amber wings dressed in flowers, antlers + moss; evolved.
+- **Cragowvex** (Cragowl · Ace): [ledger] Hub-seat edit: larger, flying low and fast, antlers, dust kicked up. Lands.
+- **Cragowun** (Cragowl · Enigma): [ledger] Hub-seat edits x2: antlers back, ring of grey granite feather-stones; the owl body drifted grey.
+- **Cragkor** (Craglotl · Champion): [ledger] PURE: calm elder axolotl shaping a small clay creature figure beside it, moss on head; crystals missing, clay figure is a small beast shape.
+- **Craglaya** (Craglotl · Virtuoso): [ledger] Mossy hulking squat boulder-brawler, grinning; evolved but cute, fists not raised.
+- **Craglix** (Craglotl · Ace): [ledger] Mud-slider mid-glide with ripple track; lean and fast.
+- **Craglomyr** (Craglotl · Enigma): [ledger] Ancient shell-backed elder with coral-like antlers and amber eyes; strongest evolved read of the row.
+- **Cragmok** (Cragbear · Champion): [ledger] PURE: colossal cracked-stone bear, glowing amber cracks, crystal mountain peak on back, moss; strong break-out read.
+- **Cragbelle** (Cragbear · Virtuoso): [ledger] Seat edit: tree removed, moss + wildflowers on the back. Lands (plain bear read).
+- **Cragbris** (Cragbear · Ace): [ledger] Rolling boulder ball with crystal studs, dust and pebbles; bear identity weak (no ears), ace_02 added ears but lost motion.
+- **Cragbeth** (Cragbear · Enigma): [ledger] PROPOSED motif (sprites propose per ledger): amber geode crystal crest on a shelled back with waterfalls and moss; reads turtle-like, needs Magii motif ruling. Motif judged by Alex
+- **Terrok** (Lepore · Champion): [ledger] PURE Terrok: armoured stone-and-amber bruiser in a crystal burrow ring, moss on armour; strong evolved read, brow gem faint.
+- **Leporelle** (Lepore · Virtuoso): [ledger] Dancer with swirling earth ribbons and floating stones, leaf skirt; evolved, good.
+- **Leporis** (Lepore · Ace): [ledger] Fast leaping racer throwing soil; carrot-drill body fixed to a normal rabbit by edit; moss patch, brow gem lost.
+- **Lepormyr** (Lepore · Enigma): [ledger] Seat edit: ancient elder hare on a root mound, sprigs, brow gem, eyes half closed. Lands.
+- **Geothar** (Obsidari · Champion): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Obsidaya** (Obsidari · Virtuoso): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Obsidis** (Obsidari · Ace): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Obsidmyr** (Obsidari · Enigma): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Petrakor** (Noctore · Champion): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctorelle** (Noctore · Virtuoso): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctoris** (Noctore · Ace): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctormyr** (Noctore · Enigma): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+
+## Water
+
+- **Vulnitar** (Vulnix · Champion): A teal spirit of liquid, bared teeth and a clear cyan brow gem, ringed by a burst of splash.
+- **Marelle** (Vulnix · Virtuoso): An aqua spirit with long drooping ears tipped in mist and a tail of trailing mist.
+- **Vulnisk** (Vulnix · Ace): A teal spirit riding a rolling wave, with three see-through water copies running behind it.
+- **Vulnixeth** (Vulnix · Enigma): An aqua spirit with a single tail, standing in a still pool with water streaming off its body.
+- **Croakrillok** (Croakrill · Champion): [ledger] Croakrillok (m247): hulking fierce adult rearing, water jet from open toothed mouth; faint tail stub at lower left. Fierce, better.
+- **Rillesse** (Croakrill · Virtuoso): [ledger] Rillesse (pure): dances on tiptoe on a lily pad, pink lilies, arm raised, bulb lure. Clean.
+- **Croakrillvex** (Croakrill · Ace): [ledger] Hub-seat riff off frog_current_champion: swimming underwater at speed, lure + spots; a small back fin appeared.
+- **Croakrilleth** (Croakrill · Enigma): [ledger] Croakrilleth: own grey rain cloud overhead with rain, lure restored by edit (bulb hangs a little loose). Lands.
+- **Lumixok** (Luminix · Champion): [ledger] Lumixok (m247): large armoured teal-pearl bruiser roaring in a crashing wave. Strong.
+- **Marisse** (Luminix · Virtuoso): [ledger] Hub-seat edits: fin removed, cream bg, more inner star-points; still softer than ideal.
+- **Lumixis** (Luminix · Ace): [ledger] Hub-seat edit off _08: lean sprinter kept, Luminix round face, big eyes, head fin and glowing belly restored; a tail-fin remains.
+- **Lumixeth** (Luminix · Enigma): [ledger] Lumixeth (m247): taller, many flowing teal/violet jelly tendrils, hushed. Clean.
+- **Tidemok** (Tidemere · Champion): [ledger] Crystal-spiked swimmer; flippers kept; evolved.
+- **Tidessa** (Tidemere · Virtuoso): [ledger] Pure: pearls + coral crown; flippers kept; strong.
+- **Tidemerk** (Tidemere · Ace): [ledger] Rerun: bigger fierce racer on own sheet of water with wake; flippers kept.
+- **Tidemyr** (Tidemere · Enigma): [ledger] Coral island with waterfalls on shell; strong.
+- **Tidowrok** (Tideowl · Champion): [ledger] Rerun: great wings, waves cresting off both wingtips, brow bubble-gem; fierce.
+- **Tidelle** (Tideowl · Virtuoso): [ledger] Approved pose kept, brow bubble-gem added (floats slightly high).
+- **Tidowsk** (Tideowl · Ace): [ledger] Hub-seat edits x2: water spear stays behind her, not around; gem clear. WEAK.
+- **Tidowmyr** (Tideowl · Enigma): [ledger] Hub-seat edit: brow glow brighter, lower body a mist veil; perched on a branch.
+- **Marlothar** (Marlotl · Champion): [ledger] Rerun: teal body, tall spiky fin crest, open roaring mouth, water surging at its feet; clear motif, still axolotl-sized. Good.
+- **Marnami** (Marlotl · Virtuoso): [ledger] Rerun PURE Marnami: big round belly, long heavy body, blunt dragon-like head and dorsal fin, curled tail; unmistakably the water-dragon build, gills mostly lost. Good.
+- **Marlivex** (Marlotl · Ace): [ledger] Glowing see-through look with faint rib bones visible in the belly, frills streaming; good.
+- **Marleth** (Marlotl · Enigma): [ledger] Rerun Marleth: very long trailing gill ribbons streaming like rain; motif reads, long fine threads; pose plain. Fair-good.
+- **Tidebrok** (Tidebear · Champion): [ledger] Ice-spiked frost bruiser with frost breath, armoured crystal plates; fierce, evolved.
+- **Hibernyx** (Tidebear · Virtuoso): [ledger] PURE: Hibernyx, riffed from the locked crystal-bear concept; faithful to the locked look (snowflakes, rainbow).
+- **Tidebvex** (Tidebear · Ace): [ledger] Rerun: big sprinting ice bear with a crystal frost mane and ice spray, bear face clear, motion read; clearly more evolved. Good.
+- **Tidebmyr** (Tidebear · Enigma): [ledger] Rerun: four legs only, ice-crystal crest along the back, calm eyes; fixed the many-legs problem; reads a bit cute, low evolved bar. Fair.
+- **Lepnithar** (Lepnix · Champion): [ledger] Winged war-steed rearing, wings spread, horn, rabbit ears.
+- **Maraya** (Lepnix · Virtuoso): [ledger] Slender dancer on one hoof on still water, eyes closed, wings, rabbit ears.
+- **Lepnivex** (Lepnix · Ace): [ledger] Racer galloping low over water, swept wings, horn, rabbit ears.
+- **Lepnixeth** (Lepnix · Enigma): [ledger] Ancient, still on dark water, glassy wings, rabbit ears.
+- **Tidarok** (Tidari · Champion): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Nimbelle** (Tidari · Virtuoso): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Tidarvex** (Tidari · Ace): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Tidareth** (Tidari · Enigma): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctithar** (Noctix · Champion): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Undelle** (Noctix · Virtuoso): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctivex** (Noctix · Ace): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
+- **Noctixeth** (Noctix · Enigma): [ledger] Seat pick (cool/cute/ugly/tough mix), Alex yay.
