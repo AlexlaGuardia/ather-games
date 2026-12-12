@@ -1,0 +1,15 @@
+{
+  "appId": "games.ather.voranyx",
+  "appName": "Voranyx",
+  "webDir": "www",
+  "server": {
+    "url": "https://ather.games/voranyx?lives=1",
+    "androidScheme": "https",
+    "cleartext": false,
+    "allowNavigation": ["ather.games"]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

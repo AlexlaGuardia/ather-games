@@ -29,3 +29,33 @@ export function stickRead(ox: number, oy: number, x: number, y: number): { headi
 export function touchHudOn(lives: boolean, coarse: boolean, touchSeen: boolean, forced: boolean): boolean {
   return lives && (coarse || touchSeen || forced)
 }
+
+// s6b: the portrait screen FILLS the phone's height (s6a left ~146 px empty under the housing at 390x844). The cabinet
+// is centred, so growing the screen by d moves each gap by d/2: the housing is grown until the gap above it is FILL_GAP
+// (clears the site's ☰ button), never shorter than PORTRAIT_H and never taller than PORTRAIT_MAX x the width.
+export const FILL_GAP = 56      // px kept above (and so below) the housing
+export const PORTRAIT_MAX = 2.2 // h/w cap, a very tall phone keeps a sane screen
+
+/** the screen height (px) that fills the view: viewH = window height, housingH / screenH / screenW = their rects now */
+export function fillScreenH(viewH: number, housingH: number, screenH: number, screenW: number): number {
+  if (!(screenW > 0)) return screenH
+  const want = screenH + (viewH - 2 * FILL_GAP - housingH)
+  return Math.round(Math.max(screenW * PORTRAIT_H, Math.min(screenW * PORTRAIT_MAX, want)))
+}
+
+// s6b: a first-run hint over the stick zone (the stick only appears under a thumb, so nothing else says "drag").
+// SIGNED words (lark 12-12b MAIN 'drag to steer' keep, CANON/game/shimmer-lines-batch-2026-12-12b.md; touch-hud.test reads
+// it). Shown on touch runs until the first real steer (or STEER_HINT_S on screen), then never again on this device.
+export const STEER_HINT_KEY = 'voranyx.hint.steer'
+export const STEER_HINT_TEXT = 'drag to steer' // SIGNED 12-12b
+export const STEER_HINT_S = 8
+
+type Store = Pick<Storage, 'getItem' | 'setItem'>
+/** the hint is still owed on this device */
+export function steerHintDue(s: Store | null): boolean {
+  try { return !!s && s.getItem(STEER_HINT_KEY) !== '1' } catch { return false }
+}
+/** the player has seen (or used) it: never again */
+export function markSteerHint(s: Store | null): void {
+  try { s?.setItem(STEER_HINT_KEY, '1') } catch { /* storage unavailable */ }
+}

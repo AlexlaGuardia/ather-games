@@ -233,11 +233,16 @@ export default function HomeScreen({ acct, onHatch, onDive, onWheel }: {
         {acct.slots.map((l, i) => {
           const P = L.spot[place[i]], ry = P.rx * D.TILT * 0.62, isAwake = l && i === sel
           if (!l) {
+            // s6b: a side cup can sit half off the screen; centre '+ hatch' on the cup's VISIBLE part (was clipped at 390)
+            const bw = px(P.rx * 2), bl = px(P.x) - bw / 2
+            const vl = Math.max(bl, 4), vr = Math.min(bl + bw, size.cw - 4), lw = Math.max(vr - vl, 96)
+            const ll = Math.min(Math.max((vl + vr) / 2 - lw / 2, 4), size.cw - 4 - lw)
+            const inL = ll - bl, inR = bl + bw - (ll + lw)
             return (
               <div key={i} data-vx-slot={i} data-life="" data-spot={place[i]}>
                 <button data-vx-open={i} onClick={() => { setHatching(i); setName(''); setNiche(null); setGear(false) }}
                   className="absolute -translate-x-1/2 hover:brightness-125" style={{ left: px(P.x), top: px(P.y - ry - 6), width: px(P.rx * 2), height: px(ry * 2 + 40), ...lit(px(12)), letterSpacing: px(2) }}>
-                  <span className="absolute left-0 right-0" style={{ bottom: 0 }}>+ {line('voranyx.life.hatch')}</span>
+                  <span data-vx-open-label className="absolute whitespace-nowrap" style={{ bottom: 0, left: inL, right: inR }}>+ {line('voranyx.life.hatch')}</span>
                 </button>
               </div>
             )

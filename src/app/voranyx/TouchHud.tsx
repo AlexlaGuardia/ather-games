@@ -2,8 +2,8 @@
 // M544 s6a: the life game's portrait touch HUD (plan §5) over the screen, behind ?lives=1 on a touch screen.
 // Floating stick on the left 60% (thumb down = centre), 72 px boost bottom-right, Loop chip top-right.
 // The Return chip (bottom-left, from 60 s) stays page.tsx's own row, rendered AFTER this so it sits on top.
-import { useRef, useState } from 'react'
-import { inStickZone, stickRead, STICK_R, BOOST_PX, STICK_FRAC } from './lib/touch-hud'
+import { useEffect, useRef, useState } from 'react'
+import { inStickZone, stickRead, STICK_R, BOOST_PX, STICK_FRAC, steerHintDue, markSteerHint, STEER_HINT_TEXT, STEER_HINT_S } from './lib/touch-hud'
 import { line } from './lib/lines'
 
 type Props = {
@@ -17,6 +17,17 @@ export default function TouchHud({ loopOn, onSteer, onBoost, onLoop }: Props) {
   const zoneRef = useRef<HTMLDivElement>(null)
   const stickRef = useRef<{ id: number; ox: number; oy: number } | null>(null)
   const [knob, setKnob] = useState<{ ox: number; oy: number; kx: number; ky: number } | null>(null)
+  // s6b: the first-run 'drag to steer' hint (signed lark 12-12b): until the first real steer or STEER_HINT_S, once per device
+  const [hint, setHint] = useState(false)
+  const hintRef = useRef(false); hintRef.current = hint
+  useEffect(() => {
+    const ls = (() => { try { return window.localStorage } catch { return null } })()
+    if (!steerHintDue(ls)) return
+    setHint(true)
+    const t = window.setTimeout(() => { markSteerHint(ls); setHint(false) }, STEER_HINT_S * 1000)
+    return () => window.clearTimeout(t)
+  }, [])
+  const hinted = () => { if (!hintRef.current) return; try { markSteerHint(window.localStorage) } catch { /* unavailable */ } setHint(false) }
 
   const local = (e: React.PointerEvent) => {
     const r = (zoneRef.current?.parentElement ?? e.currentTarget).getBoundingClientRect()
@@ -36,7 +47,7 @@ export default function TouchHud({ loopOn, onSteer, onBoost, onLoop }: Props) {
     const { x, y } = local(e)
     const r = stickRead(s.ox, s.oy, x, y)
     setKnob({ ox: s.ox, oy: s.oy, kx: r.kx, ky: r.ky })
-    if (r.heading !== null) onSteer(r.heading)
+    if (r.heading !== null) { onSteer(r.heading); hinted() }
   }
   const up = (e: React.PointerEvent<HTMLDivElement>) => {
     if (stickRef.current?.id !== e.pointerId) return
@@ -55,6 +66,10 @@ export default function TouchHud({ loopOn, onSteer, onBoost, onLoop }: Props) {
             <span data-vx-stick-knob aria-hidden="true" className="pointer-events-none absolute rounded-full bg-[#37e6ff]/55"
               style={{ left: knob.ox + knob.kx - 16, top: knob.oy + knob.ky - 16, width: 32, height: 32, boxShadow: '0 0 12px #37e6ff80' }} />
           </>
+        )}
+        {hint && !knob && (
+          <span data-vx-steer-hint className="pointer-events-none absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-mono text-[12px] text-[#e8feff]/85 bg-[#04040a]/60 border border-[#37e6ff]/30 px-3 py-1 rounded-sm"
+            style={{ textShadow: '0 0 6px #37e6ff' }}>{STEER_HINT_TEXT}</span>
         )}
       </div>
       <button data-vx-loop={loopOn ? 'on' : 'off'} aria-pressed={loopOn} onClick={onLoop}

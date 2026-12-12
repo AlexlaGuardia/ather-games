@@ -73,7 +73,7 @@ import { DailyNo } from '@/lib/arcade/DailyNo'
 import DailyLeaderboard from '../_components/DailyLeaderboard'
 import ArcadeControls from '../_components/ArcadeControls'
 import TouchHud from './TouchHud'
-import { touchHudOn, TOUCH_ZOOM, PORTRAIT_H } from './lib/touch-hud'
+import { touchHudOn, TOUCH_ZOOM, PORTRAIT_H, fillScreenH } from './lib/touch-hud'
 import { fmtScore } from '@/lib/arcade/format'
 
 const ATHER = '#37e6ff'
@@ -157,6 +157,7 @@ export default function VoranyxPage() {
   // M544 s6a: the portrait touch HUD (?lives=1 on a touch screen: coarse pointer, a touch seen, or ?touch=1)
   const [touchUi, setTouchUi] = useState(false)
   const touchUiRef = useRef(false); touchUiRef.current = touchUi
+  const [fillH, setFillH] = useState<number | null>(null) // s6b: the portrait screen's height, grown to fill the phone
   const [lifePeak, setLifePeak] = useState(0) // s3b: the life's peak over every run, so the HUD peak matches the card
   const [card, setCard] = useState<MemorialCard | null>(null)
 
@@ -283,6 +284,22 @@ export default function VoranyxPage() {
     window.addEventListener('pointerdown', seen, true)
     return () => window.removeEventListener('pointerdown', seen, true)
   }, [lives])
+  // s6b: on the touch HUD the screen fills the phone's height (the housing is centred: grow until the gap = FILL_GAP)
+  useEffect(() => {
+    if (!(touchUi && lives)) { setFillH(null); return }
+    const fit = () => {
+      const sc = document.querySelector('[data-vx-screen]') as HTMLElement | null
+      const ho = sc?.closest('[data-ac-housing]') as HTMLElement | null
+      if (!sc || !ho) return
+      const s = sc.getBoundingClientRect(), h = ho.getBoundingClientRect()
+      const want = fillScreenH(window.innerHeight, h.height, s.height, s.width)
+      setFillH((cur) => (cur !== null && Math.abs(cur - want) < 2 ? cur : want))
+    }
+    fit()
+    const raf = requestAnimationFrame(fit)
+    window.addEventListener('resize', fit)
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', fit) }
+  }, [touchUi, lives, started])
   const pickSkin = (id: string) => {
     if (!isUnlocked(id, top) || !saveSkin(localStorage, id as keyof typeof SKINS)) return
     skinRef.current = skinById(id); setSkinId(id); previewRef.current = false
@@ -787,7 +804,7 @@ export default function VoranyxPage() {
       </div>}
 
       {/* s6a: on the touch HUD the screen is portrait (the deck is gone, its height goes to the screen) */}
-      <div data-vx-screen className="gx-chrome relative w-full" style={{ maxWidth: touchUi && lives ? screenMaxW(VX_W, VX_H * PORTRAIT_H, 120) : screenMaxW(VX_W, VX_H), aspectRatio: touchUi && lives ? `${VX_W} / ${VX_H * PORTRAIT_H}` : `${VX_W} / ${VX_H}`, ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
+      <div data-vx-screen className="gx-chrome relative w-full" style={{ maxWidth: touchUi && lives ? screenMaxW(VX_W, VX_H * PORTRAIT_H, 120) : screenMaxW(VX_W, VX_H), aspectRatio: touchUi && lives ? `${VX_W} / ${VX_H * PORTRAIT_H}` : `${VX_W} / ${VX_H}`, ...(touchUi && lives && fillH ? { height: fillH } : {}), ['--gx-accent' as string]: '#37e6ff' } as React.CSSProperties}>
         <canvas
           ref={canvasRef}
           className="w-full h-full block rounded-md touch-none cursor-crosshair"
@@ -808,7 +825,7 @@ export default function VoranyxPage() {
           <div data-vx-return-row className="absolute left-2 bottom-2 flex items-center gap-2">
             {lifeHud.ret
               ? <button data-vx-return onClick={tryReturn} className="gx-label !normal-case text-[11px] text-[#04040a] bg-[#37e6ff] hover:bg-[#7df0ff] px-4 py-1.5 rounded-[2px]" style={{ boxShadow: '0 0 14px #37e6ff80' }}>
-                  {line('voranyx.life.return')} <span className="opacity-60 font-mono">R</span>
+                  {line('voranyx.life.return')}{!touchUi && <> <span className="opacity-60 font-mono">R</span></>}
                 </button>
               : <span data-vx-return-wait={lifeHud.retIn} title={line('voranyx.help.return')} className="gx-label !normal-case text-[11px] text-[#37e6ff]/45 border border-[#37e6ff]/25 bg-[#04040a]/70 px-4 py-1.5 rounded-[2px] font-mono cursor-help">
                   {countdownLine(lifeHud.retIn)}
