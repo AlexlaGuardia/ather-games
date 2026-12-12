@@ -12,7 +12,7 @@ import { matchCode, matchSearch, squadWish } from './crucible-match'   // BETA M
 import { newMatchNet, tickMatchNet, closeMatchNet, matchRead, matchStartMs } from './crucible-match-net'
 import { airlockTune, airlockAt, shutGates, setGates, stairOpen, setAirlockLive, airlockLive, clockLine, hatchTrim, HATCH_PLATE, TRIM_COL, type AirlockState } from './crucible-airlock'   // BETA M493 s12
 import { pressureStep } from './crucible-pvp'
-import { newThrone, stepThrone, openDoor, vaultDoor, setThroneLive, myResult, squadsStanding, liveResultLine, liveShots, turnCueOn, constructHit, liveChips, SHOT_FX_S, SHOT_FX_KEEP, ROUND_COL, WAKE_S, SUIT_STAND_H, CHIP_S, CHIP_KEEP, AIM_HOLD } from './crucible-guards'   // BETA M493 s13
+import { newThrone, stepThrone, openDoor, vaultDoor, setThroneLive, myResult, squadsStanding, liveResultLine, liveShots, turnCueOn, constructHit, liveChips, SHOT_FX_S, SHOT_FX_KEEP, ROUND_COL, WAKE_S, SUIT_STAND_H, CHIP_S, CHIP_KEEP, AIM_HOLD, type GuardShot } from './crucible-guards'   // BETA M493 s13
 import { loadThroneModels, throneGuard, suitBodyGeometry, suitStandGeometry, wakeSlot, poseWake, armWakeSlot, WAKE_POOL, aimArm, barrelDir, recoilKick, wakeLift, type ThroneModels, type WakeSlot } from './crucible-guard-models'   // BETA M493 s14b
 import { CONSTRUCT_GREY } from '../shared/puppet-guards'
 
@@ -213,6 +213,7 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
   const fxSuitAt = useRef<{ x: number; y: number; z: number } | null>(null)    // s14c probe: the middle of a drawn suit tracer (world), for the pixel check
   const tv = useMemo(() => new THREE.Vector3(), [])
   const wakeShow = useRef<{ i: number; k: number } | null>(null)   // s14b automation only: hold one suit's wake clip at k (a look of the motion)
+  const frozenShots = useRef<GuardShot[] | null>(null)   // s14c: the rounds of the frozen moment (automation only)
   const fxShown = useRef(0), fxFreeze = useRef<number | null>(null)   // fxFreeze: automation only (a check's screenshot): draw the rounds of that moment
   const RCOL = useMemo(() => ({ suit: new THREE.Color(ROUND_COL.suit), three: new THREE.Color(ROUND_COL.three) }), [])
   const scene = useThree(t => t.scene), camera = useThree(t => t.camera)
@@ -287,7 +288,8 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
       ch.instanceMatrix.needsUpdate = true; ch.computeBoundingSphere()
     }
     const f = fxRef.current, fi = fxInkRef.current; if (!f || !fi) return
-    const now = fxFreeze.current ?? throne.now, live = liveShots(throne, now), dir = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1), gv = new THREE.Vector3()
+    // s14c run 2: a frozen moment draws the rounds SNAPSHOT at the freeze (the kept list rolls on: new rounds pushed the frozen ones out)
+    const now = fxFreeze.current ?? throne.now, live = fxFreeze.current !== null && frozenShots.current ? frozenShots.current : liveShots(throne, now), dir = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1), gv = new THREE.Vector3()
     const cam = camera.position
     let n = 0, near = Infinity, suitAt: { x: number; y: number; z: number } | null = null
     // one box of a round (+ its ink box, FX_INK bigger on every side); the probe keeps the nearest the box comes to the camera
@@ -409,7 +411,7 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
         // s14c: the nearest any drawn round came to the camera this frame (m; Infinity = none drawn) and how many boxes; the aim of each of
         // the Three (weight 0..1, the barrel's angle off its target in deg) and of each awake suit (its facing off its target, deg); the middle
         // of a drawn suit tracer on the screen (px, for the pixel check)
-        fxNear: { min: fxNear.current.min, n: fxNear.current.n },
+        fxNear: { min: Number.isFinite(fxNear.current.min) ? fxNear.current.min : 999, n: fxNear.current.n },   // 999 = no box drawn
         aims: figs.map((f, i) => { const q = throne.guards[i]; if (!f.rig || !q.aim) return { w: +f.aimW.toFixed(2), err: null, kick: 0 }
           f.root.updateMatrixWorld(true); const h = f.rig.hand.getWorldPosition(new THREE.Vector3()), b = barrelDir(f.rig)
           return { w: +f.aimW.toFixed(2), err: +(b.angleTo(new THREE.Vector3(q.aim.x, q.aim.y, q.aim.z).sub(h)) * 180 / Math.PI).toFixed(1), kick: +(recoilKick((fxFreeze.current ?? throne.now) - q.firedAt) * 180 / Math.PI).toFixed(1), aim: q.aim } }),
@@ -427,7 +429,7 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
             sph.copy(mm.geometry.boundingSphere!).applyMatrix4(mm.matrixWorld); if (sph.distanceToPoint(camera.position) < 1.5) out.push(mm.name || mm.type) })
           return out })() }),
       // s13c automation only: hold the drawn rounds of this moment on screen (true) / let them run again (false), for a screenshot
-      fxFreeze: (on: boolean) => { fxFreeze.current = on ? throne.now : null; return fxFreeze.current },
+      fxFreeze: (on: boolean) => { fxFreeze.current = on ? throne.now : null; frozenShots.current = on ? liveShots(throne, throne.now).map(f => ({ ...f })) : null; return fxFreeze.current },
       // s14b automation only: draw suit i at fraction k of its wake clip (null = off), so a check can shoot the motion frame by frame
       wakeShow: (i: number | null, k = 0) => { wakeShow.current = i === null ? null : { i, k }; return wakeShow.current },
       // s14 automation only: a keeper-style round from a -> b against the constructs (the same path arenaRound takes), for the flake check
