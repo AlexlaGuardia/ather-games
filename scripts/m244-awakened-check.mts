@@ -21,7 +21,7 @@ const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
 // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally): forms whose WHOLE aura was a ground prop now ship
 // with no aura part at all (as the base forms). For them the assert flips: no aura mesh mounted. Add a look here only when its sculpt drops the part.
-const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami', 'vulnitar', 'vulnixeth', 'noctithar', 'undelle', 'noctivex', 'aurlok', 'arcvik', 'oregrak', 'tidarok', 'croakavis'])   // + echo-strip 11-29: the echo copies are moves, not her body (prop-library-2026-11-29); M314: vulnavex + arcvex + vulnoris + vulnisk OUT (their copies are their idle_copies aura now)
+const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami', 'vulnitar', 'vulnixeth', 'noctithar', 'undelle', 'noctivex', 'aurlok', 'arcvik', 'oregrak', 'tidarok'])   // + echo-strip 11-29: the echo copies are moves, not her body (prop-library-2026-11-29); M314: vulnavex + arcvex + vulnoris + vulnisk OUT, croakavis OUT 12-12 (her one copy) (their copies are their idle_copies aura now)
 /* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29; +4 Leparc, sheet 30; +4 Tidebear, sheet 31; +4 Voltbear, sheet 33; +4 Cragowl, sheet 32; +4 Cragbear, sheet 34; +4 Lepaura, sheet 35; +4 Lepore, sheet 36 */ ok(GALLERY.filter(r => r.aw).length === 160, `160 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
@@ -308,12 +308,13 @@ try {
         ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and his body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
-    if (look === 'vulnavex' || look === 'arcvex' || look === 'vulnoris' || look === 'vulnisk') {   // M314: + arcvex, + vulnoris, + vulnisk (Alex 11-30 'one per agent')   // echo-strip 11-29 (Alex: the copies are a move): MOVED M314 (Alex 11-30 'copies run beside, fade'): her two copies are
+    if (look === 'vulnavex' || look === 'arcvex' || look === 'vulnoris' || look === 'vulnisk' || look === 'croakavis') {   // M314: + arcvex, + vulnoris, + vulnisk (Alex 11-30 'one per agent'), + croakavis 12-12 (her own frog rig, ONE copy)   // echo-strip 11-29 (Alex: the copies are a move): MOVED M314 (Alex 11-30 'copies run beside, fade'): her two copies are
       // back as that move ONLY (idle_copies, every 3rd idle loop; spirit-idle-copies.test.ts): two copy skeletons, and in the RUN they stay away (rest 1e-3)
       const s1 = await sample('run', 4, 60), eb = (s1?.names ?? []).filter(x => /^b_e\d_root$/.test(x))
       const sc = await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('gallery')?.body; if (!r) return 9; const v = new (r.root.position.constructor)(), rs = r.root.getWorldScale(v.clone()).y || 1
         return Math.max(...r.bones.filter((b: any) => /^b_e\d_root$/.test(b.name)).map((b: any) => b.getWorldScale(v).x / rs)) })
-      ok(!!s1 && eb.length === 2 && sc < 0.01, `#${row.num} her two copies are an idle move only: in the run they are away (copy roots ${eb.length}, scale ${sc.toFixed(4)})`)
+      const NCOP = look === 'croakavis' ? 1 : 2
+      ok(!!s1 && eb.length === NCOP && sc < 0.01, `#${row.num} her ${NCOP} cop${NCOP > 1 ? 'ies are' : 'y is'} an idle move only: in the run they are away (copy roots ${eb.length}, scale ${sc.toFixed(4)})`)
       // M314 11-30b (Alex: 'her own colours, see-through'): the copies are a GHOST of her: see-through, NORMAL blending (additive washed them taupe), no outline
       const gm = await p.evaluate(() => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body, m = b?.meshes?.aura?.material, k = b?.meshes?.body?.material
         return m ? { tr: !!m.transparent, bl: m.blending, op: m.opacity as number, vc: !!m.vertexColors, hull: !!b.meshes.auraHull, em: m.emissive?.getHexString?.(), bem: k?.emissive?.getHexString?.() } : null })

@@ -1,0 +1,38 @@
+{
+ "spirit": "croakavis",
+ "colour": "her own (nearest body vertex COLOR_0), drawn as the ghost glow",
+ "src": "git 878eaa04:public/open/spirits/croakavis-rigged.glb",
+ "out": "../../tmp/claude-0/s/691174187397/scratchpad/sprites-M314croakavis/croakavis-rigged.glb",
+ "clip": "idle_copies",
+ "dur_s": 8.0,
+ "copies": 1,
+ "copy_tris": 3499,
+ "copy_verts": 2301,
+ "body_tris": 15120,
+ "tris_before": 17528,
+ "aura_tris": 3499,
+ "bones_before": 19,
+ "bones_after": 38,
+ "glb_bytes": 961188,
+ "src_bytes": 585720,
+ "size": 0.86,
+ "ellipse": {
+  "a": 1.4,
+  "b": 1.25,
+  "zc": 0.1
+ },
+ "starts_s": [
+  0.9
+ ],
+ "dur_each_s": 3.6,
+ "min_gap_glb": 9.0,
+ "pose_window_s": [
+  0.6,
+  5.4
+ ],
+ "fade": "scale + slide into her (no shader)",
+ "out_frac": 0.382,
+ "max_glance_rad": 0.898,
+ "tris_after": 21027,
+ "copy_fps": 90
+}

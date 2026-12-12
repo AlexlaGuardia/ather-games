@@ -437,6 +437,9 @@ export const CROAK_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // bones + clips, rig_croakaraw.py: + baked lure springs); Croakalys stands UP on sheet 9's ground biped (rig_croakalys.py). 'aura' = her
 // motif: Croakgulp's gold belly swirl, Croakalys's streaks of song (chest), Croakavis's ghost copy behind her (root), Araeth's copper pot +
 // potion bottles hanging from her globe (lure tip). glbLen + the clip timing (hRig = rig metrics height_m) are her metrics'.
+/** M314 (Alex 11-30 'her own colours, see-through'): her aura = her idle copies, drawn as a GHOST of her: her body's emissive colour (lit a little brighter), no pulse (12-12: up here, Croakavis's below uses it) */
+export const COPY_GHOST = 0.7, COPY_GHOST_LIGHT = 0.45   // 0.5 / her own 0.14 read dark mauve over the gallery floor (11-30b pixel check)
+const ghosted = (l: SpiritLook): SpiritLook => ({ ...l, glow: { part: 'aura', emissive: l.skin.emissive, lo: COPY_GHOST_LIGHT, hi: COPY_GHOST_LIGHT, hz: 0.35, ghost: COPY_GHOST } })
 export const CROAKARA_AW_DIAL: Readonly<Record<string, number>> = { croakgulp: 3.6, croakalys: 3.11, croakavis: 3.29, araeth: 3.38 }
 const croakaraAw = (name: string, aura: string, glbLen: number, hRig: number, rig?: RigLook): SpiritLook => {
   const b = croakForm('mana', 'croakara', '#b49cff', '#e8dcff', glbLen, hRig), base = BASE_PREVIEW.frog!, h = base.h * formAnchor('frog') * CROAKARA_AW_DIAL[name]
@@ -445,7 +448,7 @@ const croakaraAw = (name: string, aura: string, glbLen: number, hRig: number, ri
 export const CROAKARA_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   croakgulp: croakaraAw('croakgulp', '#ffd060', 0.954, 0.3653),
   croakalys: croakaraAw('croakalys', '#fff0b4', 1.09, 0.3864, croakUpRig(1.09, 0.7813, 1.8294)),
-  croakavis: croakaraAw('croakavis', '#e8dcff', 0.868, 0.3864),
+  croakavis: ghosted(croakaraAw('croakavis', '#e8dcff', 0.868, 0.3864)),   // M314 12-12 (Alex 11-30 'then Croakavis/Arcet (own rigs)'): her one see-through copy hops round her in idle_copies, a ghost of her
   araeth: croakaraAw('araeth', '#ffb070', 0.778, 0.3864),
 }
 // M244 sheet 12 (world, 11-28): CROAKORE's four AWAKENED forms (Earth), OWNER PREVIEW (docs/looks/m244-croakore-2026-11-28): the live
@@ -755,9 +758,6 @@ const awakened = (name: string, glbLen: number, aura: string, far: number, el: '
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(b.trot, b.h, h), rig: { ...b.rig!, glbLen, avatar: { z: b.rig!.avatar.z, far } },
     glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35, ...(energy ? { energy } : {}) } }
 }
-/** M314 (Alex 11-30 'her own colours, see-through'): her aura = her idle copies, drawn as a GHOST of her: her body's emissive colour (lit a little brighter), no pulse */
-export const COPY_GHOST = 0.7, COPY_GHOST_LIGHT = 0.45   // 0.5 / her own 0.14 read dark mauve over the gallery floor (11-30b pixel check)
-const ghosted = (l: SpiritLook): SpiritLook => ({ ...l, glow: { part: 'aura', emissive: l.skin.emissive, lo: COPY_GHOST_LIGHT, hi: COPY_GHOST_LIGHT, hz: 0.35, ghost: COPY_GHOST } })
 // M244 sheet 5 (sprites, 11-28): LUMINEL's four (Mana), owner preview, HOVERERS like her parent (docs/looks/m244-luminel-2026-11-28): each the
 // live Luminel's sculpt re-shaped by name to a new silhouette (sculpt_lumaw.py) on the base Luminara's hover rig (rig_lumaw.py: 19 bones, the
 // base unit, b_hover unkeyed). Her rig hangs at 1.35 m / her dial, so grown she still hangs at Luminel's height; low / top + culling from her

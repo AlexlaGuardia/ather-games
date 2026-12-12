@@ -3,6 +3,7 @@
 // copy + body vertices through the stage camera and samples the screenshot there: the copies' hue sits in HER body's hue band (her colours, not
 // gold / taupe), they are see-through (the floor shows through: a copy pixel is not her body's opaque colour), and 0 page errors.
 //   OWNER_KEY=... npx tsx scripts/m314-copy-hue.mts [--url https://ather.games] [--row 53] [--out docs/looks/idle-props-2026-11-30/prod-hue]
+//   12-12 Croakavis leg (her own frog rig, ONE copy hopping round her, 8 s idle loop): --row 93
 import puppeteer from 'puppeteer-core'
 import sharp from 'sharp'
 import { mkdirSync } from 'fs'
@@ -46,7 +47,7 @@ try {
     const out = r.bones.filter((b: any) => /^b_e\d_root$/.test(b.name)).map((b: any) => b.getWorldScale(new V()).x / rs > 0.5)
     const proj = (part: string, step: number, keep: (i: number) => boolean) => { const m = r.meshes[part], n = m.geometry.getAttribute('position').count, res: number[][] = []
       for (let i = 0; i < n; i += step) { if (!keep(i)) continue; r.at(part, i, v); v.project(cam); if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1) res.push([v.x, v.y]) }; return res }
-    const nA = r.meshes.aura.geometry.getAttribute('position').count / 2
+    const nA = r.meshes.aura.geometry.getAttribute('position').count / Math.max(1, out.length)   // 12-12: per copy (Croakavis #93 has ONE copy; the foxes two)
     return { copy: proj('aura', 3, i => out[Math.floor(i / nA)]), body: proj('body', 7, () => true), out, box: w.__copyBox as { x: number; y: number; w: number; h: number } }
   })
   await sleep(300)

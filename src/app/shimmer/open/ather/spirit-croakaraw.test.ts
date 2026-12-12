@@ -23,12 +23,19 @@ if (existsSync(L3)) { const locks = JSON.parse(readFileSync(L3, 'utf8')).locks a
 const parent = SECOND_FORMS.frog!.mana!
 for (const n of looks) {
   const L = CROAKARA_AWAKENED[n], m = JSON.parse(readFileSync(`${DIR}/${n}-metrics.json`, 'utf8'))
-  ok(L.url === `/open/spirits/${n}-rigged.glb` && existsSync(`public${L.url}`) && statSync(`public${L.url}`).size === m.glb_bytes, `${n}: her glb is in public/ and is the one the metrics measured (${m.glb_bytes} B)`)
+  // M314 12-12: Croakavis's glb = the idle-copies build (docs/looks/idle-props-2026-11-30/croakavis-idle-copies.json) OVER the one her metrics measured
+  const cm = n === 'croakavis' ? JSON.parse(readFileSync('docs/looks/idle-props-2026-11-30/croakavis-idle-copies.json', 'utf8')) : null
+  ok(L.url === `/open/spirits/${n}-rigged.glb` && existsSync(`public${L.url}`) && (cm ? cm.src_bytes === m.glb_bytes && statSync(`public${L.url}`).size === cm.glb_bytes : statSync(`public${L.url}`).size === m.glb_bytes), `${n}: her glb is in public/ and is the one the metrics measured (${m.glb_bytes} B${cm ? ` + her idle copies = ${cm.glb_bytes} B` : ''})`)
   ok(existsSync(`public/open/spirits/${n}-icon.png`), `${n}: her gallery icon (our render)`)
   ok(!PUBLIC_FORMS.has(n), `${n}: not in PUBLIC_FORMS (owner preview only)`)
   ok(CROAKARA_AW_DIAL[n] > formGrow('croakara') && L.h > parent.h * 1.2, `${n}: grown past Croakara (dial ${CROAKARA_AW_DIAL[n]} vs ${formGrow('croakara')})`)
   if (n === 'croakavis') { const b = readFileSync(`public${L.url}`), jl = b.readUInt32LE(12), nodes: string[] = JSON.parse(b.subarray(20, 20 + jl).toString('utf8')).nodes.map((x: { name?: string }) => x.name)
-    ok(m.tris.aura === 0 && m.aura_lowest_glb === null && !nodes.includes('aura') && nodes.includes('body') && nodes.includes('eyes'), `croakavis: no aura part (echo-strip 11-29: her ghost copy is a move, kept in docs/looks/prop-library-2026-11-29; nodes ${nodes.filter(x => !x?.startsWith('b_')).join(', ')})`) }
+    // echo-strip 11-29 (her ghost copy is a move): MOVED M314 12-12 (Alex 11-30 'then Croakavis/Arcet (own rigs)'): her ONE copy is back as her
+    // idle_copies move ONLY (spirit-idle-copies.test.ts): the metrics' body has no aura; the glb's aura = that copy, on one copy skeleton resting at 1e-3
+    const j = JSON.parse(b.subarray(20, 20 + jl).toString('utf8')), cr = j.nodes.filter((x: { name?: string }) => /^b_e\d_root$/.test(x.name ?? ''))
+    const keyed = j.animations.filter((a: { channels: { target: { node: number } }[] }) => a.channels.some(c => /^b_e\d_/.test(nodes[c.target.node] ?? ''))).map((a: { name: string }) => a.name)
+    ok(m.tris.aura === 0 && m.aura_lowest_glb === null && nodes.includes('aura') && nodes.includes('body') && nodes.includes('eyes') && cr.length === 1 && cr[0].scale?.every((v: number) => v === 1e-3) && keyed.join() === 'idle_copies' && L.glow?.ghost !== undefined,
+      `croakavis: her aura = her one idle copy only (copy roots ${cr.length}, keyed by ${keyed}, ghost ${L.glow?.ghost}; nodes ${nodes.filter(x => !x?.startsWith('b_')).join(', ')})`) }
   else ok(L.glow?.part === 'aura' && m.tris.aura > 0, `${n}: her motif (aura part, ${m.tris.aura} tris) glows`)
   ok(Math.abs(L.rig!.glbLen - m.glbLen) < 1e-3, `${n}: glbLen = her metrics (${m.glbLen})`)
   if (n === 'croakalys') {
