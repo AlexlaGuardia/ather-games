@@ -19,6 +19,10 @@ const url = flag('--url', 'https://ather.games'), TILE = flag('--tile', 'w-4_-2'
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.log('no OWNER_KEY (env or .env)'); process.exit(2) }
+// ★ M446 s48 STOP: this check opens the editor with no ?map= (= the live v2 Wilds 'ather2' since M396 s2) but reads, saves, publishes
+// and restores the v1 'wilds' store: the page's autosave can land in Alex's live v2 draft and the restore never touches it. It REFUSES
+// to run (exit 2) until rewritten onto a mock store on map ather2 (builder-fly / m85-scenery pattern). --i-know-v1 = run it anyway.
+if (!process.argv.includes('--i-know-v1')) { console.log('STALE (M446 s48): v1 store vs a v2 editor page; needs a mock-store rewrite on ather2. Not run.'); process.exit(2) }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const tiles = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')).tiles as { name: string; tx: number; ty: number }[]
 const T = tiles.find(t => t.name === TILE)!; if (!T) { console.log(`no tile ${TILE}`); process.exit(2) }
