@@ -26,13 +26,14 @@ import { BUILD_DIALS, bakedBuild, gameBuild, BENCH_KITS, builtModel, hasSocket, 
 import { BENCH_GUNS, BENCH_ONLY_GUNS, STAT_DIALS, benchGun, heldDps, loadStats, saveStats, type GunStats, type StatKey } from '../../open/shared/gun-bench'
 import { CompareStrip } from './compare'
 import { handsModelOn } from '../../open/shared/hand-model'   // BETA M513 s3
+import { curlKey, swingKey, backKey, type Side } from '../../open/shared/gun-fingers'   // BETA M567 s1
 import { GameBuildSync } from './game-build'
 import { TWIN_DIALS, loadTwinsPlace, saveTwinsPlace, placeTwins, twinCentres, cleanTwinsPlace, twinsAt, twinsAimBlend, isPlaceZero, TWINS_PLACE_BAKED, type TwinsPlace } from '../../open/shared/twins-place'
 
 type Preview = 'hip' | 'aim' | 'run' | 'fire'
 const PREVIEWS: { id: Preview; label: string }[] = [{ id: 'hip', label: 'Hip' }, { id: 'aim', label: 'Aim' }, { id: 'run', label: 'Run' }, { id: 'fire', label: 'Fire' }]
 type Knob = { k: keyof GunTune; label: string; min: number; max: number; step: number }
-const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[] }[] = [
+const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[]; fingers?: Side }[] = [
   { title: 'Hip', note: 'where the gun rests', show: 'hip', knobs: [
     { k: 'HIP_X', label: 'right', min: -0.1, max: 0.45, step: 0.005 },
     { k: 'HIP_Y', label: 'height', min: -0.5, max: 0, step: 0.005 },
@@ -71,15 +72,22 @@ const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[] }[] = 
 ]
 // BETA M513 s3 (?hands=model): the modelled mitts' grip fit, in place of the oval gloves' groups (those stay the ovals')
 const MODEL_GROUPS: typeof GROUPS = [
-  { title: 'Right mitt (model)', note: 'the fist on the grip', show: 'hip', knobs: [
+  { title: 'Right mitt (model)', note: 'the fist on the grip', show: 'hip', fingers: 'MR', knobs: [
     { k: 'MH', label: 'mitt size', min: 0.4, max: 2, step: 0.01 },
     { k: 'MR_DX', label: 'x', min: -0.6, max: 0.6, step: 0.002 }, { k: 'MR_DY', label: 'y', min: -0.6, max: 0.6, step: 0.002 }, { k: 'MR_DZ', label: 'z', min: -0.6, max: 0.6, step: 0.002 },
     { k: 'MR_PITCH', label: 'rake', min: -Math.PI, max: Math.PI, step: 0.01 }, { k: 'MR_YAW', label: 'turn', min: -Math.PI, max: Math.PI, step: 0.01 }, { k: 'MR_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
   ] },
-  { title: 'Left mitt (model)', note: 'cradling the handguard', show: 'hip', knobs: [
+  { title: 'Left mitt (model)', note: 'cradling the handguard', show: 'hip', fingers: 'ML', knobs: [
     { k: 'ML_DX', label: 'x', min: -0.6, max: 0.6, step: 0.002 }, { k: 'ML_DY', label: 'y', min: -0.6, max: 0.6, step: 0.002 }, { k: 'ML_DZ', label: 'z', min: -0.6, max: 0.6, step: 0.002 },
     { k: 'ML_PITCH', label: 'tilt', min: -Math.PI, max: Math.PI, step: 0.01 }, { k: 'ML_YAW', label: 'turn', min: -Math.PI, max: Math.PI, step: 0.01 }, { k: 'ML_ROLL', label: 'roll', min: -Math.PI, max: Math.PI, step: 0.01 },
   ] },
+]
+// BETA M567 s1 (Alex 12-12): each mitt's "(+) Advanced" fingers round the grip (gun-fingers.ts); placeholder labels (@lark)
+const DIGIT_NAMES = [['index', 'index'], ['middle', 'middle'], ['flipper', 'ring+pinky'], ['thumb', 'thumb']] as const
+const fingerKnobs = (s: Side): Knob[] => [
+  ...DIGIT_NAMES.map(([d, n]) => ({ k: curlKey(s, d) as keyof GunTune, label: `${n} curl`, min: -1, max: 1, step: 0.01 })),
+  ...DIGIT_NAMES.map(([d, n]) => ({ k: swingKey(s, d) as keyof GunTune, label: `${n} turn`, min: -0.8, max: 0.8, step: 0.01 })),
+  { k: backKey(s) as keyof GunTune, label: 'thumb back', min: -0.8, max: 0.8, step: 0.01 },
 ]
 const chip: React.CSSProperties = { background: '#211f2b', border: '1px solid #38344a', color: '#ddd6ea', padding: '5px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }
 
@@ -163,6 +171,7 @@ export default function GunTuner() {
   const fov = preview === 'aim' && sight ? viewFov(75, OPTICS[V2_SIGHTS[sight].optic]) : 75
   const [ready, setReady] = useState(false)
   const [modelHands, setModelHands] = useState(false)   // M513 s3: read after mount (no location on the server)
+  const [adv, setAdv] = useState<Partial<Record<Side, boolean>>>({})   // M567 s1: which mitt's Advanced is open (closed by default)
   useEffect(() => { setModelHands(handsModelOn()) }, [])
   useEffect(() => { loadGunTune(); setReady(true) }, [])
   // M197: this browser's dials only after mount (the server has no localStorage: reading them in the first render broke hydration)
@@ -296,6 +305,22 @@ export default function GunTuner() {
                 <span style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: VM[n.k] === defaultsFor(gunId)[n.k] ? '#8b8598' : '#e8b04a' }}>{VM[n.k].toFixed(3)}</span>
               </label>
             ))}
+            {g.fingers && (() => { const s = g.fingers, open = !!adv[s]; return (
+              <div data-adv={s} style={{ marginTop: 6 }}>
+                <button data-adv-toggle={s} style={{ all: 'unset', cursor: 'pointer', fontSize: 10, color: open ? '#e8b04a' : '#c8b98a' }} onClick={() => setAdv(a => ({ ...a, [s]: !a[s] }))}>{open ? '(-) Advanced' : '(+) Advanced'}</button>
+                {open && <div data-adv-body={s}>
+                  <span style={{ fontSize: 10, color: '#8b8598' }}>fingers round the grip: curl -1 open .. +1 closed</span>
+                  {fingerKnobs(s).map(n => (
+                    <label key={n.k} style={{ display: 'grid', gridTemplateColumns: '92px 1fr 46px', gap: 6, alignItems: 'center', fontSize: 11, marginTop: 4 }}>
+                      <span style={{ color: '#b5afc2' }}>{n.label}</span>
+                      <input type="range" data-knob={n.k} min={n.min} max={n.max} step={n.step} value={VM[n.k]}
+                        onChange={e => { setGunTune({ [n.k]: Number(e.target.value) }); bump(x => x + 1) }} />
+                      <span style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: VM[n.k] === defaultsFor(gunId)[n.k] ? '#8b8598' : '#e8b04a' }}>{VM[n.k].toFixed(3)}</span>
+                    </label>
+                  ))}
+                  <button data-adv-reset={s} style={{ ...chip, marginTop: 6 }} onClick={() => { const d = defaultsFor(gunId); setGunTune(Object.fromEntries(fingerKnobs(s).map(n => [n.k, d[n.k]]))); bump(x => x + 1) }}>Reset fingers</button>
+                </div>}
+              </div>) })()}
           </section>
         ))}
         <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>

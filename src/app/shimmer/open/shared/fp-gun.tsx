@@ -25,7 +25,8 @@ import { useEffect, useImperativeHandle, useMemo, useRef, forwardRef } from 'rea
 import * as THREE from 'three'
 import { useThree, useFrame } from '@react-three/fiber'
 import { buildHand, tintMittens, ORDER, SEAT_COLOR, FP_MODEL_SIZE } from './open-hands'
-import { handsModelOn, gripPlace, halfWidthAt, fpFrame } from './hand-model'   // BETA M513 s3: the modelled mitts' per-gun grip
+import { fingersOf, fingersZero, fingerSig, fingeredPose, FINGER_KEYS, type Side } from './gun-fingers'   // BETA M567 s1: per-finger moves round the grip
+import { handsModelOn, gripPlace, halfWidthAt, fpFrame, bakeHand, bakeHandPose, HAND_POSES, tipOf, type HandPose } from './hand-model'   // BETA M513 s3: the modelled mitts' per-gun grip
 import { gemGlow, gemTalk, GEM_TALK_COLOR } from './morel'   // M33: the gem on the gun hand pulses as the rounds change
 import { OPTICS, opticOf, lensFov, isIrons, type Optic } from './optics'
 import { lensWarmKey, newVeil, veilUp, veilDown, veilMayLift } from './lens-warm'   // M509 s2, s3
@@ -62,6 +63,12 @@ export interface GunTune {
   MH: number
   MR_DX: number; MR_DY: number; MR_DZ: number; MR_PITCH: number; MR_YAW: number; MR_ROLL: number
   ML_DX: number; ML_DY: number; ML_DZ: number; ML_PITCH: number; ML_YAW: number; ML_ROLL: number
+  /** BETA M567 s1 (the tuner's "(+) Advanced" under each mitt): per finger, CURL -1 open .. 0 the gun's pose .. +1 closed, SWING (rad)
+   *  at the root knuckle; the thumb's BACK (rad) toward the wrist, off the index (gun-fingers.ts). All 0 = today's grip. */
+  MR_CURL_INDEX: number; MR_CURL_MIDDLE: number; MR_CURL_FLIPPER: number; MR_CURL_THUMB: number
+  MR_SWING_INDEX: number; MR_SWING_MIDDLE: number; MR_SWING_FLIPPER: number; MR_SWING_THUMB: number; MR_THUMB_BACK: number
+  ML_CURL_INDEX: number; ML_CURL_MIDDLE: number; ML_CURL_FLIPPER: number; ML_CURL_THUMB: number
+  ML_SWING_INDEX: number; ML_SWING_MIDDLE: number; ML_SWING_FLIPPER: number; ML_SWING_THUMB: number; ML_THUMB_BACK: number
 }
 export const GUN_DEFAULTS: Readonly<GunTune> = {
   S: 0.55,                      // the gun's scale against its real size
@@ -78,7 +85,11 @@ export const GUN_DEFAULTS: Readonly<GunTune> = {
   // M513 s3: the modelled mitts (?hands=model): the grip raked back a little, the trigger fist tipped so its wrist drops back, down and out right (straight back = the cuff end-on, a disc)
   MH: 1, MR_DX: 0, MR_DY: 0, MR_DZ: 0, MR_PITCH: 0.6, MR_YAW: 0.6, MR_ROLL: 0,
   ML_DX: 0, ML_DY: 0, ML_DZ: 0, ML_PITCH: 0, ML_YAW: 0, ML_ROLL: 0,
+  // M567 s1: the fingers as each gun's pose has them (0 = no move)
+  MR_CURL_INDEX: 0, MR_CURL_MIDDLE: 0, MR_CURL_FLIPPER: 0, MR_CURL_THUMB: 0, MR_SWING_INDEX: 0, MR_SWING_MIDDLE: 0, MR_SWING_FLIPPER: 0, MR_SWING_THUMB: 0, MR_THUMB_BACK: 0,
+  ML_CURL_INDEX: 0, ML_CURL_MIDDLE: 0, ML_CURL_FLIPPER: 0, ML_CURL_THUMB: 0, ML_SWING_INDEX: 0, ML_SWING_MIDDLE: 0, ML_SWING_FLIPPER: 0, ML_SWING_THUMB: 0, ML_THUMB_BACK: 0,
 }
+export { FINGER_KEYS }
 /** BETA M513 s3: the modelled mitts' keys (not on Alex's M265 bench pastes: those carry the oval gloves' HAND / R_* / L_*) */
 /** BETA M513 s7 (Alex 12-09, the s6 Backbone shot: its support fist read as punching the gun's side): these guns' support mitt
  *  CRADLES the fore-end, palm up under it, fingers curled up round it (hand-model 'cradle' pose + role); the rest keep the s3 side
@@ -339,6 +350,23 @@ function buildModel(m: Model, color: string, o: Optic, mats: Record<Part['c'], T
   return g
 }
 
+/** BETA M567 s1: re-bake a gun mitt when its finger moves change (all 0 = the shared cached bake of the gun's pose, today's mitt).
+ *  The mitt's meshes carry userData.hpart (open-hands buildHand), so each part's geometry is swapped in place. */
+function fingerMitt(g: THREE.Object3D, side: 1 | -1, base: 'grip' | 'cradle', s: Side, sigs: { R: string; L: string }, slot: 'R' | 'L') {
+  const f = fingersOf(VM as unknown as Record<string, number>, s), sig = `${base}|${fingerSig(f)}`
+  if (sigs[slot] === sig) return
+  sigs[slot] = sig
+  const frame = fpFrame(side, FP_MODEL_SIZE), own = !fingersZero(f), pose = fingeredPose(HAND_POSES[base], f)
+  const h = own ? bakeHandPose(pose, frame) : bakeHand(base, frame, `fp${side}`)
+  for (const o of g.children) {
+    const m = o as THREE.Mesh, p = m.userData?.hpart as keyof typeof h | undefined; if (!m.isMesh || !p) continue
+    const old = m.geometry; m.geometry = h[p] as THREE.BufferGeometry; if (old.userData.ownBake && old !== m.geometry) old.dispose()
+    if (own) m.geometry.userData.ownBake = true
+  }
+  if (own) for (const k of Object.keys(h)) { const geo = h[k as keyof typeof h]; if (geo instanceof THREE.BufferGeometry && !g.children.some(c => (c as THREE.Mesh).geometry === geo)) geo.dispose() }   // the part this mitt does not draw (gem / ring)
+  g.userData.fingerPose = pose; g.userData.fingerBase = base
+}
+
 export interface FpGunInput {
   gun: RangeGun | null    // what R has drawn (null = stowed: the rig hides)
   aiming: boolean         // right mouse / the phone's aim button held
@@ -383,7 +411,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     const R = buildHand(1, gem, undefined, 'grip'), L = buildHand(-1, null, undefined, 'grip')   // M513 s2: ?hands=model closes the mitts on the gun
     R.scale.setScalar(VM.HAND); L.scale.setScalar(VM.HAND)
     held.add(R, L); root.add(sentinel, held); root.visible = false
-    return { root, held, R, L, gem, model: null as THREE.Group | null, key: '', fit: handsModelOn(), lPose: 'grip' as 'grip' | 'cradle', tint: '' }
+    return { root, held, R, L, gem, model: null as THREE.Group | null, key: '', fit: handsModelOn(), lPose: 'grip' as 'grip' | 'cradle', tint: '', fsig: { R: '', L: '' } }
   }, [])
   const keeperLook = useLook()
   useEffect(() => { const c = OPT.accent[keeperLook.accent]; rig.tint = c; tintMittens(rig.R, c); tintMittens(rig.L, c) }, [keeperLook.accent, rig])   // M29: the keeper's mittens hold the gun
@@ -528,8 +556,8 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
         const lPose = rig.fit && supportRole(i.gun.id, !!i.gun.pair) === 'cradle' ? 'cradle' : 'grip'
         if (rig.lPose !== lPose) {
           const nl = buildHand(-1, null, undefined, lPose)
-          rig.L.traverse(x => { if (x instanceof THREE.Mesh) (x.material as THREE.Material).dispose() })   // the baked geometry is shared (bakeHand's cache): never disposed
-          rig.L.clear(); rig.L.add(...nl.children); rig.lPose = lPose; rig.L.userData.handModel = lPose   // the __handsModel probe reads the group's pose
+          rig.L.traverse(x => { if (x instanceof THREE.Mesh) { (x.material as THREE.Material).dispose(); if (x.geometry.userData.ownBake) x.geometry.dispose() } })   // M567: an own finger bake goes with it; the baked geometry is shared (bakeHand's cache): never disposed
+          rig.L.clear(); rig.L.add(...nl.children); rig.lPose = lPose; rig.L.userData.handModel = lPose; rig.fsig.L = ''   // the __handsModel probe reads the group's pose
           if (rig.tint) tintMittens(rig.L, rig.tint)
         }
       }
@@ -547,6 +575,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
         } else if (rig.lPose === 'cradle') gripPlace(-1, 'cradle', A(m.fore), size, [VM.ML_DX, VM.ML_DY, VM.ML_DZ, VM.ML_PITCH, VM.ML_YAW, VM.ML_ROLL], rig.L.position, rig.L.quaternion)   // s7: palm up under the fore-end
         else gripPlace(-1, 'support', A([m.fore[0] - halfWidthAt(m.parts, m.fore), m.fore[1], m.fore[2]]), size, [VM.ML_DX, VM.ML_DY, VM.ML_DZ, VM.ML_PITCH, VM.ML_YAW, VM.ML_ROLL], rig.L.position, rig.L.quaternion)
         rig.R.scale.setScalar(VM.MH); rig.L.scale.setScalar(VM.MH)
+        fingerMitt(rig.R, 1, 'grip', 'MR', rig.fsig, 'R'); fingerMitt(rig.L, -1, rig.lPose, 'ML', rig.fsig, 'L')   // M567 s1: the tune's finger moves
       } else {
         rig.R.scale.setScalar(VM.HAND); rig.L.scale.setScalar(VM.HAND)
         rig.R.position.set(m.grip[0] * VM.S + VM.R_DX, m.grip[1] * VM.S + VM.R_DY, m.grip[2] * VM.S + VM.R_DZ); rig.R.rotation.set(VM.R_PITCH, 0, VM.R_ROLL)
@@ -630,6 +659,9 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       mitts: () => { if (!rig.model || !lastModel) return null; const scr = (v: THREE.Vector3) => { v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }
         const at = (o: THREE.Object3D) => scr(o.getWorldPosition(new THREE.Vector3())), pt = (q: readonly number[]) => scr(rig.model!.localToWorld(new THREE.Vector3(q[0], q[1], q[2])))
         return { model: rig.fit, lPose: rig.lPose, R: at(rig.R), L: at(rig.L), grip: pt(lastModel.grip), fore: pt(lastModel.fore) } },
+      /** M567 s1 (checks): each mitt's posed finger angles (deg, hand-model HandPose) + the thumb tip's distance off the index tip (model units) */
+      fingers: () => { const one = (g: THREE.Object3D) => { const p = g.userData.fingerPose as HandPose | undefined; return p ? { pose: p, thumbGap: Math.round(tipOf(p, 'thumb').distanceTo(tipOf(p, 'index')) * 1e4) / 1e4, base: g.userData.fingerBase } : null }
+        return rig.fit ? { R: one(rig.R), L: one(rig.L) } : null },
       /** M513 s4 (checks): draw the mitts or not, so a check can diff two frames and read the mitts' own pixels */
       mittsShow: (v: boolean) => { rig.R.visible = v; rig.L.visible = v },
       /** M513 s8 (checks): where the support mitt's LEATHER sits against the gun, in the gun's own frame (model units, -Z = the muzzle):

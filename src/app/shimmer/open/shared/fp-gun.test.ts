@@ -4,10 +4,10 @@
 import { twinsModelAt } from './fp-gun'
 import { RIGHT_PARTS, placeTwins, twinsAt, TWINS_PLACE_BAKED } from './twins-place'
 import { builtModel, bakedBuild } from './gun-build'
-import { modelOf, sightOf, adsPos, VM, defaultsFor, selectGunTune, GUN_DEFAULTS, GUN_TUNE_KEYS as ALL_TUNE_KEYS, MODEL_FIT_KEYS, supportRole, GUN_MODEL_FIT } from './fp-gun'
+import { modelOf, sightOf, adsPos, VM, defaultsFor, selectGunTune, GUN_DEFAULTS, GUN_TUNE_KEYS as ALL_TUNE_KEYS, MODEL_FIT_KEYS, supportRole, GUN_MODEL_FIT, FINGER_KEYS } from './fp-gun'
 // M513 s3: the modelled mitts' keys are not on Alex's bench pastes; every OTHER key still ships exactly as he tuned it
-const GUN_TUNE_KEYS = ALL_TUNE_KEYS.filter(k => !MODEL_FIT_KEYS.includes(k))
-if (GUN_TUNE_KEYS.length !== 23 || MODEL_FIT_KEYS.length !== 13 || !MODEL_FIT_KEYS.every(k => ALL_TUNE_KEYS.includes(k))) throw new Error(`tune keys: ${GUN_TUNE_KEYS.length} bench + ${MODEL_FIT_KEYS.length} model`)
+const GUN_TUNE_KEYS = ALL_TUNE_KEYS.filter(k => !MODEL_FIT_KEYS.includes(k) && !FINGER_KEYS.includes(k))   // M567 s1: the finger keys are their own set
+if (GUN_TUNE_KEYS.length !== 23 || MODEL_FIT_KEYS.length !== 13 || FINGER_KEYS.length !== 18 || !FINGER_KEYS.every(k => GUN_DEFAULTS[k as keyof typeof GUN_DEFAULTS] === 0) || !MODEL_FIT_KEYS.every(k => ALL_TUNE_KEYS.includes(k))) throw new Error(`tune keys: ${GUN_TUNE_KEYS.length} bench + ${MODEL_FIT_KEYS.length} model`)
 import { readFileSync } from 'node:fs'
 import { opticOf } from './optics'
 import { RANGE_GUNS } from './gunplay'
