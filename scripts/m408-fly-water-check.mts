@@ -16,7 +16,7 @@
 import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync, writeFileSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
-import { WILDS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { WILDS_URL, WILDS_EDITS_URL } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m408-2026-12-03')
 mkdirSync(out, { recursive: true })
@@ -38,8 +38,8 @@ const op = await owner.newPage()
 await op.evaluateOnNewDocument('window.__name = (f) => f')
 await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
 await op.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-const draftRaw = () => op.evaluate(async () => { for (let i = 0; i < 6; i++) { const r = await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store' }); if (r.ok) return r.text(); await new Promise(z => setTimeout(z, 1500)) } return null }) as Promise<string | null>
-const liveRaw = async () => { const r = await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' }); if (!r.ok) throw new Error(`wilds live ${r.status}`); return r.text() }
+const draftRaw = () => op.evaluate(async () => { for (let i = 0; i < 6; i++) { const r = await fetch('/shimmer/save-builder?map=ather2', { cache: 'no-store' }); if (r.ok) return r.text(); await new Promise(z => setTimeout(z, 1500)) } return null }) as Promise<string | null>
+const liveRaw = async () => { const r = await fetch(url + WILDS_EDITS_URL, { cache: 'no-store' }); if (!r.ok) throw new Error(`wilds live ${r.status}`); return r.text() }
 const d0 = await draftRaw(), live0 = await liveRaw()
 ok(!!d0, `owner: the Wilds draft answers (${d0?.length} B); live layer ${live0.length} B`)
 if (!d0) { await br.close(); process.exit(1) }
@@ -59,8 +59,8 @@ const T = (f: string, ...a: unknown[]) => p.evaluate((f, a) => { const t = (wind
 const F = (f: string, ...a: unknown[]) => p.evaluate((f, a) => { const t = (window as any).__builderFly; const v = t[f]; return typeof v === 'function' ? v(...a) : v }, f, a) as Promise<any>
 let tile = '', P = { x: 0, z: 0 }, level = NaN, waterY = 0, flyCells = 0
 try {
-  const r = await p.goto(`${url}/shimmer/dev?mode=builder&map=wilds`, { waitUntil: 'load', timeout: 240000 })
-  await p.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds"', { timeout: 300000, polling: 500 })
+  const r = await p.goto(`${url}/shimmer/dev?mode=builder&map=ather2`   /* M446 s48: the live Wilds = v2 'ather2' (M396 s2) */, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "ather2"', { timeout: 300000, polling: 500 })
   await p.waitForFunction('!!window.__builderFly?.cam() && !!window.__builderFly?.centre', { timeout: 180000, polling: 500 })
   tile = await T('tile') as string
   const o = await T('origin') as { x: number; z: number }
