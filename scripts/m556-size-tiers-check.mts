@@ -150,6 +150,34 @@ try {
     }
     await call(p, '__vxHalo', halo0)
     console.log(`  .. fps per halo option (shipped n${halo0.n}/s${halo0.step}/${halo0.join}): ${hp.join(' · ')}`)
+    // s7 (--opts): Alex's halo/aura choices, read only, same held scene, each with its % vs tiers off (an OFF re-read inside
+    // the leg, so the % is not against a reading minutes old): A as shipped, B aura dropped + halo 2 strokes every 2nd bead,
+    // C aura dropped + halo 3 strokes every 2nd bead. (D "aura thinned" has no live probe: not read.) --shots: opt-A/B/C.jpg
+    if (process.argv.includes('--opts')) {
+      const set = async (drop: string[], h: { n: number; step: number; join: string }) => { await call(p, '__vxTierDrop', drop); await call(p, '__vxHalo', h); await waitGameSeconds(clk, 0.3) }
+      const OPTS = [
+        { k: 'A', drop: [] as string[], h: halo0 },
+        { k: 'B', drop: ['aura'], h: { n: 2, step: 2, join: 'bevel' } },
+        { k: 'C', drop: ['aura'], h: { n: 3, step: 2, join: 'bevel' } },
+      ]
+      const r: Record<string, number[]> = {}
+      for (const pass of [0, 1]) { // two passes, A B C OFF each: the mean cancels a slow drift
+        for (const o of OPTS) {
+          await set(o.drop, o.h)
+          if (SHOTS && pass === 0) await p.screenshot({ path: `${SHOTS}/opt-${o.k}.jpg`, type: 'jpeg', quality: 92 })
+          ;(r[o.k] ??= []).push(await fps(p))
+        }
+        await set([], halo0); await call(p, '__vxTierOff', true); await waitGameSeconds(clk, 0.3)
+        if (SHOTS && pass === 0) await p.screenshot({ path: `${SHOTS}/opt-OFF.jpg`, type: 'jpeg', quality: 92 })
+        ;(r.OFF ??= []).push(await fps(p))
+        await call(p, '__vxTierOff', false); await waitGameSeconds(clk, 0.3)
+      }
+      await set([], halo0)
+      const mean = (a: number[]) => +(a.reduce((s, x) => s + x, 0) / a.length).toFixed(1)
+      const offM = mean(r.OFF)
+      console.log(`  .. OPTS OFF ${r.OFF.join('/')} (mean ${offM}) · ${OPTS.map((o) => `${o.k} ${r[o.k].join('/')} (mean ${mean(r[o.k])}, cost ${(100 * (1 - mean(r[o.k]) / offM)).toFixed(1)}%)`).join(' · ')}`)
+      console.log(`  .. OPTS_JSON ${JSON.stringify({ off: offM, ...Object.fromEntries(OPTS.map((o) => [o.k, { fps: mean(r[o.k]), cost: +(100 * (1 - mean(r[o.k]) / offM)).toFixed(1) }])) })}`)
+    }
   }
   const big1 = await bigNow()
   await call(p, '__vxHold', false)
