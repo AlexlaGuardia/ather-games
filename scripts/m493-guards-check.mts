@@ -1,0 +1,60 @@
+// BETA M493: the Puppet Guard models on the guard bench (/shimmer/dev/guards, owner-gated). Asserts all four glbs load in the browser,
+// each has its 'hand-r' socket with a gun on it (the player's own, sigil-free), human height, the suit has its 'wake' clip, the
+// figures actually draw (pixels off the backdrop), and 0 page errors. Shoots the look sheet to docs/looks/m493-guards-2026-12-12/:
+// the lineup beside a keeper, each figure front / 3/4 / side, Seren flaked (the hit tell), the suit woken off its stand.
+//   npx tsx scripts/m493-guards-check.mts [--url https://ather.games]
+import puppeteer from 'puppeteer-core'
+import { readFileSync, mkdirSync } from 'node:fs'
+const i = process.argv.indexOf('--url'), url = i > 0 ? process.argv[i + 1] : 'https://ather.games'
+const OUT = 'docs/looks/m493-guards-2026-12-12'
+mkdirSync(OUT, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const ownerKey = process.env.OWNER_KEY ?? (() => { try { return /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() } catch { return undefined } })()
+const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+let fails = 0
+const ok = (c: boolean, l: string) => { console.log(`  ${c ? 'ok  ' : 'FAIL'} ${l}`); if (!c) fails++ }
+const VIEWS: [string, number][] = [['front', 0], ['34', 0.75], ['side', Math.PI / 2]]
+const SHOTS: [string, string][] = [['lineup', ''],
+  ...['seren', 'cade', 'wren', 'suit'].flatMap(f => VIEWS.map(([v, y]) => [`${f}-${v}`, `only=${f}&yaw=${y.toFixed(4)}`] as [string, string])),
+  ['seren-flake-50', 'only=seren&yaw=0.75&flake=0.5'], ['cade-flake-85', 'only=cade&yaw=0.75&flake=0.85'], ['suit-woken', 'only=suit&yaw=0.75&wake=1']]
+type Bench = { loaded: number; figs: { id: string; tris: number; socket: boolean; gun: string | null; flake: number; clip: string | null; height: number }[] }
+try {
+  const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
+  const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  if (ownerKey) await p.goto(`${url}/owner?key=${encodeURIComponent(ownerKey)}`, { waitUntil: 'load', timeout: 60000 })
+  for (const [name, q] of SHOTS) {
+    await p.goto(`${url}/shimmer/dev/guards${q ? '?' + q : ''}`, { waitUntil: 'load', timeout: 180000 })
+    const t = Date.now(); let b: Bench | null = null
+    while (Date.now() - t < 120000) { b = await p.evaluate(() => (window as any).__guardsBench ?? null).catch(() => null); if (b && b.loaded === 4) break; await sleep(500) }
+    await sleep(2500)
+    // pixels off the backdrop in the middle of the canvas = something drew
+    const drawn = await p.evaluate(() => {
+      const c = document.querySelector('[data-bench="guards"] canvas') as HTMLCanvasElement | null; if (!c) return -1
+      const k = document.createElement('canvas'); k.width = 200; k.height = 200; const x = k.getContext('2d')!
+      x.drawImage(c, c.width * 0.3, c.height * 0.15, c.width * 0.4, c.height * 0.7, 0, 0, 200, 200)
+      // the floor's lit colour, sampled at the canvas's bottom-left corner (nothing stands there); a pixel counts when it is
+      // neither the sky backdrop nor the floor, so the floor plane alone reads ~0
+      const f = document.createElement('canvas'); f.width = f.height = 1; const fx = f.getContext('2d')!
+      fx.drawImage(c, c.width * 0.02, c.height * 0.96, 2, 2, 0, 0, 1, 1); const fl = fx.getImageData(0, 0, 1, 1).data
+      const d = x.getImageData(0, 0, 200, 200).data; let n = 0
+      for (let j = 0; j < d.length; j += 4) if (Math.abs(d[j] - 0xcf) + Math.abs(d[j + 1] - 0xd6) + Math.abs(d[j + 2] - 0xdf) > 40
+        && Math.abs(d[j] - fl[0]) + Math.abs(d[j + 1] - fl[1]) + Math.abs(d[j + 2] - fl[2]) > 40) n++
+      return n / 40000
+    })
+    await p.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 85 })
+    ok(!!b && b.loaded === 4 && drawn > 0.03, `${name}: 4 glbs loaded, figure drawn (${(drawn * 100).toFixed(1)}% of the middle off the backdrop)`)
+    if (name === 'lineup' && b) {
+      for (const f of b.figs) {
+        ok(f.socket && !!f.gun, `${f.id}: hand-r socket holds ${f.gun}`)
+        ok(f.height > 1.5 && f.height < 2.2, `${f.id}: height ${f.height} m (keeper 1.80; the suit's includes its stand + gun)`)
+        console.log(`       ${f.id}: ${f.tris} tris dressed (ink incl.)`)
+      }
+      ok(b.figs.find(f => f.id === 'suit')?.clip === 'wake', 'suit: wake clip present')
+      const calls = await p.evaluate(() => (window as any).__guardsBench.calls())
+      console.log(`       draw calls, whole bench incl. keeper + floor: ${calls}`)
+    }
+    if (name.includes('flake') && b) ok(b.figs.filter(f => f.id !== 'suit').every(f => f.flake > 0.4), `${name}: flake set on the Three (${b.figs.map(f => f.flake).join(',')})`)
+  }
+  ok(errs.length === 0, `page errors: ${errs.length} ${errs.join(' | ')}`)
+} finally { await br.close() }
+console.log(fails ? `FAIL (${fails})` : 'ALL PASS'); process.exit(fails ? 1 : 0)

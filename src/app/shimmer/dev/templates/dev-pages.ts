@@ -105,6 +105,14 @@ export const DEV_PAGES: DevPage[] = [
     keywords: ['folk', 'npc', 'gregory', 'villager', 'human', 'rig', 'character', 'wave', 'talk'],
   },
   {
+    path: '/shimmer/dev/guards',
+    title: 'The Guard Bench',
+    blurb: 'The Crucible Throne Puppet Guards (Seren, Cade, Wren) and a waking manalic suit, beside a keeper for scale.',
+    group: 'glass',
+    era: 'live',
+    keywords: ['guards', 'puppet', 'crucible', 'throne', 'seren', 'cade', 'wren', 'suit', 'armour', 'm493'],
+  },
+  {
     path: '/shimmer/dev/sky',
     title: 'The Ather sky',
     blurb: 'The Core at every hour: blaze by day, banked to a veined coal by night, the rim kindling in the turn.',
