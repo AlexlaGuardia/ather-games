@@ -129,8 +129,9 @@ try {
   await tap('[data-vx-loop]')
   ok((await info(p)).ctl.afk && (await p.evaluate(() => document.querySelector('[data-vx-loop]')?.getAttribute('data-vx-loop'))) === 'on', 'T: Loop chip turns the serpentine on')
   await shot(p, 'e-phone-loop-on')
-  const hide = () => p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')) })
-  const show = () => p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')) })
+  // string evaluates: tsx wraps an inline getter in __name(), which the page does not have
+  const vis = (v: string) => p.evaluate(`Object.defineProperty(document, 'visibilityState', { configurable: true, get: function () { return '${v}' } }); document.dispatchEvent(new Event('visibilitychange'))`)
+  const hide = () => vis('hidden'), show = () => vis('visible')
   await hide(); await sleep(200)
   ok(!(await info(p)).ctl.paused, 'T: backgrounded with Loop on: keeps looping (no pause)')
   await show(); await sleep(100)
