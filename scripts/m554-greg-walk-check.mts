@@ -17,6 +17,7 @@
 //      walking), then sets off once it closes, with his set-off cue (a wave before his first step); B also: the handoff comes
 //      HANDOFF_AFTER game s after walk-4 (their lines no longer stack); P  7 m off Bonn after the handoff, the prompt is hers (walk 8:
 //      `E · talk to Greg`); G  after F, Bonn's talk clicked through: the W6 dial card waits DIAL_SETTLE_S after her talk closes
+//   s7b (review): looks only: w shot before I (W1 card, bag shut), a0 his set-off wave, the ARROW read (pill turn vs questTurn at Greg / Bonn), g off the line to her house
 //   default --legs ab (A + B), --legs c (C1 + C2)
 // Waits count GAME time (scripts/lib/game-time.mts).
 //   npx tsx scripts/m554-greg-walk-check.mts [--url https://ather.games] [--out docs/looks/m554-s2-2026-12-11]
@@ -32,6 +33,7 @@ import { gladeGateHopSpot, gladeKeepers } from '../src/app/shimmer/open/ather/gl
 import { WALK_LINES, WALK_SPEAKER } from '../src/app/shimmer/open/ather/greg-walk-lines'
 import { STOP_R, walkPlan, routeArc, HANDOFF_AFTER } from '../src/app/shimmer/open/ather/greg-walk'
 import { DIAL_SETTLE_S } from '../src/app/shimmer/open/ather/walkthrough'
+import { questTurn } from '../src/app/shimmer/open/shared/quest-line'
 import { gregWalkPlaces } from '../src/app/shimmer/open/ather/greg-walk-places'
 import { T11_SCENE, T11, WHERE_ANSWER, T12, SPLIT_MAIN, SPLIT_ASK, T14, STAY, STAY_YES, HUB_OPEN } from '../src/app/shimmer/open/shared/spine-gate-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -152,15 +154,30 @@ try {
       const b = !!document.querySelector('[data-talk-bubble]'); if (r.hadBubble && !b) r.bubbleOff = performance.now(); r.hadBubble = b
       if (r.dialAt === null && document.querySelector('[data-walk="dial"]')) r.dialAt = performance.now() }, 100) })
   const S7 = () => p.evaluate(() => (window as any).__m554s7) as Promise<{ t: Record<string, number>; cue: boolean; bubbleOff: number | null; dialAt: number | null }>
+  // s7b (review: the quest arrow's turn was never read): the pill's ▲ turn off the DOM beside the keeper's pose + Greg's spot, the same
+  // instant; compared with questTurn() at Greg and at Bonn. Only reads where those two differ by > ARROW_SPLIT say which one it points at.
+  const ARROW_SPLIT = 0.35, ARROW_TOL = 0.2, arrowReads: { dom: number; greg: number; bonn: number; text: string }[] = []
+  const wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a }
+  const readArrow = async (tag: string) => {
+    const r = await p.evaluate(() => { const o = document.querySelector('[data-hud="objective"]'), sp = o?.querySelector('span') as HTMLElement | null, m = sp?.style.transform.match(/rotate\((-?[\d.e-]+)rad\)/)
+      const g = (window as any).__greg, k = (window as any).__lanceProbe?.pose(), w = (window as any).__gwalk
+      return { dom: m ? +m[1] : null, text: o?.textContent ?? '', g: g ? { x: g.x, z: g.z } : null, k: k ? { x: k.x, z: k.z, yaw: k.yaw } : null, on: !!w?.on } }).catch(() => null)
+    if (!r || r.dom === null || !r.g || !r.k || !r.on) return null
+    const b = gladeKeepers().find(x => x.id === 'bonn')!, a = { dom: r.dom, greg: questTurn(r.k, r.g), bonn: questTurn(r.k, b), text: r.text }
+    arrowReads.push(a); console.log(`  (arrow ${tag}: dom ${a.dom.toFixed(2)} rad, at Greg ${a.greg.toFixed(2)}, at Bonn ${a.bonn.toFixed(2)}, "${a.text}")`); return a
+  }
   // M351 W1-W5 (the pack walkthrough) owns the screen right after Greg's send: a player does it, then walks; Greg waits for it
   if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 8000)) {
     const click = (sel: string) => p.evaluate((q: string) => { const e = document.querySelector(q) as HTMLElement | null; e?.click(); return !!e }, sel)
+    if (LEGS !== 'c') {   // s7b (review): s7 shot this with the bag open, which blurs the world: shoot it first with W1's small card, Greg up
+      await waitFor(clk, () => p.evaluate(() => { const g = (window as any).__greg; return g?.pose === 'stand' && g?.action === 'idle' }), { gameS: 10, capRealS: 120 })
+      await shot('w-greg-waits-under-pack.png')
+    }
     await p.keyboard.press('KeyI'); await sleep(1500)
     if (LEGS !== 'c') {   // s7 (walk 8 N1): under the lock he is up and waiting for you, not on his bench
       const ok1 = await poll(async () => { const w = await p.evaluate(() => { const g = (window as any).__greg, gw = (window as any).__gwalk; return { on: !!gw?.on, pose: g?.pose, action: g?.action, card: !!document.querySelector('[data-walk]') } }); return w.on && w.pose === 'stand' && w.action === 'idle' && w.card }, 15000)
       const w = await p.evaluate(() => { const g = (window as any).__greg, gw = (window as any).__gwalk; return { on: !!gw?.on, pose: g?.pose, action: g?.action, said: (gw?.said ?? []).length, card: !!document.querySelector('[data-walk]') } })
       ok(ok1 && w.said === 0, `W: under the pack walkthrough Greg's walk is on and he stands waiting (no line): ${JSON.stringify(w)}`)
-      await shot('w-greg-waits-under-pack.png')
     }
     await click('[data-walk-advance]'); await sleep(1000)
     await click('[data-pack-tab="journal"]'); await sleep(1000)
@@ -168,6 +185,12 @@ try {
     await click('[data-entry="first-steps"]'); await sleep(1000)
     for (let i = 0; i < 4 && await p.evaluate(() => !!document.querySelector('[data-walk]')); i++) { await click('[data-walk-advance]'); await click('[data-entry="first-steps"]'); await sleep(1000) }
     ok(!(await p.evaluate(() => !!document.querySelector('[data-walk]'))), 'the pack walkthrough (W1-W5) done')
+    if (LEGS !== 'c') {   // s7b (review): his set-off wave in a frame: shoot the moment he waves (no set-down, so no veil; the hop spot faces him)
+      const waving = () => p.evaluate(() => { const g = (window as any).__greg; return !!g?.walk && g.walk.i === 0 && !g.walk.said.length && g.action === 'wave' })
+      const t0 = Date.now(); while (!(await waving().catch(() => false)) && Date.now() - t0 < 30000) await sleep(150)   // UI settle for a frame, not an assert (r.cue asserts it)
+      if (await waving().catch(() => false)) { try { await p.screenshot({ path: `${out}/a0-greg-wave-sets-off.png` }) } catch { /* slow frame */ }
+        console.log(`  (shot a0-greg-wave-sets-off.png: waving at the frame: ${await waving().catch(() => false)})`) } else console.log('  (no wave seen for a0: not shot)')
+    }
   }
   // ── the walk
   const GW = () => p.evaluate(() => { const w = (window as any).__gwalk, g = (window as any).__greg; return { started: !!w?.started, on: !!w?.on, said: (w?.said ?? []).map((x: any) => x.id) as string[], greg: g ? { x: g.x, z: g.z, action: g.action, walk: g.walk } : null } })
@@ -177,11 +200,13 @@ try {
     const G1 = (await GW()).greg
     ok((await waitFor(clk, async () => { const g = (await GW()).greg; return !!g && !!G1 && Math.hypot(g.x - G1.x, g.z - G1.z) > 5 }, { gameS: 25, capRealS: 400 })).ok, `A: Greg moves off (from ${JSON.stringify(G1 && { x: +G1.x.toFixed(1), z: +G1.z.toFixed(1) })})`)
     const lookAtGreg = async () => { const g = (await GW()).greg; if (g) await A('gladeAt', hop.x, hop.z, faceTo(hop.x, hop.z, g.x, g.z)) }   // the same spot, turned to him
-    await lookAtGreg(); await shot('a-greg-sets-off.png')
+    await lookAtGreg(); await shot('a-greg-sets-off.png'); await readArrow('a shot')
     // A: the keeper stays put (wandered / dawdled): walk-wait, then walk-wait2
-    ok((await waitFor(clk, async () => (await GW()).said.includes('walk-wait'), { gameS: 40, capRealS: 600 })).ok, `A: wander -> walk-wait (said ${JSON.stringify((await GW()).said)})`)
+    ok((await waitFor(clk, async () => { await readArrow('A'); return (await GW()).said.includes('walk-wait') }, { gameS: 40, capRealS: 600 })).ok, `A: wander -> walk-wait (said ${JSON.stringify((await GW()).said)})`)
     ok((await chat()).includes(`${WALK_SPEAKER}: ${WALK_LINES['walk-wait'][0]}`), `A: the line on screen: "${WALK_SPEAKER}: ${WALK_LINES['walk-wait'][0]}"`)
-    ok((await waitFor(clk, async () => (await GW()).said.includes('walk-wait2'), { gameS: 20, capRealS: 400 })).ok, 'A: still away -> walk-wait2')
+    ok((await waitFor(clk, async () => { await readArrow('A'); return (await GW()).said.includes('walk-wait2') }, { gameS: 20, capRealS: 400 })).ok, 'A: still away -> walk-wait2')
+    { const split = arrowReads.filter(a => Math.abs(wrap(a.greg - a.bonn)) > ARROW_SPLIT), atG = split.filter(a => Math.abs(wrap(a.dom - a.greg)) <= ARROW_TOL)
+      ok(split.length >= 3 && atG.length === split.length, `ARROW (s7b): while Greg walks the quest arrow points at HIM, not Bonn: ${atG.length}/${split.length} reads at Greg (of ${arrowReads.length}; text "${arrowReads[0]?.text ?? ''}")`) }
     await shot('b-wait-up.png')   // s4: no turn first: lookAtGreg's set-down veil hid the whole frame (run 1211-225842); a's turn still faces his way
     // B: follow him, set down 4 m behind him each poll (a walking keeper stand-in), to the end of the walk
     const dists: Record<string, number> = {}
@@ -226,10 +251,10 @@ try {
     // facing her: he stays ahead of the camera, past her. A spot that gives no Bonn prompt (her house) falls back to s5's road-side one.
     const gNow = (await GW()).greg ?? gF, ux = bonn.x - gNow.x, uz = bonn.z - gNow.z, ul = Math.hypot(ux, uz) || 1
     const far = (deg: number) => { const r = (deg * Math.PI) / 180; return { x: bonn.x + ((ux * Math.cos(r) - uz * Math.sin(r)) / ul) * 2.8, z: bonn.z + ((ux * Math.sin(r) + uz * Math.cos(r)) / ul) * 2.8 } }
-    let fOk = false
+    let fOk = false, fAt = fS
     for (const c of [far(30), far(-30), fS]) {
       if (!(await setDown(c.x, c.z, faceTo(c.x, c.z, bonn.x, bonn.z)))) continue
-      if (await poll(async () => /Bonn/.test(await promptTxt()), c === fS ? 30000 : 12000)) { fOk = true; console.log(`  (F spot ${c === fS ? 'road side (fallback)' : 'far side of Bonn from Greg'})`); break }
+      if (await poll(async () => /Bonn/.test(await promptTxt()), c === fS ? 30000 : 12000)) { fOk = true; fAt = c; console.log(`  (F spot ${c === fS ? 'road side (fallback)' : 'far side of Bonn from Greg'})`); break }
     }
     ok(fOk, 'F: set down on Bonn\'s path facing her')
     ok(/Bonn/.test(await promptTxt()), `F: her E prompt is up ("${await promptTxt()}")`)
@@ -253,6 +278,18 @@ try {
     ok(await poll(async () => (await S7()).dialAt !== null, 45000), 'G: the W6 dial card comes after her talk')
     { const r = await S7(), gap = r.dialAt !== null && r.bubbleOff !== null ? (r.dialAt - r.bubbleOff) / 1000 : NaN
       ok(gap >= DIAL_SETTLE_S - 0.25, `G: W6 waited ${gap.toFixed(1)} s after her talk closed (>= ${DIAL_SETTLE_S}; walk 8: at once, on top of her Hazel send)`)
+      // s7b (review): s7's g had the camera inside Bonn's house (the F spot sits on the line from her to it). Step 60-90 deg round her off
+      // that line, facing her, on a spot whose camera side (2-6 m behind the keeper) is clear of solids; then shoot with the W6 card up
+      const fx = fAt.x - bonn.x, fz = fAt.z - bonn.z, fl = Math.hypot(fx, fz) || 1, ky = (await p.evaluate(() => (window as any).__lanceProbe?.pose()?.y ?? 0)) as number
+      const rot = (deg: number) => { const r = (deg * Math.PI) / 180; return { x: bonn.x + ((fx * Math.cos(r) - fz * Math.sin(r)) / fl) * 3.5, z: bonn.z + ((fx * Math.sin(r) + fz * Math.cos(r)) / fl) * 3.5 } }
+      let gAt: { x: number; z: number; deg: number } | null = null
+      for (const deg of [75, -75, 90, -90, 60, -60]) {
+        const c = rot(deg), yaw = faceTo(c.x, c.z, bonn.x, bonn.z), bx2 = Math.sin(yaw), bz2 = Math.cos(yaw)   // behind = -forward
+        const clear = await p.evaluate((pts: number[][], y: number) => pts.every(([x, z]) => (window as any).__lanceProbe?.free(x, z, y) !== false), [0, 2, 4, 6].map(m => [c.x + bx2 * m, c.z + bz2 * m]), ky)
+        if (clear) { gAt = { ...c, deg }; break }
+      }
+      if (gAt) { await setDown(gAt.x, gAt.z, faceTo(gAt.x, gAt.z, bonn.x, bonn.z)); console.log(`  (g spot ${gAt.deg} deg round Bonn off the F line; W6 card up: ${await p.evaluate(() => !!document.querySelector('[data-walk="dial"]'))})`) }
+      else console.log('  (g: no clear spot 60-90 deg off the F line; shot from F)')
       await shot('g-w6-after-settle.png') }
   } else {
   // ── C (s3): both walks from his bench. The route as the page builds it (gregWalkPlaces() = from his bench, his seat)
