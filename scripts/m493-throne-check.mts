@@ -92,6 +92,7 @@ ok(t0.drawn === 3 && t0.guards.map((g: any) => g.name).join() === 'Cade,Seren,Wr
 // the wooden door, solid while shut (a box query across the doorway between the antechamber and the Vault)
 const doorAt = () => p.evaluate((v: any) => (window as any).__crucible.at(v.x, v.y + 3, v.z - 4, 1.6), C.ve) as Promise<string[]>
 ok((await doorAt()).includes('vaultdoor') && !t0.doorOpen, `g1. the wooden door is shut + solid`)
+await shot(C.ve.x + 3, C.ve.y + 1.7, C.ve.z + 3, yawTo(C.ve.x + 3, C.ve.z + 3, C.ve.x, C.ve.z - 30), 0.02, 'c0-door-shut.jpg')
 // keeper onto the Throne, well clear of every plinth (the guards hold: they must not fire on it)
 const kx = seren.post.x + 40, kz = seren.post.z - 34
 const tough = () => p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) { k.maxHp = 1e6; k.hp = 1e6 } })
@@ -114,7 +115,8 @@ await waitGameSeconds(clk, 15)
   ok(t.guards.every((g: any) => Math.hypot(g.x - g.post.x, g.z - g.post.z) < 0.01), `g2. holding guards never leave their plinths`)
   ok(h0 === h1, `g2. my keeper ${Math.hypot(kx - seren.post.x, kz - seren.post.z).toFixed(0)} m from the plinths is not fired on (hp ${h0} -> ${h1})`)
 }
-await shot(seren.post.x, TY + 1.7, seren.post.z - 30, yawTo(seren.post.x, seren.post.z - 30, seren.post.x, seren.post.z), 0.05, 'a-guards-hold-plinths.jpg')
+// in front of the plinths (the throne faces +z; the plinths stand before it), looking back at the three and the throne behind them
+await shot(seren.post.x + 4, TY + 2.6, seren.post.z + 17, yawTo(seren.post.x + 4, seren.post.z + 17, seren.post.x, seren.post.z - 6), -0.06, 'a-guards-hold-plinths.jpg')
 // g3 THE TURN: the clock past the Throne's time (3 floor windows after the glyph); the held foe drops out first, so my keeper is the
 // only body on the Throne (the turned guards must come for it)
 await p.evaluate((id: string) => (window as any).__crucibleSquads.down(id), foe.id)
@@ -132,7 +134,8 @@ await waitGameSeconds(clk, 14)
   ok(moved.every((d: number) => d > 3) && t.guards.every((g: any) => Math.abs(g.y - TY) < 0.01), `g3. turned guards left their plinths onto the floor (${moved.map((d: number) => d.toFixed(1)).join(' / ')} m)`)
   ok(h !== null && hT !== null && h < hT, `g3. they hunt my keeper too, far from the plinths (hp ${hT} -> ${h})`)
   console.log(`  status on the Throne after the turn: "${(await status(p)).slice(0, 90)}"`) }
-await shot(kx - 8, TY + 2.2, kz - 10, yawTo(kx - 8, kz - 10, seren.post.x, seren.post.z), -0.05, 'b-guards-turned.jpg')
+{ const t = await sq(p); const gx = t.guards.reduce((a: number, g: any) => a + g.x, 0) / 3, gz = t.guards.reduce((a: number, g: any) => a + g.z, 0) / 3
+  await shot(gx + 10, TY + 3, gz + 14, yawTo(gx + 10, gz + 14, gx, gz), -0.12, 'b-guards-turned.jpg') }
 // g4 THE END: every other squad drops out (automation: as at 0 hp) -> my squad is the last standing
 await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), kx, kz, TY + 0.3)
 await tough()

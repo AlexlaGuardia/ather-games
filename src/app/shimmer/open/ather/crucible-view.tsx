@@ -151,15 +151,15 @@ function CrucibleSquads({ c, squads }: { c: Crucible; squads: number }) {
   const throne = useMemo(() => newThrone(c), [c, match])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setThroneLive({ t: throne, me: () => arena.me }); return () => { setThroneLive(null); c.opened.clear() } }, [throne, arena, c])
   const guardsRef = useRef<THREE.InstancedMesh>(null)
-  const guardGeo = useMemo(() => new THREE.CapsuleGeometry(0.5, 1.7, 2, 8), [])
-  // graybox: the constructs a pale dead grey, lit a little from inside so they read against the Throne's stone
-  const guardMat = useMemo(() => new THREE.MeshLambertMaterial({ color: '#c4c2bd', emissive: '#2c2b29', flatShading: true }), [])
+  const guardGeo = useMemo(() => new THREE.CapsuleGeometry(0.6, 1.9, 2, 8), [])
+  // graybox: the constructs a dark dead grey (no colour: canon gives the Three none; dark so they read against the Throne's pale deck)
+  const guardMat = useMemo(() => new THREE.MeshLambertMaterial({ color: '#4a4845', emissive: '#151413', flatShading: true }), [])
   useEffect(() => () => { guardGeo.dispose(); guardMat.dispose() }, [guardGeo, guardMat])
   const scene = useThree(t => t.scene)
   const mine = (b: CrucibleBot) => b === arena.me || (b.bot && (!arena.runs || arena.runs(b)))
   const drawGuards = () => {
     const g = guardsRef.current; if (!g) return
-    throne.guards.forEach((q, i) => { o.position.set(q.x, q.y + 1.35, q.z); o.rotation.set(0, q.yaw, 0); o.scale.setScalar(1); o.updateMatrix(); g.setMatrixAt(i, o.matrix) })
+    throne.guards.forEach((q, i) => { o.position.set(q.x, q.y + 1.55, q.z); o.rotation.set(0, q.yaw, 0); o.scale.setScalar(1); o.updateMatrix(); g.setMatrixAt(i, o.matrix) })
     g.instanceMatrix.needsUpdate = true; g.computeBoundingSphere()
   }
   /** the wooden door's instance in the floor mesh, scaled to nothing once it is open (its solid is gone from crucible-map's solids()) */
