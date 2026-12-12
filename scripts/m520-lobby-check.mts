@@ -12,6 +12,8 @@
 //      G's stage, Abort only (no Launch: the host launches), nothing of the world drawn over it (minimap / toasts / prompts: the
 //      lobby is the top element at the corners + centre); A Launches -> G's lobby searches on the host's clock (waitMs 300000,
 //      <= 5:00 and > 4:30); G Aborts -> G's lobby shuts, G is out of the unit (A sees Not coming); A Aborts -> back open
+//   l6 (s4) THE CHORD GOES IN TOGETHER (l3 runs with G in the unit): A invites again, G says yes; A presses Launch now -> both
+//      lobbies read going, A + G walk into ONE match + ONE squad (own pads), both match rooms up, seated in one squad on both
 //   l4 0 page errors
 //   npx tsx scripts/m520-lobby-check.mts [--url https://ather.games] [--out docs/looks/m520-s1-<date>] [--gl d3d12]
 //   npx tsx scripts/m493-queue-check.mts [--url https://ather.games] [--out docs/looks/m520-s1-<date>] [--gl d3d12]
@@ -215,17 +217,50 @@ async function until(p: Page, f: () => Promise<boolean>, capS: number): Promise<
   // l3 Launch now leg
   ok(await click(A, '[data-cru-open]'), 'l3. reopen the Crucible lobby')
   ok(await until(A, async () => !!(await A.$('[data-testid="cru-lobby"]')), 20), 'l3. lobby up')
+  // l6 (s4) THE CHORD GOES IN TOGETHER: l3's Launch now runs with G in the unit (it ran solo through s3; the solo rush is
+  // crucible-queue.test's): A invites again, G says yes and stands in the lobby, A presses Launch now -> BOTH lobbies read
+  // going, both walk into ONE match + ONE squad, both match rooms up, seated in one squad on both
+  ok(await until(A, async () => !!(await A.$('[data-cru-invite-go]')), 30) && await click(A, '[data-cru-invite-go]'), 'l6. A invites the chord again')
+  const asked6 = await until(G, async () => !!(await G.$('[data-cru-invite-yes]')), 60)
+  ok(asked6 && await click(G, '[data-cru-invite-yes]'), `l6. G says yes (${asked6})`)
+  const g6 = await until(G, async () => { const l = await lobby(G); return !!l?.open && (l as any).role === 'mate' && l.phase === 'open' }, 30)
+  const a6 = await until(A, () => A.evaluate(() => ((window as any).__cruQueue?.()?.party?.mates ?? []).some((m: any) => m.state === 'yes')), 30)
+  ok(g6 && a6, `l6. G stands in the lobby as a mate, A sees G coming (${g6}/${a6})`)
+  // the going frame on both: watch each lobby's phase until the page leaves (the walk waits 600 ms after the match)
+  const sawGoing = { A: false, G: false }, shot = { A: false, G: false }
+  const goWatch = setInterval(() => {
+    for (const [n, q] of [['A', A], ['G', G]] as const) void q.evaluate(() => (window as any).__cruLobby?.()?.phase ?? null).then(async ph => {
+      if (ph !== 'going' && ph !== 'matched') return
+      sawGoing[n] = true
+      if (!shot[n]) { shot[n] = true; await q.screenshot({ path: `${out}/${n === 'A' ? 'h-host-going' : 'i-mate-going'}.png` }).catch(() => { shot[n] = false }) }
+    }).catch(() => {})
+  }, 150)
   const t0 = Date.now()
-  ok(await click(A, '[data-cru-launch-now]'), 'l3. A presses Launch now')
-  const ua = await walked(A, 60)
+  ok(await click(A, '[data-cru-launch-now]'), 'l3. A presses Launch now (with G)')
+  const [ua, ug] = await Promise.all([walked(A, 60), walked(G, 90)])
+  clearInterval(goWatch)
   const took = (Date.now() - t0) / 1000
-  console.log('  A ->', ua?.toString(), `(${took.toFixed(1)} s)`)
+  console.log('  A ->', ua?.toString(), `(${took.toFixed(1)} s)`, '\n  G ->', ug?.toString(), '| going seen', JSON.stringify(sawGoing))
   ok(!!ua && took < 45, `l3. Launch now: matched at once (no 300 s wait), A walks into match ${ua?.get('match')} in ${took.toFixed(1)} s`)
+  ok(sawGoing.A && sawGoing.G, `l6. both lobbies read going before the walk (${JSON.stringify(sawGoing)})`)
+  ok(!!ua && !!ug && ua.get('match') === ug.get('match'), `l6. one match (${ua?.get('match')} / ${ug?.get('match')})`)
+  ok(!!ua && !!ug && ua.get('sq') === ug.get('sq') && ua.get('pad') !== ug.get('pad'), `l6. one squad, own pads (sq ${ua?.get('sq')} / ${ug?.get('sq')}, pad ${ua?.get('pad')} / ${ug?.get('pad')})`)
   if (ua) {
     await afterWalk(A)
     const cA = await installGameClock(A)
     ok(await up(A, cA), 'l3. the match room is up')
     await hideCard(A); await sleep(2000); await A.screenshot({ path: `${out}/d-launch-now-in-match.png` })
+  }
+  if (ua && ug) {
+    await afterWalk(G)
+    const cG = await installGameClock(G)
+    ok(await up(G, cG), 'l6. G has the match room up')
+    await hideCard(G); await tough(A); await tough(G)
+    const seated = await waitFor(cG, async () => { const a = await mr(A), b = await mr(G); return !!a && !!b && Object.keys(a.seats).length === 2 && Object.keys(b.seats).length === 2 }, { gameS: 30, capRealS: 240 })
+    const MA = await mr(A), MG = await mr(G)
+    ok(seated.ok && !!MA && !!MG && JSON.stringify(MA.seats) === JSON.stringify(MG.seats) && MG.seats[MA.me]?.squad === MG.seats[MG.me]?.squad && MG.seats[MG.me]?.squad === Number(ug.get('sq')),
+      `l6. seated in ONE squad on both: ${JSON.stringify(MG?.seats)}`)
+    await sleep(1500); await G.screenshot({ path: `${out}/j-mate-in-match.png` })
   }
   await CA.close(); await CG.close()
 }
