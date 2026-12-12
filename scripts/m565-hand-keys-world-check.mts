@@ -159,6 +159,9 @@ try {
   // 1 · the keyed run: the peers run it through the real gait path, the own doll with W held
   await p.evaluate((c: any) => (window as any).__keeperClips.swap('run', c), run as any)
   await p.keyboard.down('ShiftLeft'); await p.keyboard.down('KeyW')
+  // s2: let 3 frames RENDER with the swapped clip before the first sample (edesk 1212-132635: every keeper, the own doll too, missed
+  // its first 2 samples at fade 1.00 = bones from frames drawn before the swap, ~0.6 s a frame there)
+  await p.evaluate(() => new Promise<void>(r => { let n = 0; const f = () => (++n >= 3 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f) }))
   const samples: { k: string; clip: string | null; fade: number; h: H | null }[] = []
   for (let i = 0; i < 24; i++) {
     for (const k of keys()) samples.push({ k, clip: await clipOf(k), fade: await fadeOf(k), h: await hands(k) })
