@@ -78,9 +78,10 @@ check('reload keeps the draft', after.keys.length === 3 && Math.abs(after.keys[1
   await click('[data-key="0"]'); await settled(); const t0 = await tip(), h0 = await R()
   await click('[data-key="1"]'); await settled(); const t1 = await tip(), h1 = await R()
   check('posing the hand carries the rod with it', !!t0 && !!t1 && d(t0, t1) > 0.05, `tip moved ${t0 && t1 ? d(t0, t1).toFixed(3) : '?'} m, hand ${d(h0, h1).toFixed(3)} m`)
-  check('the grip section starts collapsed', !(await p.$('[data-gripknob]')))
-  await click('[data-act="grip"]')
-  await setRange('[data-gripknob="tilt"]', 0.9); await sleep(600)
+  // M562 s3: the grip is no longer folded away: it is the rinstick action's own set (one copy, Alex 12-12); the 11-22 assert
+  // 'starts collapsed' became 'shown with the rinstick action, gone with any other' (melee leg below)
+  check('the grip shows with the rinstick action', !!(await p.$('[data-group="rod"] [data-knob="ROD_TILT"]')))
+  await setRange('[data-knob="ROD_TILT"]', 0.9); await sleep(600)
   const t2 = await tip(), h2 = await R()
   check('the grip moves the rod in the mitt, the hand stays', !!t2 && d(t1!, t2) > 0.05 && d(h1, h2) < 1e-3, `tip moved ${t2 ? d(t1!, t2).toFixed(3) : '?'} m, hand ${d(h1, h2).toFixed(4)} m`)
   // M562 s2: the grip saves into the ONE hands tune (open:hands-tune.v1, ROD_*), no longer its own open:rod-grip.v1
@@ -92,6 +93,7 @@ check('reload keeps the draft', after.keys.length === 3 && Math.abs(after.keys[1
 // ── melee swing loads and shows ──
 await click('[data-action="melee.swing"]'); const mk = (await exp()).keys
 check('melee swing loads', (await exp()).id === 'melee.swing' && mk.length >= 2)
+check('the grip is gone with a non-rinstick action', !(await p.$('[data-knob^="ROD_"]')))
 for (let i = 0; i < mk.length; i++) { await click(`[data-key="${i}"]`); await settled(); await shot(`swing-key${i + 1}`) }
 // leave this browser clean
 await p.evaluate(() => localStorage.removeItem('open:hands-actions.v1'))

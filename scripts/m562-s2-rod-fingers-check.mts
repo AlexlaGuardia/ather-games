@@ -2,6 +2,8 @@
 // (the tip moves, the right mitt stays put); the FINGER sliders close the modelled fingers (the glove's reach along its fingers
 // drops) and the hand stays put; the values save into the ONE tune (open:hands-tune.v1) and a reload keeps them; defaults
 // (a fresh browser) = today's look (the 11-22 grip, fingers as modelled). Shots: the rod moved off the hand + fingers closed.
+// M562 s3: the rinstick sliders now live ONLY with the rinstick action (Actions tab, rinstick cast, paused on key 1, so the
+// hand holds still); the fingers sit there too, and moving them no longer jumps to Rest: the tab must stay Actions.
 //   OWNER_KEY=... npx tsx scripts/m562-s2-rod-fingers-check.mts [--url https://ather.games] [--out docs/looks/m562-s2-2026-12-11]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -29,8 +31,9 @@ const setRange = (sel: string, v: number) => p.$eval(sel, (el, v) => {
 const settled = async () => { let a = await R(); for (let i = 0; i < 40; i++) { await sleep(150); const b = await R(); if (d(a, b) < 1e-4) return b; a = b } return a }
 const open = async () => {
   await p.goto(`${url}/shimmer/dev/hands`, { waitUntil: 'load', timeout: 240000 })
-  await p.waitForFunction(() => !!document.querySelector('[data-preview="rod"]') && !!document.querySelector('canvas') && !!(window as any).__openHands, { timeout: 240000 })
-  await p.$eval('[data-preview="rod"]', el => (el as HTMLElement).click())
+  await p.waitForFunction(() => !!document.querySelector('[data-preview="actions"]') && !!document.querySelector('canvas') && !!(window as any).__openHands, { timeout: 240000 })
+  await p.$eval('[data-preview="actions"]', el => (el as HTMLElement).click()); await p.waitForSelector('[data-action="rinstick.cast"]', { timeout: 30000 })
+  await p.$eval('[data-action="rinstick.cast"]', el => (el as HTMLElement).click()); await p.$eval('[data-key="0"]', el => (el as HTMLElement).click())   // hold still on key 1
   await p.waitForFunction(() => !!(window as any).__heldRod?.tip?.(), { timeout: 30000 }); await settled()
 }
 const visible = (sel: string) => p.$eval(sel, el => { el.scrollIntoView({ block: 'center' }); const b = el.getBoundingClientRect(), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
@@ -52,7 +55,8 @@ for (const [w, h] of [[1280, 800], [1920, 1080]]) {
   await p.screenshot({ path: `${out}/rod-moved-${w}.jpg`, type: 'jpeg', quality: 82 })
   for (const k of ['INDEX', 'MIDDLE', 'FLIPPER']) await setRange(`[data-knob="CURL_${k}"]`, 0.8)
   await setRange('[data-knob="CURL_THUMB"]', 0.6); await sleep(600)
-  await p.$eval('[data-preview="rod"]', el => (el as HTMLElement).click())   // a finger slider shows Rest; back to the rod view
+  const tabNow = await p.evaluate(() => document.querySelector('[data-tab]')?.getAttribute('data-tab'))
+  check(`${w}: the finger sliders keep the tab (Actions)`, tabNow === 'actions' && !!(await p.$('[data-knob="ROD_TILT"]')), `tab ${tabNow}`)
   const h2 = await settled(), r1 = await reach(), t2 = await tip()
   check(`${w}: the finger sliders close the fingers (the hand stays)`, r1 < r0 - 0.03 && d(h1, h2) < 1e-3, `reach ${r0.toFixed(3)} -> ${r1.toFixed(3)} m, hand ${d(h1, h2).toFixed(4)} m`)
   await p.screenshot({ path: `${out}/rod-fingers-${w}.jpg`, type: 'jpeg', quality: 82 })
