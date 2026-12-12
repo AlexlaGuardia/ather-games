@@ -477,3 +477,12 @@
 - 12-11 16:55 Alex on ?grimoire=2: not what we talked about: orbs WAY bigger + floating OUTSIDE the panel (in the game view); field journal stays where it is now, its icon looks out of place. Each spirit needs a real shot as its icon (stop using concept art).
 - 12-11 eve (Alex, hands tuner): move the rinnstick independently from the hand (rn it's attached to the back of the hand); a slider per finger to open/close it. -> M562 s2
 - 12-11 night (Alex, emote sounds): made most picks; last three (GG, thanks, oops) need a retry. -> M561 s1b
+- 12-12 01:57 UTC M510 walk 8 (play-M510walk8, edesk GPU, prod, run 1212-014650-3315213, 0 page errors, M523 PASS; reached Bonn's welcome; report cortex/watch/m510-walk8-2026-12-12.md, shots docs/looks/m510-walk-2026-12-12/r8/). Friction, walk 8:
+  - [walk 8] N1 S2: Greg's walk-along waits for the 'Press [I]' card + Morel's whole pack tour (W1-W5) and nothing says so; run 1 ignored the card -> Greg sat 480 game s, quest 'Talk to Bonn. · 227 m' (gwalk start gate !walkBlockRef). -> PLAY
+  - [walk 8] N2 S3: Greg sets off with no word / no follow cue; quest still 'Talk to Bonn. · 227 m'; first line 35 game s later. -> PLAY (+ @lark set-off line if wanted)
+  - [walk 8] N3 S3: walk-4 and the handoff 7 game s apart, stacked on the log; Bonn behind Greg at the handoff frame. -> PLAY / ALEX look
+  - [walk 8] N4 S4: walk lines print in the top-left log ('Greg: ...'), nothing at Greg mid-screen. -> ALEX/PLAY
+  - [walk 8] N5 S4: at Bonn after the handoff the prompt says 'E · talk to Greg' (7 m) while the quest is Talk to Bonn. -> PLAY
+  - [walk 8] N6 S4: W6 dial card lands on Bonn's Hazel send (two asks at once). -> PLAY
+  - [walk 8] N7 S4: camera inside Bonn's house wall at her welcome (half the screen brown; may be the stand-in spot). N8 S4 low: Greg's route along/through Bonn's fence. -> PLAY
+  - [walk 8] fixed since walk 7: Greg prompt label (M553), chip tips after the talks, map pop not seen; still: CLICK TO RESUME pill, 'E to go in'.
