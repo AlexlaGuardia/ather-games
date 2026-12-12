@@ -4,25 +4,26 @@
 //   B. owner: open a tile, raise a RIDGE (three overlapping raises, 10 m), FLATTEN a pad, prove one undo/redo round trip, SAVE
 //   C. the game (fresh page, ?waymark=greg, tp onto that tile): its ground under the ridge and pad = the editor's heights
 //      (5 cm), the pad is flat, the ridge's flank is steeper than the walker may climb (terrain-world MAX_WALK_GRADIENT)
-//   D. ALWAYS (finally): the tile's edit maps go back to what they were before the check (it edits the live world file)
+//   D. ALWAYS (finally, M446 mock): GUARD clean, the REAL ather2 store + public live layer exactly as before (nothing to put back)
 // M83 s1a (11-22): Save now writes the World Builder DRAFT; the check PUBLISHES ('check: terrain-editor-check') and its restore
 //   ROLLS BACK to the version live before it + puts the owner's draft back (scripts/builder-check.mts proves the store itself).
 //   0 page errors on both pages.
-// SETUP (stated): OWNER_KEY from .env or env. Tile default w-4_-2 (far west, 99.8 % land, nothing staged there).
-//   npx tsx scripts/terrain-editor-check.mts [--url https://ather.games] [--tile w-4_-2] [--out dir]
+// ★ M446 mock (world-M446mock 12-12): the editor runs on the v2 map 'ather2' against a MOCK store (scripts/lib/mock-builder-store.mts,
+//   seeded from one READ-ONLY real GET; Save/Publish land in memory; the game page is served the mock live layer). Any other real-store
+//   write (/shimmer/save-*) is ABORTED and fails the check. --mut-stale-live: the game gets the live layer WITHOUT the tile (C red).
+// SETUP (stated): OWNER_KEY from .env or env (or the EliteDesk's owner.env). Leg C renders the Wilds: run on the EDESK, never the box
+//   browser. Tile default w-4_-2.
+//   npx tsx scripts/terrain-editor-check.mts [--url https://ather.games] [--tile w-4_-2] [--out dir] [--mut-stale-live]
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { MAX_WALK_GRADIENT } from '../src/app/shimmer/open/terrain-world'
 import { WILDS_DIR } from './lib/wilds-data.mts'   // M446: the live (v2) Wilds data root
+import { MockBuilderStore, closeSafely, realGet, storeHash } from './lib/mock-builder-store.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), TILE = flag('--tile', 'w-4_-2'), out = flag('--out', '/tmp/terrain-editor-check')
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.log('no OWNER_KEY (env or .env)'); process.exit(2) }
-// ★ M446 s48 STOP: this check opens the editor with no ?map= (= the live v2 Wilds 'ather2' since M396 s2) but reads, saves, publishes
-// and restores the v1 'wilds' store: the page's autosave can land in Alex's live v2 draft and the restore never touches it. It REFUSES
-// to run (exit 2) until rewritten onto a mock store on map ather2 (builder-fly / m85-scenery pattern). --i-know-v1 = run it anyway.
-if (!process.argv.includes('--i-know-v1')) { console.log('STALE (M446 s48): v1 store vs a v2 editor page; needs a mock-store rewrite on ather2. Not run.'); process.exit(2) }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const tiles = JSON.parse(readFileSync(WILDS_DIR + 'tiles.json', 'utf8')).tiles as { name: string; tx: number; ty: number }[]
 const T = tiles.find(t => t.name === TILE)!; if (!T) { console.log(`no tile ${TILE}`); process.exit(2) }
@@ -32,9 +33,22 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = []
-const fetchEditsFile = async (): Promise<{ tiles: Record<string, Record<string, number>> }> => {   // retried: a dev server answers 404 mid-recompile
-  for (let i = 0; ; i++) { const r = await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' }); if (r.ok) return r.json(); if (i >= 5) throw new Error(`wilds-edits GET ${r.status}`); await sleep(3000) }
+const MUT = process.argv.includes('--mut-stale-live')
+const realLiveRaw = async (): Promise<string> => {   // the REAL public v2 live layer (read only); retried: a dev server answers 404 mid-recompile
+  for (let i = 0; ; i++) { const r = await fetch(`${url}/shimmer/open/wilds-edits?map=ather2`, { cache: 'no-store' }); if (r.ok) return r.text(); if (i >= 5) throw new Error(`wilds-edits GET ${r.status}`); await sleep(3000) }
 }
+const realLive0 = await realLiveRaw()
+// the owner, a READ-ONLY page (no interception, GETs only): seeds the mock store
+const owner = await br.createBrowserContext()
+const op = await owner.newPage()
+await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+await op.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })   // /owner 307s to the absolute prod origin
+const real0 = await realGet(op, 'ather2')
+if (!real0) { console.log('FAIL: owner GET save-builder?map=ather2'); await br.close(); process.exit(1) }
+const h0 = storeHash(real0); console.log(`  real store before ${h0}`)
+const store = new MockBuilderStore([real0], MUT ? { liveFor: l => ({ ...l, tiles: Object.fromEntries(Object.entries(l.tiles ?? {}).filter(([k]) => k !== TILE)) }) } : {})
+if (MUT) console.log('  MUTATION --mut-stale-live: the game page gets the mock live layer WITHOUT ' + TILE)
+const fetchEditsFile = async (): Promise<{ tiles: Record<string, Record<string, number>> }> => store.snapshot('ather2').live as never   // the MOCK live layer
 const before = (await fetchEditsFile()).tiles ?? {}
 const orig: Record<string, Record<string, number>> = Object.fromEntries(ring.map(n => [n, before[n] ?? {}]))
 const beforeW = ((await fetchEditsFile()) as { water?: Record<string, Record<string, number>> }).water ?? {}
@@ -43,34 +57,28 @@ const beforeF = ((await fetchEditsFile()) as { falls?: Record<string, Record<str
 const origF: Record<string, Record<string, number>> = Object.fromEntries(ring.map(n => [n, beforeF[n] ?? {}]))
 console.log(`tile ${TILE} (${T.tx},${T.ty}); ring ${ring.length} tiles; edits there before: ${ring.filter(n => before[n]).join(', ') || 'none'}`)
 
-const owner = await br.createBrowserContext()
-interface BSnap { draft: unknown; index: { live: number | null } }
-const bcall = async (pg: import('puppeteer-core').Page, body?: Record<string, unknown>) => pg.evaluate(async (b?: Record<string, unknown>) => {
-  const r = b ? await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: 'wilds', ...b }) }) : await fetch('/shimmer/save-builder?map=wilds', { cache: 'no-store' })
-  return r.ok ? r.json() : null }, body) as Promise<BSnap | null>
-let bStart: BSnap | null = null, published = false
+let published = false
 try {
   // ── A. the gate ──
   const anon = await br.createBrowserContext(), ap = await anon.newPage()
   const r1 = await ap.goto(`${url}/shimmer/dev?mode=terrain`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   ok(r1?.status() === 403, `non-owner: the editor page answers ${r1?.status()} (want 403)`)
-  const r2 = await ap.evaluate(async t => (await fetch('/shimmer/save-wilds-edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tile: t, d: { '100': 50 } }) })).status, TILE)
-  ok(r2 === 403, `non-owner: POST save-wilds-edit answers ${r2} (want 403)`)
+  // M446 mock: the probe is save-builder action 'check' (the route writes nothing for it): a broken gate cannot write a real store
+  const r2 = await ap.evaluate(async () => (await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: 'ather2', action: 'check', layer: { v: 1, tiles: {} } }) })).status)
+  ok(r2 === 403, `non-owner: POST save-builder answers ${r2} (want 403)`)
   await anon.close()
-  ok(JSON.stringify((await fetchEditsFile()).tiles?.[TILE] ?? {}) === JSON.stringify(orig[TILE]), '...and the world file did not change')
+  ok((await realLiveRaw()) === realLive0, '...and the real live layer did not change')
 
   // ── B. the editor ──
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 900 })
   p.on('pageerror', e => errs.push('editor: ' + String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-  await p.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-  bStart = await bcall(p)
-  ok(!!bStart, `the builder store answers (live v${bStart?.index.live ?? '-'})`)
-  const r3 = await p.goto(`${url}/shimmer/dev?mode=terrain`, { waitUntil: 'load', timeout: 240000 })
+  await store.attach(p)   // ★ before the first goto: Save / Publish land in the mock
+  ok(true, `the builder store answers (READ ONLY seed; real live v${real0.index.live ?? '-'})`)
+  const r3 = await p.goto(`${url}/shimmer/dev?mode=terrain&map=ather2`, { waitUntil: 'load', timeout: 240000 })
   ok(r3?.status() === 200, `owner: the editor page answers ${r3?.status()}`)
   await p.waitForSelector('select', { timeout: 120000 })
-  await p.waitForFunction('window.__terrain?.ready === true', { timeout: 240000, polling: 500 })
+  await p.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "ather2"', { timeout: 240000, polling: 500 })
   await p.select('select', TILE)
   await p.waitForFunction(`window.__terrain?.ready === true && window.__terrain?.tile === ${JSON.stringify(TILE)}`, { timeout: 240000, polling: 500 })
   // a dry, gentle spot for the ridge and one for the pad, read on the editor's own ground
@@ -139,6 +147,7 @@ try {
   g.on('pageerror', e => errs.push('game: ' + String(e).slice(0, 200)))
   await g.evaluateOnNewDocument('window.__name = (f) => f')
   await g.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
+  await store.attach(g)   // the game reads the MOCK live layer
   await g.goto(`${url}/shimmer/open/ather?spine=0&hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await g.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 }); await sleep(3000)
   await g.waitForFunction(() => typeof (window as any).__ather?.ground === 'function' && typeof (window as any).__ather?.tp === 'function', { timeout: 60000, polling: 250 })
@@ -175,20 +184,15 @@ try {
   await g.evaluate(`window.__ather.tp(${wx + R.x}, ${wz + R.z + 14}, Math.PI, undefined)`); await sleep(2500)
   await g.screenshot({ path: `${out}/game-ridge.png` })
 } finally {
-  // ── D. put the world back ──
-  const p = await owner.newPage()
+  // ── D. (M446 mock) nothing to put back: the REAL store and the real live layer must be exactly as before ──
   try {
-    await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-    // ⚠ /owner 307s to the ABSOLUTE https://ather.games/room: stand on the target origin again, or a relative POST goes to prod
-    await p.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-    const res: number[] = []
-    if (published && bStart) res.push((await bcall(p, { action: 'rollback', v: bStart.index.live ?? 1 })) ? 200 : 500)
-    if (bStart) res.push((await bcall(p, { action: 'draft', layer: bStart.draft })) ? 200 : 500)
-    else res.push(await p.evaluate(async (o: Record<string, Record<string, number>>, w: Record<string, Record<string, number>>, f: Record<string, Record<string, number>>) =>
-      (await fetch('/shimmer/save-wilds-edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tiles: o, water: w, falls: f }) })).status, orig, origW, origF))
-    const nowF = await fetchEditsFile() as { tiles?: Record<string, Record<string, number>>; water?: Record<string, Record<string, number>> }, now = nowF.tiles ?? {}, nowW = nowF.water ?? {}, nowF2 = (nowF as { falls?: Record<string, Record<string, number>> }).falls ?? {}
-    ok(res.every(s => s === 200) && ring.every(n => JSON.stringify(now[n] ?? {}) === JSON.stringify(orig[n]) && JSON.stringify(nowW[n] ?? {}) === JSON.stringify(origW[n]) && JSON.stringify(nowF2[n] ?? {}) === JSON.stringify(origF[n])), `restored the ${ring.length} ring tiles to their edits before the check (POST ${res.join(',')})`)
-  } catch (e) { ok(false, `RESTORE FAILED: ${String(e)} — fix world/wilds-edits.json by hand`) }
+    for (const pg of await owner.pages()) if (pg !== op) await closeSafely(pg)
+    ok(store.violations.length === 0, `GUARD: no request tried to write a real store (${store.violations.length}${store.violations.length ? ': ' + store.violations.slice(0, 3).join(' | ') : ''})`)
+    ok(store.posts.includes('ather2:draft') && store.posts.includes('ather2:publish'), `the editor's writes went to the mock store (${store.posts.length}: ${[...new Set(store.posts)].join(', ')})`)
+    const h1 = storeHash(await realGet(op, 'ather2'))
+    ok(h1 === h0, `the REAL ather2 store is untouched (draft, live, versions: ${h1})`)
+    ok((await realLiveRaw()) === realLive0, `the REAL public live layer byte-identical (${realLive0.length} B)`)
+  } catch (e) { ok(false, `REAL-STORE READ FAILED: ${String(e)}`) }
   await br.close()
 }
 ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)

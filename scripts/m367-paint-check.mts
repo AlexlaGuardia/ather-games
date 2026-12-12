@@ -11,16 +11,24 @@
 //      a crossing Paths stroke (terrain bits kept) in the 2D view; Save = the draft on disk carries the cells; the map's LIVE route
 //      byte-for-byte unchanged; RELOAD brings the cells back; the owner's draft for that map put back exactly. The Dash course
 //      offers no Paint (its floor is not the comic ground). With --maps, A/B/C (wilds) do not run.
-// SETUP: OWNER_KEY from .env or env (BOX; take the browser lock).
-//   npx tsx scripts/m367-paint-check.mts [--url https://ather.games] [--out dir] [--maps glade,nyx,green]
+// ★ M446 mock (world-M446mock 12-12): A/C run on the LIVE v2 map 'ather2' (was v1 'wilds'), and EVERY map (A and D) runs on a MOCK
+//   store (scripts/lib/mock-builder-store.mts: seeded from one READ-ONLY real GET per map; Save lands in memory; reload reads the
+//   mock). Nothing is put back because nothing real is written: C/D assert the GUARD clean (any other /shimmer/save-* write or a
+//   save-builder POST for an unseeded map is ABORTED and fails the check) + each REAL store (draft/live/versions hashed) and real live
+//   route byte-identical. 'On disk' below = in the store the editor saved to (the mock). --mut-drop-paint: the mock store drops
+//   gpaint on Save (A 'the draft carries the cells' goes red).
+// SETUP: OWNER_KEY from .env or env (BOX; take the browser lock; the 2D builder view + the garden only, never the Wilds game).
+//   npx tsx scripts/m367-paint-check.mts [--url https://ather.games] [--out dir] [--maps glade,nyx,green] [--mut-drop-paint]
 import puppeteer, { type Browser, type Page } from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { MockBuilderStore, closeSafely, realGet, storeHash, type Snap as MSnap } from './lib/mock-builder-store.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m367-2026-12-03')
 mkdirSync(out, { recursive: true })
 const MAPS = flag('--maps', '').split(',').filter(Boolean)   // M367 s2: the per-map run (section D)
-const LIVE_ROUTE: Record<string, string> = { glade: '/shimmer/open/glade-edits', nyx: '/shimmer/open/nyx-edits', green: '/shimmer/open/green-edits' }
+const MUT = process.argv.includes('--mut-drop-paint')
+const LIVE_ROUTE: Record<string, string> = { ather2: '/shimmer/open/wilds-edits?map=ather2', glade: '/shimmer/open/glade-edits', nyx: '/shimmer/open/nyx-edits', green: '/shimmer/open/green-edits' }
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.log('no OWNER_KEY (env or .env)'); process.exit(2) }
 let fails = 0
@@ -29,7 +37,6 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const terr = (v: number) => v & 15, path = (v: number) => (v >> 4) & 15
 
 type Snap = { draft: Record<string, unknown>; draftAt: number | null; index: { live: number | null } }
-const pubRaw = async () => { const r = await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' }); if (!r.ok) throw new Error(`wilds live ${r.status}`); return r.text() }
 
 const br: Browser = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--window-size=1280,800'] })
 const errs: string[] = []
@@ -38,20 +45,35 @@ const op = await owner.newPage()
 await op.evaluateOnNewDocument('window.__name = (f) => f')
 await op.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
 await op.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-const bget = (map = 'wilds') => op.evaluate(async (map: string) => {
-  for (let i = 0; i < 6; i++) { const r = await fetch(`/shimmer/save-builder?map=${map}`, { cache: 'no-store' }); if (r.ok) return r.json(); await new Promise(z => setTimeout(z, 1500)) }
-  return null }, map) as Promise<Snap | null>
-const bpost = (body: Record<string, unknown>, map = 'wilds') => op.evaluate(async (b: Record<string, unknown>) => { const r = await fetch('/shimmer/save-builder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status } }, { map, ...body })
 const liveRaw = async (map: string) => { const r = await fetch(`${url}${LIVE_ROUTE[map]}`, { cache: 'no-store' }); if (!r.ok) throw new Error(`${map} live ${r.status}`); return r.text() }
+// M446 mock: ONE read-only real GET per map seeds the mock store; every editor page writes only there
+const SEEDS = MAPS.length ? MAPS : ['ather2']
+const real0: Record<string, MSnap> = {}, realH0: Record<string, string> = {}, realLive0: Record<string, string> = {}
+for (const m of SEEDS) {
+  const r = await realGet(op, m); if (!r) { console.log(`FAIL: owner GET save-builder?map=${m}`); await br.close(); process.exit(1) }
+  real0[m] = r; realH0[m] = storeHash(r); realLive0[m] = await liveRaw(m); console.log(`  real ${m} before ${realH0[m]}, live ${realLive0[m].length} B`)
+}
+const store = new MockBuilderStore(Object.values(real0), MUT ? { onDraft: l => ({ ...l, gpaint: {} }) as typeof l } : {})
+if (MUT) console.log('  MUTATION --mut-drop-paint: the mock store drops gpaint on Save')
+const bget = async (map = 'ather2') => store.snapshot(map) as unknown as Snap   // the store the editor saved to (the mock)
+const mockLive = (map: string) => JSON.stringify(store.snapshot(map).live)
 const start = MAPS.length ? null : await bget()
-if (!MAPS.length) ok(!!start, `owner: GET the Wilds draft (${start?.draftAt ? 'saved ' + new Date(start.draftAt).toISOString() : 'none saved yet'}; live v${start?.index.live ?? '-'})`)
-if (!MAPS.length && !start) { await br.close(); process.exit(1) }
-const live0 = MAPS.length ? '' : await pubRaw()
+if (!MAPS.length) ok(!!start, `owner: the Wilds (ather2) draft seeded READ ONLY (${start?.draftAt ? 'saved ' + new Date(start.draftAt).toISOString() : 'none saved yet'}; live v${start?.index.live ?? '-'})`)
+const live0 = MAPS.length ? '' : mockLive('ather2')
+async function realStoresUntouched() {   // C/D: GUARD clean + every REAL store and live route exactly as before
+  ok(store.violations.length === 0, `GUARD: no request tried to write a real store (${store.violations.length}${store.violations.length ? ': ' + store.violations.slice(0, 3).join(' | ') : ''})`)
+  ok(store.posts.some(x => x.endsWith(':draft')), `the editor's saves went to the mock store (${store.posts.length}: ${[...new Set(store.posts)].join(', ')})`)
+  for (const m of SEEDS) {
+    const h1 = storeHash(await realGet(op, m)); ok(h1 === realH0[m], `the REAL '${m}' store is untouched (${h1})`)
+    ok((await liveRaw(m)) === realLive0[m], `the REAL '${m}' live route byte-identical (${realLive0[m].length} B)`)
+  }
+}
 
-async function openEditor(map = 'wilds') {
+async function openEditor(map = 'ather2') {
   const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push('editor: ' + String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await store.attach(p)   // ★ before the first goto
   await p.goto(`${url}/shimmer/dev?mode=builder&map=${map}&view=2d`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction('window.__terrain?.ready === true', { timeout: 240000, polling: 500 })
   await sleep(1500)
@@ -77,9 +99,9 @@ const sorted = (m: Record<string, number>) => JSON.stringify(Object.entries(m).s
 // ── D. (M367 s2) every other comic-ground map: its own gpaint layer, the same tool ──
 async function mapRun(map: string) {
   const s0 = await bget(map)
-  ok(!!s0, `D.${map}: owner GET the draft (${s0?.draftAt ? 'saved ' + new Date(s0.draftAt).toISOString() : 'none saved yet'}; live v${s0?.index.live ?? '-'})`)
+  ok(!!s0, `D.${map}: owner draft seeded READ ONLY (${s0?.draftAt ? 'saved ' + new Date(s0.draftAt).toISOString() : 'none saved yet'}; live v${s0?.index.live ?? '-'})`)
   if (!s0) return
-  const l0 = await liveRaw(map)
+  const l0 = mockLive(map)
   const d0 = (s0.draft as { gpaint?: Record<string, number> }).gpaint ?? {}
   try {
     let ed = await openEditor(map); await toMap(ed)
@@ -113,28 +135,23 @@ async function mapRun(map: string) {
     const disk = (s1?.draft as { gpaint?: Record<string, number> } | undefined)?.gpaint ?? {}
     const now = await T(ed, 'paintCells') as Record<string, number>
     ok(sorted(disk) === sorted(now) && Object.keys(now).length === Object.keys(c2).length, `D.${map}: the draft on disk carries the editor's ${Object.keys(now).length} paint cells`)
-    ok((await liveRaw(map)) === l0, `D.${map}: LIVE layer unchanged after Save (players see paint only after Publish)`)
-    await ed.close(); ed = await openEditor(map)
+    ok(mockLive(map) === l0, `D.${map}: LIVE layer unchanged after Save (players see paint only after Publish)`)
+    await closeSafely(ed); ed = await openEditor(map)
     const back = await T(ed, 'paintCells') as Record<string, number>
     ok(sorted(back) === sorted(now), `D.${map}: RELOAD: the editor comes back with the same ${Object.keys(back).length} cells`)
     await toMap(ed); await click(ed, 'brush-paint'); await sleep(800)
     await ed.screenshot({ path: `${out}/${map}-c-reloaded.png` })
-    await ed.close()
-  } catch (e) { ok(false, `D.${map} threw: ${String(e).slice(0, 300)}`) } finally {
-    const rb = await bpost({ action: 'draft', layer: s0.draft }, map)
-    ok(rb.status === 200, `D.${map}: the draft put back`)
-    const end = await bget(map)
-    ok(JSON.stringify(end?.draft) === JSON.stringify(s0.draft), `D.${map}: the owner's draft exactly as at the start`)
-    ok((await liveRaw(map)) === l0, `D.${map}: LIVE layer byte-for-byte as at the start (${l0.length} bytes)`)
-  }
+    await closeSafely(ed)
+  } catch (e) { ok(false, `D.${map} threw: ${String(e).slice(0, 300)}`) }
 }
 if (MAPS.length) {
   for (const m of MAPS) await mapRun(m)
-  // the Dash course: no Paint (its floor is its own sand mesh, not the comic ground)
+  // the Dash course (not seeded: the page may only READ; a write would be aborted as a GUARD violation): no Paint (its floor is its own sand mesh, not the comic ground)
   const dp = await openEditor('dash'); await toMap(dp)
   const dashPaint = await dp.evaluate(() => { const b = document.querySelector('[data-testid="brush-paint"]') as HTMLButtonElement | null; return b ? b.disabled : null })
   ok(dashPaint === true, `D.dash: the Paint tool is off on the Dash course (${dashPaint === null ? 'missing' : dashPaint ? 'disabled' : 'ENABLED'})`)
-  await dp.close()
+  await closeSafely(dp)
+  await realStoresUntouched()
   ok(!('gpaint' in JSON.parse(await liveRaw('green'))), 'D.green: GET green-edits sends no paint while none is published')
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
   await br.close()
@@ -146,7 +163,7 @@ try {
   // ── A. the brush in the World Builder (the Wilds) ──
   let ed = await openEditor()
   await toMap(ed)
-  ok((await T(ed, 'map')) === 'wilds', `A. the builder opens the 'wilds' map (tile ${await T(ed, 'tile')})`)
+  ok((await T(ed, 'map')) === 'ather2', `A. the builder opens the 'ather2' map (tile ${await T(ed, 'tile')})`)
   const c0 = await T(ed, 'paintCells') as Record<string, number>
   ok(await click(ed, 'brush-paint'), 'A. the Paint tool is on the tool bar and usable on the Wilds')
   await sleep(400)
@@ -179,9 +196,9 @@ try {
   const disk = (s1?.draft as { gpaint?: Record<string, number> } | undefined)?.gpaint ?? {}
   const now = await T(ed, 'paintCells') as Record<string, number>
   ok(JSON.stringify(Object.entries(disk).sort()) === JSON.stringify(Object.entries(now).sort()), `A. the draft on disk carries the editor's ${Object.keys(now).length} paint cells`)
-  ok((await pubRaw()) === live0, 'A. LIVE Wilds layer unchanged after Save (players see it after Publish)')
+  ok(mockLive('ather2') === live0, 'A. LIVE Wilds layer unchanged after Save (players see it after Publish)')
   // reload
-  await ed.close(); ed = await openEditor()
+  await closeSafely(ed); ed = await openEditor()
   const back = await T(ed, 'paintCells') as Record<string, number>
   ok(JSON.stringify(Object.entries(back).sort()) === JSON.stringify(Object.entries(now).sort()), `A. RELOAD: the editor comes back with the same ${Object.keys(back).length} cells`)
   await toMap(ed); await click(ed, 'brush-paint'); await sleep(800)
@@ -191,7 +208,7 @@ try {
   const fp = await ed.evaluate(() => (window as any).__flyPaint ?? null)
   ok(!!fp && fp.cells === Object.keys(back).length, `A. Fly draws the paint cells (${fp?.cells ?? 'none'})`)
   await ed.screenshot({ path: `${out}/e-fly.png` })
-  await ed.close()
+  await closeSafely(ed)
 
   // ── B. the comic ground reads a paint layer (a fresh keeper's garden, same-page A/B) ──
   const kc = await br.createBrowserContext(), kp = await kc.newPage(); await kp.setViewport({ width: 1280, height: 800 })
@@ -200,6 +217,7 @@ try {
   kp.on('console', m => { if (m.type() === 'error' && /shader|WebGLProgram|program not valid|THREE\.WebGL/i.test(m.text())) shaderErrs.push(m.text().slice(0, 300)) })
   await kp.evaluateOnNewDocument('window.__name = (f) => f')
   await kp.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
+  await store.attach(kp)   // GUARD on the garden page too
   await kp.goto(`${url}/shimmer/open/ather?spine=0&hour=11&home=1&ground2=comic`, { waitUntil: 'load', timeout: 240000 })
   await kp.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
   await dismissStartCard(kp, 30000).catch(() => false)
@@ -236,12 +254,8 @@ try {
   ok(shaderErrs.length === 0, `B. 0 shader errors${shaderErrs.length ? ': ' + shaderErrs[0] : ''}`)
   await kc.close()
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) } finally {
-  // ── C. put the owner's draft back ──
-  const r2 = await bpost({ action: 'draft', layer: start!.draft })
-  ok(r2.status === 200, 'C. the Wilds draft put back')
-  const end = await bget()
-  ok(JSON.stringify(end?.draft) === JSON.stringify(start!.draft), 'C. Wilds draft exactly as at the start')
-  ok((await pubRaw()) === live0, `C. Wilds LIVE layer byte-for-byte as at the start (${live0.length} bytes)`)
+  // ── C. (M446 mock) nothing to put back: GUARD clean, the REAL ather2 store + live layer exactly as at the start ──
+  try { await realStoresUntouched() } catch (e) { ok(false, `C. REAL-STORE READ FAILED: ${String(e)}`) }
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
   await br.close()
   console.log(fails ? `FAIL ${fails}` : 'ALL PASS')
