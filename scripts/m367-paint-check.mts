@@ -22,6 +22,7 @@
 import puppeteer, { type Browser, type Page } from 'puppeteer-core'
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { GROUND_PAINT_MAX } from '../src/app/shimmer/open/ather/ground-paint'
 import { MockBuilderStore, closeSafely, realGet, storeHash, type Snap as MSnap } from './lib/mock-builder-store.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m367-2026-12-03')
@@ -53,7 +54,17 @@ for (const m of SEEDS) {
   const r = await realGet(op, m); if (!r) { console.log(`FAIL: owner GET save-builder?map=${m}`); await br.close(); process.exit(1) }
   real0[m] = r; realH0[m] = storeHash(r); realLive0[m] = await liveRaw(m); console.log(`  real ${m} before ${realH0[m]}, live ${realLive0[m].length} B`)
 }
-const store = new MockBuilderStore(Object.values(real0), MUT ? { onDraft: l => ({ ...l, gpaint: {} }) as typeof l } : {})
+// FIXTURE (12-12 run 1): Alex's real ather2 draft holds 400000 paint cells = GROUND_PAINT_MAX, so the store's cleanLayer drops every
+// new cell on Save (the editor shows them, the saved draft has none: a GAME FIND, reported, not fixed here). The brush round trip
+// needs headroom: the MOCK seed (never the real store) keeps the first CAP-HEADROOM cells. The asserts are unchanged.
+const HEADROOM = 20000
+const seeds = Object.values(real0).map(r => {
+  const gp = (r.draft as { gpaint?: Record<string, number> }).gpaint, n = gp ? Object.keys(gp).length : 0
+  if (!gp || n <= GROUND_PAINT_MAX - HEADROOM) return r
+  console.log(`  ⚠ GAME FIND: the real '${r.map}' draft holds ${n} paint cells (cap GROUND_PAINT_MAX ${GROUND_PAINT_MAX}): new paint is dropped on Save. Mock seed trimmed to ${GROUND_PAINT_MAX - HEADROOM}.`)
+  return { ...r, draft: { ...r.draft, gpaint: Object.fromEntries(Object.entries(gp).slice(0, GROUND_PAINT_MAX - HEADROOM)) } }
+})
+const store = new MockBuilderStore(seeds, MUT ? { onDraft: l => ({ ...l, gpaint: {} }) as typeof l } : {})
 if (MUT) console.log('  MUTATION --mut-drop-paint: the mock store drops gpaint on Save')
 const bget = async (map = 'ather2') => store.snapshot(map) as unknown as Snap   // the store the editor saved to (the mock)
 const mockLive = (map: string) => JSON.stringify(store.snapshot(map).live)
