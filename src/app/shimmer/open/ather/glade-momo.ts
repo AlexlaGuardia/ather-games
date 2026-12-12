@@ -21,7 +21,7 @@ export const MOMO_SEES = 7
  *  open he trots round to sit a step BEHIND her and to one side, as the keeper sees her (further off = higher on the screen, above the
  *  bars), on the side away from Greg (`avoid`, so he never sits in front of Greg's legs). Same ground rules as his own spot; null = no
  *  good ground, stay put. `back`/`side` in m along the keeper->Bonn line and across it. */
-export const MOMO_TALK: readonly { back: number; side: number }[] = [{ back: 0.55, side: 0.75 }, { back: 0.35, side: 0.9 }, { back: 0.8, side: 0.6 }]
+export const MOMO_TALK: readonly { back: number; side: number }[] = [{ back: 1.0, side: 0.8 }, { back: 0.7, side: 0.95 }, { back: 1.3, side: 0.7 }]   // 12-12c prod f: 0.55 back still sat on the bar's line
 /** his trot between his spot and the talk spot (m/s) */
 export const MOMO_TROT = 1.6
 export function momoTalkSpot(ground: (x: number, z: number) => number, blocked: (x: number, z: number) => boolean = () => false, bonn: Pick<Placed, 'x' | 'z'>, keeper: { x: number; z: number }, avoid?: { x: number; z: number } | null): MomoSpot | null {

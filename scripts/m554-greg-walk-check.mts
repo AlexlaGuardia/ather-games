@@ -349,9 +349,15 @@ try {
     { const mr = async () => p.evaluate(() => { const m = (window as any).__glade?.momoNow, k = (window as any).__lanceProbe?.pose(), g = (window as any).__greg; return m && k ? { m, k: { x: k.x, z: k.z }, g: g ? { x: g.x, z: g.z } : null } : null }) as Promise<{ m: { x: number; z: number; talk: boolean }; k: { x: number; z: number }; g: { x: number; z: number } | null } | null>
       const geo = (r: NonNullable<Awaited<ReturnType<typeof mr>>>) => { const fb = Math.atan2(bonn.x - r.k.x, bonn.z - r.k.z), ang = (q: { x: number; z: number }) => ((Math.atan2(q.x - r.k.x, q.z - r.k.z) - fb + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
         return { back: Math.hypot(r.m.x - r.k.x, r.m.z - r.k.z) - Math.hypot(bonn.x - r.k.x, bonn.z - r.k.z), deg: ang(r.m) * 180 / Math.PI, gdeg: r.g ? ang(r.g) * 180 / Math.PI : NaN } }
-      await waitFor(clk, async () => { const r = await mr(); return !!r && r.m.talk && geo(r).back >= 0.25 }, { gameS: 6, capRealS: 120 })
+      // he trots there (12-12c run: read mid-trot at -3 deg): wait for him to stop, on game time
+      let last: { x: number; z: number } | null = null
+      await waitFor(clk, async () => { const r = await mr(); if (!r || !r.m.talk) return false; const st = !!last && Math.hypot(r.m.x - last.x, r.m.z - last.z) < 0.02; last = { x: r.m.x, z: r.m.z }; return st }, { gameS: 10, capRealS: 240, pollMs: 1500 })
       const r = await mr(), q = r ? geo(r) : null
-      ok(!!r && !!q && r.m.talk && q.back >= 0.25 && Math.abs(q.deg) >= 8 && (Number.isNaN(q.gdeg) || Math.sign(q.deg) !== Math.sign(q.gdeg)), `Fm: Momo in her welcome sits behind her, off Greg's side, clear of her (${q ? `${q.back.toFixed(2)} m behind her, ${q.deg.toFixed(0)} deg off her line, Greg ${q.gdeg.toFixed(0)} deg` : 'no read'}; 12-12b: under the answer bar at her boots)`) }
+      ok(!!r && !!q && r.m.talk && q.back >= 0.5 && Math.abs(q.deg) >= 8 && (Number.isNaN(q.gdeg) || Math.sign(q.deg) !== Math.sign(q.gdeg)), `Fm: Momo in her welcome sits behind her, off Greg's side, clear of her (${q ? `${q.back.toFixed(2)} m behind her, ${q.deg.toFixed(0)} deg off her line, Greg ${q.gdeg.toFixed(0)} deg` : 'no read'}; 12-12b: under the answer bar at her boots)`)
+      // on the screen: his middle projected by the game's own camera lands ABOVE the answer bar, in the frame
+      const bar = await p.evaluate(() => { const o = document.querySelector('[data-talk-option]')?.getBoundingClientRect(); return o ? { top: o.top, l: o.left, r: o.right } : null }) as { top: number; l: number; r: number } | null
+      const m2 = (r?.m ?? {}) as { sx?: number; sy?: number; front?: boolean }
+      ok(!!bar && m2.front === true && typeof m2.sy === 'number' && m2.sy < bar.top - 10 && m2.sx! > 0 && m2.sx! < 1280, `Fm: Momo on screen above the answer bar (his middle at ${m2.sx?.toFixed(0)},${m2.sy?.toFixed(0)} px; bar top ${bar?.top.toFixed(0)})`) }
     await shot('f-bonn-welcome.png')
     // N7 (walk 8: half the frame was a wall at her welcome): the camera's body is in clear air, and nothing solid stands between it and her
     { const k = await p.evaluate(() => (window as any).__lanceProbe?.pose() ?? null) as { x: number; z: number; y: number } | null

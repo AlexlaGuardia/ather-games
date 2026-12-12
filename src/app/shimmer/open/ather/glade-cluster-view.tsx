@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type * as THREE from 'three'
+import { Vector3 } from 'three'
 import { FOLK_HEIGHT } from '../shared/folk-model'
 import { FriendModel } from '../shared/friend-model'
 import { isFriend } from '../shared/friend-figure'
@@ -38,13 +39,14 @@ function GregMarker({ ground }: { ground: (x: number, z: number) => number }) {
   )
 }
 
+const V = new Vector3()
 /** M155 s2: Momo by Bonn's boots; he turns to look a keeper over when they come near, else faces the way she does.
  *  M554 c: while her talk is open he trots round behind her, off Greg's side (momoTalkSpot), and back to her boots when it closes */
 function Momo({ ground, blocked, ver, greg }: { ground: (x: number, z: number) => number; blocked?: (x: number, z: number) => boolean; ver: number; greg?: { readonly current: { x: number; z: number } } }) {
   const ref = useRef<THREE.Group>(null)
   const at = useMemo(() => momoSpot(ground, blocked), [ground, blocked, ver])   // eslint-disable-line react-hooks/exhaustive-deps
   const talk = useRef<{ tok: number; spot: MomoSpot | null } | null>(null), probeT = useRef(0)
-  useFrame((_, dt) => {
+  useFrame(({ camera, size }, dt) => {
     const g = ref.current; if (!g || !at) return
     // her talk: the bubble's anchor (npc-face talkAt) on Bonn, the keeper near. The talk spot is fixed for that talk (read at its open)
     const t = talkAt(), bonn = gladeKeepers().find(k => k.id === 'bonn')
@@ -57,7 +59,7 @@ function Momo({ ground, blocked, ver, greg }: { ground: (x: number, z: number) =
     const dx = keeperNow.x - g.position.x, dz = keeperNow.z - g.position.z, d = Math.hypot(dx, dz)
     const want = moving && el > 0.15 ? Math.atan2(ex, ez) : d < MOMO_SEES && d > 0.4 ? Math.atan2(dx, dz) : to.yaw, off = Math.atan2(Math.sin(want - g.rotation.y), Math.cos(want - g.rotation.y))
     g.rotation.y += off * Math.min(1, dt * 3)
-    probeT.current += dt; if (probeT.current > 0.25) { probeT.current = 0; const w = window as unknown as { __glade?: Record<string, unknown> }; if (w.__glade) w.__glade.momoNow = { x: g.position.x, z: g.position.z, talk: !!talk.current?.spot } }   // READ only (m554 check)
+    probeT.current += dt; if (probeT.current > 0.25) { probeT.current = 0; const w = window as unknown as { __glade?: Record<string, unknown> }; if (w.__glade) { V.set(g.position.x, g.position.y + 0.22, g.position.z).project(camera); w.__glade.momoNow = { x: g.position.x, z: g.position.z, talk: !!talk.current?.spot, sx: (V.x + 1) / 2 * size.width, sy: (1 - V.y) / 2 * size.height, front: V.z < 1 } } }   // READ only (m554 check)
   })
   useEffect(() => { const w = window as unknown as { __glade?: Record<string, unknown> }; w.__glade = { ...(w.__glade ?? {}), momo: at }; return () => { if (w.__glade) { delete w.__glade.momo; delete w.__glade.momoNow } } }, [at])   // READ only (m155 check)
   return at && <group ref={ref} position={[at.x, at.y, at.z]} rotation-y={at.yaw}><MomoModel /></group>
