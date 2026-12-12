@@ -40,14 +40,22 @@ export interface Manifest {
 // still being revised or not yet published. This store is public-facing, so it
 // only shows books whose id is listed here. Publish a book → add its manifest id.
 // (Find an id: the manifest at akatskii.com/listen/manifest.json — `id` per book.)
-const PUBLISHED_IDS = new Set<number>([
+export const PUBLISHED_IDS = new Set<number>([
   101, // Secrets of Athernyx — Vol. One: The Heretic  (the hero; remove to pull it)
+  // Bonn
   1,   // Bonn #1 — Bonn and the Great Discovery
   2,   // Bonn #2 — Bonn and the Borrowed Courage
   3,   // Bonn #3 — Bonn and the Hollow Crown  (published 2026-07-04, KDP eBook + paperback)
   4,   // Bonn #4 — Bonn and the Open Door  (published on KDP; audio + cover verified 2026-07-08)
   5,   // Bonn #5 — Bonn and the Wide Ather (published on KDP; audio + cover verified 2026-07-08)
-  // Bonn #6+ not locked in — add as they ship.
+  // Bonn #6-#10 (6-10): cover pending — add each id when its cover lands.
+  11,  // Bonn #11 — Bonn and the Keeper's Gift  (M569 2026-12-12)
+  // Benji (M569 2026-12-12; #2 = 202 and #7 = 207 cover pending)
+  201, 203, 204, 205, 206,
+  // Tess (M569 2026-12-12; #5 = 305 cover pending)
+  301, 302, 303, 304,
+  // Otto (M569 2026-12-12; #1-#2 = 401-402 cover pending, #6-#7 narrating)
+  403, 404, 405,
 ]);
 
 const WORK_LABELS: Record<string, string> = {
@@ -75,24 +83,63 @@ function abs(path: string | null): string | null {
 export interface WorkGroup {
   key: string;
   label: string;
+  /** The work a series shelf belongs to (e.g. "Spirit Tales" over the "Bonn" shelf). */
+  workLabel?: string;
   books: Book[];
 }
 
-/** Group books by work. Secrets of Athernyx (Eyuun's own book) leads the store,
- *  then Spirit Tales. Order within a group follows the manifest. */
+// ── Spirit Tales series — one shelf per series, by manifest id range ──────────
+// Bonn = 1-99, Benji = 2xx, Tess = 3xx, Otto = 4xx. Headings are the series names only.
+const SPIRIT_TALES_SERIES: Array<{ key: string; label: string; lo: number; hi: number }> = [
+  { key: "bonn", label: "Bonn", lo: 1, hi: 99 },
+  { key: "benji", label: "Benji", lo: 200, hi: 299 },
+  { key: "tess", label: "Tess", lo: 300, hi: 399 },
+  { key: "otto", label: "Otto", lo: 400, hi: 499 },
+];
+
+/** The Spirit Tales series a manifest id belongs to, or null. */
+export function spiritTalesSeries(id: number): { key: string; label: string } | null {
+  const s = SPIRIT_TALES_SERIES.find((x) => id >= x.lo && id <= x.hi);
+  return s ? { key: s.key, label: s.label } : null;
+}
+
+/** Group books into shelves. Secrets of Athernyx (Eyuun's own book) leads the store,
+ *  then one Spirit Tales shelf per series (Bonn, Benji, Tess, Otto), books in id order.
+ *  Any other work (or a Spirit Tales id outside the series ranges) gets its own shelf after. */
 export function groupByWork(books: Book[]): WorkGroup[] {
   const order: string[] = [];
-  const map = new Map<string, Book[]>();
+  const map = new Map<string, WorkGroup>();
   for (const b of books) {
-    if (!map.has(b.work)) {
-      map.set(b.work, []);
-      order.push(b.work);
+    const series = b.work === "spirit-tales" ? spiritTalesSeries(b.id) : null;
+    const key = series ? `spirit-tales:${series.key}` : b.work;
+    if (!map.has(key)) {
+      map.set(key, series
+        ? { key, label: series.label, workLabel: workLabel(b.work), books: [] }
+        : { key, label: workLabel(b.work), books: [] });
+      order.push(key);
     }
-    map.get(b.work)!.push(b);
+    map.get(key)!.books.push(b);
   }
-  const rank = (k: string) => (k === "secrets-of-athernyx" ? 0 : k === "spirit-tales" ? 1 : 2);
+  const rank = (k: string) => {
+    if (k === "secrets-of-athernyx") return 0;
+    if (k.startsWith("spirit-tales:")) {
+      return 1 + SPIRIT_TALES_SERIES.findIndex((s) => `spirit-tales:${s.key}` === k) / 10;
+    }
+    return k === "spirit-tales" ? 2 : 3;
+  };
   order.sort((a, b) => rank(a) - rank(b));
-  return order.map((k) => ({ key: k, label: workLabel(k), books: map.get(k)! }));
+  return order.map((k) => {
+    const g = map.get(k)!;
+    if (k.startsWith("spirit-tales:")) g.books.sort((a, b) => a.id - b.id);
+    return g;
+  });
+}
+
+/** A listed book still needs a real cover and narration to reach the shelf: a missing
+ *  or placeholder ("cover-pending") cover, or no chapters, keeps it off. */
+export function shelfReady(b: { cover?: string | null; chapters?: unknown[] }): boolean {
+  if (!b.cover || /cover-pending/i.test(b.cover)) return false;
+  return Array.isArray(b.chapters) && b.chapters.length > 0;
 }
 
 /** Fetch the shared narration manifest server-side and normalize every asset path
@@ -105,7 +152,7 @@ export async function fetchManifest(): Promise<Manifest> {
     if (!res.ok) return { books: [] };
     const raw = (await res.json()) as { books?: Array<Record<string, unknown>> };
     const books: Book[] = (raw.books ?? [])
-      .filter((b) => PUBLISHED_IDS.has((b as { id: number }).id))
+      .filter((b) => PUBLISHED_IDS.has((b as { id: number }).id) && shelfReady(b as { cover?: string | null; chapters?: unknown[] }))
       .map((b) => {
       const rec = b as {
         id: number;

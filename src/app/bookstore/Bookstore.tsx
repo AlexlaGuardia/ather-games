@@ -289,10 +289,10 @@ export default function Bookstore({ groups, fromRoom }: { groups: WorkGroup[]; f
 
       {/* ── shelves ────────────────────────────────────────────────────── */}
       {shelves.map((g) => (
-        <section key={g.key} className="mx-auto max-w-5xl px-5 pt-10">
+        <section key={g.key} data-shelf={g.key} className="mx-auto max-w-5xl px-5 pt-10">
           {/* Secrets is already the hero; only render its shelf label when >1 volume */}
           {g.key === "secrets-of-athernyx" ? null : (
-            <ShelfHeader label={g.label} count={g.books.length} />
+            <ShelfHeader label={g.label} eyebrow={g.workLabel} count={g.books.length} />
           )}
           <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4">
             {g.books.map((b) => (
@@ -332,10 +332,13 @@ export default function Bookstore({ groups, fromRoom }: { groups: WorkGroup[]; f
 }
 
 // ── shelf header ───────────────────────────────────────────────────────────────
-function ShelfHeader({ label, count }: { label: string; count: number }) {
+function ShelfHeader({ label, eyebrow, count }: { label: string; eyebrow?: string; count: number }) {
   return (
     <div className="flex items-baseline gap-3">
-      <h2 className="text-2xl" style={{ fontFamily: "var(--font-display)", color: PARCHMENT }}>{label}</h2>
+      <h2 className="text-2xl" style={{ fontFamily: "var(--font-display)", color: PARCHMENT }}>
+        {eyebrow && <span className="mr-2 align-middle text-[10px] uppercase tracking-[0.2em] text-[#8a7d64]">{eyebrow}</span>}
+        {label}
+      </h2>
       <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, ${GOLD}33, transparent)` }} />
       <span className="text-[10px] uppercase tracking-[0.2em] text-[#6b6250]">{count} {count === 1 ? "book" : "books"}</span>
     </div>
@@ -393,7 +396,7 @@ function ShelfBook({ book, onPlay, active, activeChapterN }: {
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="group">
+    <div className="group" data-book-id={book.id}>
       <button
         onClick={() => setOpen((o) => !o)}
         className="block w-full text-left"
