@@ -97,7 +97,7 @@ try {
   ok(labels.includes('Venium seam') && labels.includes('Eurleen seam'), `1a. the Nodes brush offers the seams (${labels.join(' / ')})`)
   const before = Object.keys(await o.evaluate(() => (window as W).__terrain.nodeCells())).length
   for (const [k, s] of [['venium', spots[0]], ['eurleen', spots[1]]] as const) {
-    await o.click(`[data-testid="nodes-${k}"]`); await o.waitForSelector('[data-testid="nodes-d4"]', { timeout: 30000 }); await o.click('[data-testid="nodes-d4"]'); await sleep(300)   // M446 s48: wait for the Thickness row (the v2 editor re-renders slower on the edesk; a 300 ms sleep missed it)
+    await o.$eval(`[data-testid="nodes-${k}"]`, b => { b.scrollIntoView({ block: 'center' }); (b as HTMLElement).click() }); await o.waitForSelector('[data-testid="nodes-d4"]', { timeout: 30000 }); await o.click('[data-testid="nodes-d4"]'); await sleep(300)   // M446 s48: wait for the Thickness row (the v2 editor re-renders slower on the edesk; a 300 ms sleep missed it)
     const c = px(TX + s.x, TZ + s.z); await o.mouse.click(c.x, c.y); await sleep(800)
   }
   await o.screenshot({ path: `${out}/a-owner-brush.png` }).catch(() => {})
