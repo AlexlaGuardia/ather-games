@@ -495,3 +495,4 @@
 - 12-12 11:42 Alex (Magi UI): "So before moving onto the other tabs.. each one needs its own icon/button and the store keeps opening a pop up instead of switching tabs.." -> new row (magi lane)
 - 12-12 13:03 Alex (Magi reason to play): picked collection book + daily errands (core loop) AND the bridge to Ather (Magi wins earn something in the main game). Design-first sheet. -> new row
 - 12-12 13:09 Alex (Magi): "each player should have a magi card that displays the players avatar and background on the card with a few stats on the player and then three badges that they unlocked and pick to display.. this card is like to be public to anyone that clicks the player's name in a game" -> new row
+- 12-12 14:22 Alex (paths/paint): "once I complete the paths system maybe then we save it as a whole..?" -> idea on M572: when his paths are finished, bake/store them as one whole (lines/a single baked path layer) instead of 400k paint cells. Later, his cue.
