@@ -496,3 +496,4 @@
 - 12-12 13:03 Alex (Magi reason to play): picked collection book + daily errands (core loop) AND the bridge to Ather (Magi wins earn something in the main game). Design-first sheet. -> new row
 - 12-12 13:09 Alex (Magi): "each player should have a magi card that displays the players avatar and background on the card with a few stats on the player and then three badges that they unlocked and pick to display.. this card is like to be public to anyone that clicks the player's name in a game" -> new row
 - 12-12 14:22 Alex (paths/paint): "once I complete the paths system maybe then we save it as a whole..?" -> idea on M572: when his paths are finished, bake/store them as one whole (lines/a single baked path layer) instead of 400k paint cells. Later, his cue.
+- 12-12 15:21 hub (from sprites-M446s51): builder gives no hint that seam/node cells painted on a street (or within 1.5 m of painted path, M525 keep-out) grow nothing -> Alex later: hint/warning in the builder?
