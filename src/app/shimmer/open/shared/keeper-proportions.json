@@ -24,19 +24,23 @@
   "footX": -0.06
  },
  "medium-broad": {
-  "headW": 0.79,
+  "headW": 0.78,
   "headH": 0.78,
   "eye": 0.77,
   "torsoL": 0.93,
   "torsoW": 0.95,
   "torsoD": 1.1,
   "scarf": 0.91,
+  "belt": 1.48,
   "hand": 0.97,
   "foot": 0.95,
   "neck": 0.015,
-  "legs": 1.5,
-  "handX": 0.095,
-  "handY": -0.065
+  "legs": 1.75,
+  "handX": 0.015,
+  "handY": -0.18,
+  "eyeLift": -0.013,
+  "mouthLift": -0.04,
+  "beltY": -0.12
  },
  "medium-curved": {
   "headW": 0.8,
