@@ -31,12 +31,25 @@ export const CHAT_PHRASES: readonly ChatLine[] = [
 // ── M560 s4 SPIRIT EMOTES (Alex 12-11): the phone emoji row is replaced by our own spirits, one short loop each ──
 // Set ruled by Magii 6a55a98 + confirmed by Alex 8becf87; motions approved by Alex 12-11 (M560 s3, 2797f4a8).
 // Strips: public/open/spirits/emotes/<slot>-40.png / -80.png, 12 frames at 12 fps, square frames side by side.
-// The NAMES a player would read are not signed by lark yet, so the emotes carry NO visible text; `slot` is only an
-// id + an aria-label. The wire id is 'em:<slot>' (new ids: an older client holds none of them and shows nothing).
+// The wire id is 'em:<slot>' (new ids: an older client holds none of them and shows nothing).
+// M560 s5: the words are lark batch 12-11n, SIGNED by Alex (Magii e4a8bc0), verbatim: `label` = MAIN (the small word
+// under the spirit, keys table.emote.<slot>), `tip` = ALT (tooltip + aria-label). table-chat.test.ts reads the canon file.
 export type EmoteSlot = 'happy' | 'laugh' | 'sad' | 'angry' | 'wow' | 'gg' | 'thanks' | 'oops'
-export interface ChatEmote { id: string; slot: EmoteSlot }
+export interface ChatEmote { id: string; slot: EmoteSlot; label: string; tip: string; peak: number }
 export const EMOTE_SLOTS: readonly EmoteSlot[] = ['happy', 'laugh', 'sad', 'angry', 'wow', 'gg', 'thanks', 'oops']
-export const CHAT_EMOTES: readonly ChatEmote[] = EMOTE_SLOTS.map(slot => ({ id: `em:${slot}`, slot }))
+const EMOTE_WORDS: Record<EmoteSlot, { label: string; tip: string }> = {
+  happy: { label: 'happy', tip: 'Manalotl is happy' },
+  laugh: { label: 'haha', tip: 'Croakling laughs' },
+  sad: { label: 'aw', tip: 'Lepara is sad' },
+  angry: { label: 'hmph', tip: 'Noctyx is cross' },
+  wow: { label: 'wow', tip: 'Athowl is amazed' },
+  gg: { label: 'good game', tip: 'Vulnyx says well played' },
+  thanks: { label: 'thank you', tip: 'Shellmere says thanks' },
+  oops: { label: 'oops', tip: 'Dewbear says oops' },
+}
+/** M560 s5: the strip frame that carries the feeling (the peak pose, picked by eye), shown still on a tray chip. */
+export const EMOTE_PEAK: Record<EmoteSlot, number> = { happy: 3, laugh: 3, sad: 6, angry: 6, wow: 2, gg: 7, thanks: 6, oops: 4 }
+export const CHAT_EMOTES: readonly ChatEmote[] = EMOTE_SLOTS.map(slot => ({ id: `em:${slot}`, slot, ...EMOTE_WORDS[slot], peak: EMOTE_PEAK[slot] }))
 export const EMOTE_STRIP = { frames: 12, fps: 12 } as const
 export const emoteStrip = (slot: EmoteSlot, px: 40 | 80) => `/open/spirits/emotes/${slot}-${px}.png`
 
@@ -74,7 +87,7 @@ const BY_ID = new Map(CHAT_PHRASES.map(l => [l.id, l]))
 
 /**
  * The text for a wire id, or null for anything this client does not hold (an old or a hostile client).
- * An emote is known but carries no words: its text is ''.
+ * An emote is known and drawn as its spirit (+ its word, see CHAT_EMOTES): its text is ''.
  */
 export function chatText(id: unknown): string | null {
   if (typeof id !== 'string') return null

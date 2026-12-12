@@ -33,7 +33,22 @@ check('no em dash or semicolon in any line', [...CHAT_PHRASES, CHAT_MUTE.label, 
 // ── M560 s4 spirit emotes: the 8 approved slots, a strip each, Alex's picked sound (levelled copy) or silent ──
 check('eight emotes in the approved order', CHAT_EMOTES.map(e => e.slot).join() === 'happy,laugh,sad,angry,wow,gg,thanks,oops')
 check('emote ids', CHAT_EMOTES.every(e => isEmoteId(e.id) && e.id === `em:${e.slot}`) && !isEmoteId('G1') && !isEmoteId('e1') && !isEmoteId('em:hello'))
-check('emotes carry no words (names unsigned)', CHAT_EMOTES.every(e => chatText(e.id) === ''))
+check('emotes carry no words on the wire (drawn from the id)', CHAT_EMOTES.every(e => chatText(e.id) === ''))
+// M560 s5: the emote words are lark 12-11n, SIGNED by Alex (Magii e4a8bc0): MAIN = chip word, ALT = tooltip/aria
+const n11 = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-11n.md', 'utf8')
+check('12-11n is signed', /^\*\*SIGNED by Alex/.test(n11))
+const emRows = new Map<string, string[]>()
+for (const line of n11.split('\n')) {
+  const cells = line.split('|').slice(1, -1).map(c => c.trim().replace(/^`|`$/g, ''))
+  if (cells.length === 5 && cells[0].startsWith('table.emote.')) emRows.set(cells[0].slice('table.emote.'.length), cells)
+}
+check('eight emote rows in 12-11n', emRows.size === 8, String(emRows.size))
+for (const e of CHAT_EMOTES) {
+  const r = emRows.get(e.slot)
+  check(`${e.slot} MAIN verbatim`, !!r && r[3] === e.label, `${e.label} vs ${r?.[3]}`)
+  check(`${e.slot} ALT verbatim`, !!r && r[4] === e.tip, `${e.tip} vs ${r?.[4]}`)
+  check(`${e.slot} peak frame inside the strip, not the rest pose`, e.peak > 0 && e.peak < 12, String(e.peak))
+}
 for (const s of EMOTE_SLOTS) for (const px of [40, 80] as const) check(`strip ${s}-${px} on disk`, existsSync(`public${emoteStrip(s, px)}`))
 check('Alex picks wired (M561 12-11 night)', EMOTE_SOUND.happy === 'happy-2' && EMOTE_SOUND.laugh === 'laugh-1' && EMOTE_SOUND.sad === 'sad-3' && EMOTE_SOUND.angry === 'angry-1' && EMOTE_SOUND.wow === 'wow-2')
 check('unpicked slots silent', emoteSoundUrl('gg') === null && emoteSoundUrl('thanks') === null && emoteSoundUrl('oops') === null)
