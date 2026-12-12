@@ -347,8 +347,9 @@ try {
   }
   await pick(p, 'shed:water:2')
   {
-    // s4d: the phone column stacks without overlap: cut, legend, points, picked node, back
-    const ov = await p.evaluate(() => ['[data-vx-wheel-cut]', '[data-vx-legend]', '[data-vx-wheel-points]', '[data-vx-wheel-sel]', '[data-vx-wheel-back]']
+    // s4d: the phone column stacks without overlap. s7 (12-12) MOVED 'back' from the bottom to the top of the column
+    // (it fell below the fold at 390x844): back, cut, legend, points, picked node
+    const ov = await p.evaluate(() => ['[data-vx-wheel-back]', '[data-vx-wheel-cut]', '[data-vx-legend]', '[data-vx-wheel-points]', '[data-vx-wheel-sel]']
       .map((q) => { const e = document.querySelector(q)!; const box = (q === '[data-vx-wheel-points]' ? e.parentElement! : e).getBoundingClientRect(); return [box.top, box.bottom] }))
     const stacked = ov.every((r, i) => i === 0 || r[0] >= ov[i - 1][1] - 1)
     ok(stacked, `s4d 390: no overlap down the column (${ov.map((r) => `${r[0].toFixed(0)}-${r[1].toFixed(0)}`).join(' ')})`)

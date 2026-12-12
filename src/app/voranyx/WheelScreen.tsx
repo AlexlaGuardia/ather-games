@@ -325,11 +325,11 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
   // a portal: the cabinet chrome is transformed, which would pin a fixed overlay inside it
   if (typeof document === 'undefined') return null
   return createPortal(
-    <div data-vx-wheel={w.niche} className="fixed inset-0 z-[200] flex max-md:flex-col max-md:items-center max-md:justify-start max-md:gap-2 md:flex-wrap md:items-center md:justify-center md:gap-4 overflow-auto p-3"
+    <div data-vx-wheel={w.niche} className="fixed inset-0 z-[200] flex max-md:flex-col max-md:items-center max-md:justify-start max-md:gap-2 md:flex-wrap md:items-center md:justify-center md:gap-4 overflow-auto max-md:p-2 md:p-3"
       style={{ background: 'radial-gradient(ellipse at 50% 58%, #2b1a0b 0%, #170d06 50%, #080403 100%)' }}>
       {/* the portrait column: the serpent over its wheel */}
-      <div className="flex flex-col items-center w-full max-w-[560px] md:max-w-none md:w-auto md:h-full md:max-h-[880px] md:min-h-[560px] max-md:shrink-0 max-md:aspect-[0.86] md:aspect-[0.78]">
-        <div className="flex flex-col items-center pt-1 md:pt-2 pb-1">
+      <div className="flex flex-col items-center w-full max-w-[560px] md:max-w-none md:w-auto md:h-full md:max-h-[880px] md:min-h-[560px] max-md:flex-1 max-md:min-h-[260px] md:aspect-[0.78]">
+        <div className="flex flex-col items-center md:pt-2 pb-1">
           <div className="max-md:hidden text-[12px] tracking-[0.4em] uppercase font-serif text-[#c48a4a]/70">Voranyx Caverns</div>
           <div className="flex items-center gap-3 mt-1">
             <svg width={30} height={30} viewBox="-15 -15 30 30"><ElementMark el={w.niche} size={12} /></svg>
@@ -398,7 +398,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
 
       {/* the side panel: points, the picked node, buy, back */}
       <div className="max-md:contents relative z-10 w-full max-w-[360px] md:w-[280px] flex flex-col gap-3 font-mono text-[13px] text-[#e0b888]">
-        <div className="flex flex-col gap-1 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2 max-md:order-2 max-md:shrink-0 max-md:w-full max-md:max-w-[560px] relative z-10">
+        <div className="flex flex-col gap-1 max-md:flex-row max-md:items-center max-md:gap-6 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2 max-md:py-1.5 max-md:order-2 max-md:shrink-0 max-md:w-full max-md:max-w-[560px] relative z-10">
           <div data-vx-wheel-points={w.points} title={line('voranyx.help.points')} className="flex items-center gap-2 cursor-help">
             <span className="inline-block w-2.5 h-2.5 rotate-45" style={{ background: AMBER, boxShadow: `0 0 8px ${AMBER}` }} />
             <span className="text-[20px] font-bold text-[#fff1d8]">{w.points}</span> {line('voranyx.ui.points')}
@@ -408,7 +408,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
             <span className="text-[17px] font-bold text-[#ffe0b8]">{w.legacy}</span> {line('voranyx.legacy.label')}
           </div>
         </div>
-        <div data-vx-wheel-sel={sel ?? ''} className="max-md:order-2 max-md:shrink-0 max-md:w-full max-md:max-w-[560px] relative z-10 min-h-[150px] flex flex-col gap-1.5 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2">
+        <div data-vx-wheel-sel={sel ?? ''} className="max-md:order-2 max-md:shrink-0 max-md:w-full max-md:max-w-[560px] relative z-10 min-h-[150px] max-md:min-h-0 max-md:h-[196px] max-md:overflow-y-auto flex flex-col gap-1.5 rounded-sm border border-[#ffa94a]/25 bg-[#120a05]/90 px-3 py-2">
           {selNode ? (
             <>
               <div className="flex items-center gap-2">
@@ -459,7 +459,7 @@ export default function WheelScreen({ name, w, onBuy, onBack }: {
             <span className="font-bold">2</span><span data-vx-legend-legacy-text>{line('voranyx.legend.legacy')}</span>
           </div>
         </div>
-        <button data-vx-wheel-back onClick={onBack} className="max-md:order-2 max-md:shrink-0 relative z-10 self-start max-md:self-center gx-label !normal-case text-[12px] text-[#ffa94a]/80 border border-[#ffa94a]/40 hover:text-[#ffc27a] hover:border-[#ffc27a] px-5 py-1.5 rounded-[2px]">{line('voranyx.ui.back')}</button>
+        <button data-vx-wheel-back onClick={onBack} className="max-md:order-first max-md:shrink-0 relative z-10 self-start gx-label !normal-case text-[12px] max-md:py-2 text-[#ffa94a]/80 border border-[#ffa94a]/40 hover:text-[#ffc27a] hover:border-[#ffc27a] px-5 py-1.5 rounded-[2px]">{line('voranyx.ui.back')}</button>
       </div>
     </div>,
     document.body,
