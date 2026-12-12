@@ -69,8 +69,8 @@ try {
   // it late), and c1's 3 s pre-sleep outlived walk-1's line. Shoot as soon as the veil is fully down (computed opacity 0), not after a
   // blind 3 s; log what was on the message line at the frame so a look can be read against its line.
   const veilUp = () => p.evaluate(() => { const v = document.querySelector('[data-veil="fade"],[data-veil="resume"]'); return !!v && +getComputedStyle(v).opacity > 0.01 }).catch(() => true) as Promise<boolean>
-  const shot = async (n: string) => {
-    const t0 = Date.now(); while (await veilUp() && Date.now() - t0 < 15000) await sleep(250)   // UI settle, not an assert wait
+  const shot = async (n: string, veilCapMs = 15000) => {
+    const t0 = Date.now(); while (await veilUp() && Date.now() - t0 < veilCapMs) await sleep(250)   // UI settle, not an assert wait
     await sleep(300); await markLines()
     const said = await (p.evaluate(() => document.body.innerText) as Promise<string>).catch(() => '')
     const on = Object.values(WALK_LINES).flat().filter(l => said.includes(`${WALK_SPEAKER}: ${l}`))
@@ -290,7 +290,7 @@ try {
       }
       if (gAt) { await setDown(gAt.x, gAt.z, faceTo(gAt.x, gAt.z, bonn.x, bonn.z)); console.log(`  (g spot ${gAt.deg} deg round Bonn off the F line; W6 card up: ${await p.evaluate(() => !!document.querySelector('[data-walk="dial"]'))})`) }
       else console.log('  (g: no clear spot 60-90 deg off the F line; shot from F)')
-      await shot('g-w6-after-settle.png') }
+      await shot('g-w6-after-settle.png', 120000) }   // s7b run 1212-030422: the edesk held this set-down's veil past 15 s (its sync shader warm)
   } else {
   // ── C (s3): both walks from his bench. The route as the page builds it (gregWalkPlaces() = from his bench, his seat)
   const PL = gregWalkPlaces(), plan = walkPlan(PL), route = plan.route, bonn = gladeKeepers().find(k => k.id === 'bonn')!
