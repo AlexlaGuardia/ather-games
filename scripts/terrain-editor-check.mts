@@ -186,7 +186,9 @@ try {
 } finally {
   // ── D. (M446 mock) nothing to put back: the REAL store and the real live layer must be exactly as before ──
   try {
-    for (const pg of await owner.pages()) if (pg !== op) await closeSafely(pg)
+    // M446 last (12-12): the GAME page closes directly; closeSafely's about:blank would run its birthRune localStorage init script and
+    //   throw SecurityError (a page error). closeSafely is for the editor page (its unload flush must meet the mock).
+    for (const pg of await owner.pages()) if (pg !== op) { if (pg.url().includes('/shimmer/open/')) await pg.close().catch(() => {}); else await closeSafely(pg) }
     ok(store.violations.length === 0, `GUARD: no request tried to write a real store (${store.violations.length}${store.violations.length ? ': ' + store.violations.slice(0, 3).join(' | ') : ''})`)
     ok(store.posts.includes('ather2:draft') && store.posts.includes('ather2:publish'), `the editor's writes went to the mock store (${store.posts.length}: ${[...new Set(store.posts)].join(', ')})`)
     const h1 = storeHash(await realGet(op, 'ather2'))
