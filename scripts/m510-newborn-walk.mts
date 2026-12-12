@@ -22,6 +22,7 @@ import { installGameClock, waitGameSeconds, type Clock } from './lib/game-time.m
 import { ACT4_HOLLIS_ASK, ACT4_HOLLIS_TALK, ACT4_QUEST_GATE } from '../src/app/shimmer/open/shared/act4-hollis-lines'   // M523 s3
 import { SPLIT_MAIN, SPLIT_ASK, STAY_YES } from '../src/app/shimmer/open/shared/spine-gate-lines'   // walk 6: the split detour
 import { gladeKeepers } from '../src/app/shimmer/open/ather/glade-cluster'   // walk 8: Bonn's spot for the E after Greg's handoff
+import { WALK_BLOCKS } from '../src/app/shimmer/open/ather/walkthrough'   // walk 8: the M351 walk cards (Press [I] ...) a player answers
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m510-walk-2026-12-08')
@@ -168,6 +169,7 @@ let capShot = false
 let clickTries = 0, gateTries = 0, gladeWatch = 0
 let splitN = 0, leadOnAt = -1, retalks = 0   // walk 6
 let gwalkSeen = false, follows = 0, followM = 0, bonnTries = 0, welcomeAt = -1   // walk 8
+const walkCards: Record<string, number> = {}
 const GW = () => ev<any>(`(function(){var w=window.__gwalk,g=window.__greg;return {started:!!(w&&w.started),on:!!(w&&w.on),said:((w&&w.said)||[]).map(function(x){return x.id}),greg:g?{x:g.x,z:g.z,action:g.action}:null}})()`).then(r => r ?? { started: false, on: false, said: [], greg: null })
 const cardLog: any[] = []
 const tried: Record<string, number> = {}
@@ -210,6 +212,25 @@ while (Date.now() - T0 < MAX_MS) {
     pick ??= o.find(x => /^›?\s*…/.test(x)) ?? o[0]
     if (pick) { talks++; did(`talk: pick "${pick}" (of ${JSON.stringify(o)})`); await p.evaluate((l: string) => { const b = [...document.querySelectorAll('[data-talk-option]')].find(e => ((e as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim() === l) as HTMLElement | undefined; b?.click() }, pick); await watch(1.5); continue }
     if (Date.now() - lastChange > 20000) { did('talk bubble with no options for 20 s: press E'); await p.keyboard.press('KeyE'); await watch(2); continue }
+  }
+  // walk 8 (run 1212-011235): the M351 walk card ('Press [I] to open your pack', Morel's pack tour) sat up unanswered and Greg's
+  // walk-along never started (it waits for the screen to be free). A player does what the card says: its key, else the advance / the lit thing
+  { const wk = await ev<any>(`(function(){var w=document.querySelector('[data-walk]');if(!w)return null;return {block:w.getAttribute('data-walk'),step:w.getAttribute('data-walk-step'),text:(w.innerText||'').replace(/\\s+/g,' ').trim()}})()`)
+    if (wk && !s.talk) {
+      const st = WALK_BLOCKS[wk.block as keyof typeof WALK_BLOCKS]?.steps.find(x => x.id === wk.step)
+      walkCards[wk.step] = (walkCards[wk.step] ?? 0) + 1
+      if (walkCards[wk.step] === 1) { await watch(READ_S); await shot(`walkcard-${wk.step}`) }
+      if (walkCards[wk.step] <= 4) {
+        const sel: Record<string, string> = { advance: '[data-walk-advance]', 'journal-tab': '[data-pack-tab="journal"]', 'quest-line': '[data-entry="first-steps"]', 'tool-dial': '[data-dial-btn="forestry"]', 'skill-row': '[data-skill]' }
+        const key = st?.keys.find(k => !['KeyE', 'Enter', 'Space'].includes(k))
+        if (st?.card && key) { did(`walk card ${wk.block}/${wk.step} ("${wk.text}"): press ${key}`); await p.keyboard.press(key as any) }
+        else if (st?.clicks.includes('advance')) { did(`walk step ${wk.block}/${wk.step} ("${wk.text}"): click to go on`); await p.click('[data-walk-advance]').catch(() => {}) }
+        else if (key) { did(`walk step ${wk.block}/${wk.step} ("${wk.text}"): press ${key} (the lit thing)`); await p.keyboard.press(key as any) }
+        else if (st?.clicks[0]) { did(`walk step ${wk.block}/${wk.step} ("${wk.text}"): click the lit ${st.clicks[0]}`); await p.click(sel[st.clicks[0]] ?? '[data-walk-glow]').catch(() => {}) }
+        else did(`walk step ${wk.block}/${wk.step} ("${wk.text}"): nothing a player can see to do`)
+        await watch(2); continue
+      }
+    }
   }
   // panels a player has to deal with
   const panels: string[] = s.panels ?? []
