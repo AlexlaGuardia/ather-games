@@ -17,6 +17,7 @@ import { MockBuilderStore, closeSafely, realGet, storeHash, type Snap as MSnap }
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m572-2026-12-12')
 const MUT = process.argv.includes('--mut-old-cap')
+const LEGS = flag('--legs', 'A,B,C').split(',')   // run legs separately when the box is slow
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.log('no OWNER_KEY (env or .env)'); process.exit(2) }
@@ -40,7 +41,7 @@ const realH0 = storeHash(real0), realLive0 = await liveRaw()
 const gp0 = ((real0.draft as { gpaint?: GP }).gpaint ?? {}) as GP, n0 = Object.keys(gp0).length
 console.log(`  real ather2 before ${realH0}, draft gpaint ${n0}, live ${realLive0.length} B`)
 ok(n0 === 400_000, `A. Alex's real ather2 draft holds 400 000 paint cells, the OLD cap (${n0}); seeded into the mock READ ONLY`)
-const pad = (gp: GP, to: number): GP => { const g = { ...gp }; let k = 0; while (Object.keys(g).length < to) { g[`${200000 + (k % 2000)}_${200000 + Math.floor(k / 2000)}`] = 1 + (k % 7); k++ } return g }
+const pad = (gp: GP, to: number): GP => { const g = { ...gp }; for (let k = 0, n = Object.keys(g).length; n < to; k++) { const key = `${200000 + (k % 2000)}_${200000 + Math.floor(k / 2000)}`; if (!(key in g)) n++; g[key] = 1 + (k % 7) } return g }
 const withPaint = (gp: GP): MSnap => ({ ...real0, draft: { ...real0.draft, gpaint: gp } as MSnap['draft'] })
 
 let store: MockBuilderStore
@@ -77,6 +78,7 @@ async function paintTool(p: Page, tag: string) {
 
 try {
   // ── A. Alex's real 400k (seeded unchanged): new paint saves and survives a reload ──
+  if (LEGS.includes('A')) {
   store = new MockBuilderStore([MUT ? withPaint({}) : real0]); stores.push(store)
   let ed = await openEditor(); await paintTool(ed, 'A')
   const ca = await counter(ed)
@@ -96,18 +98,23 @@ try {
   const c2 = await T(ed, 'paintCells') as GP
   ok(fresh.every(k => c2[k] === c1[k]) && Object.keys(c2).length === Object.keys(d1).length, `A. RELOAD: the new cells come back (${Object.keys(c2).length})`)
   await closeSafely(ed)
+  }
 
   // ── B. near the cap: amber ──
+  if (LEGS.includes('B')) {
   store = new MockBuilderStore([withPaint(pad(gp0, Math.round(GROUND_PAINT_MAX * 0.95)))]); stores.push(store)
-  ed = await openEditor(); await paintTool(ed, 'B')
+  let ed = await openEditor(); await paintTool(ed, 'B')
   const cb = await counter(ed)
   ok(!!cb && cb.level === 'near' && /nearly full/.test(cb.text) && !cb.full, `B. at 95%: "${cb?.text}" (level ${cb?.level}, colour ${cb?.color})`)
+  ok(await ed.evaluate(() => { const e = document.querySelector('[data-testid="paint-count-map"]'); const r = e?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight && /nearly full/.test(e!.textContent ?? '') }), 'B. the amber counter is on the map, in view')
   await ed.screenshot({ path: `${out}/b-near-cap.png` })
   await closeSafely(ed)
+  }
 
   // ── C. at the cap: the brush refuses visibly ──
+  if (LEGS.includes('C')) {
   store = new MockBuilderStore([withPaint(pad(gp0, GROUND_PAINT_MAX))]); stores.push(store)
-  ed = await openEditor(); await paintTool(ed, 'C')
+  let ed = await openEditor(); await paintTool(ed, 'C')
   const p0 = await T(ed, 'paintCells') as GP
   await drag(ed, [0.40, 0.45], [0.60, 0.45])
   const p1 = await T(ed, 'paintCells') as GP, add = Object.keys(p1).filter(k => !(k in p0))
@@ -115,10 +122,13 @@ try {
   const cc = await counter(ed)
   ok(!!cc && cc.level === 'full' && cc.full && /Paint full/.test(cc.text), `C. counter: "${cc?.text}" (level ${cc?.level}, colour ${cc?.color})`)
   ok(!!cc?.status, `C. the status says it: "${cc?.status}"`)
+  const onMap = await ed.evaluate(() => { const e = document.querySelector('[data-testid="paint-count-map"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { t: e.textContent ?? '', in: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth } })
+  ok(!!onMap?.in && /Paint full/.test(onMap.t), `C. the counter + 'Paint full' sit ON the map beside the brush, in view: "${onMap?.t}"`)
   const ret = await T(ed, 'paintStroke', 0, 0, 6, 'terrain', 6, 1), p2 = await T(ed, 'paintCells') as GP
   ok(Object.keys(p2).length === GROUND_PAINT_MAX, `C. the Fly hook's paintStroke adds no cell either (answered ${ret}; ${Object.keys(p2).length} cells)`)
   await ed.screenshot({ path: `${out}/c-at-cap-refused.png` })
   await closeSafely(ed)
+  }
 } catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) }
 
 // ── Z. nothing real written ──

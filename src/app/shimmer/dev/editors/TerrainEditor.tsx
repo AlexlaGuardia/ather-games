@@ -609,7 +609,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       // M367 s3: sweep from the last dab to this one (a fast drag = one continuous stroke, not a dotted line of dabs)
       const a = gpLast.current ?? { x, z }; gpLast.current = { x, z }
       const c = gpCap(paintStroke(edits.current[GPAINT_KEY], a.x, a.z, x, z, o.radius, o.gpMode, gpCodeOf(o.gpMode, o.gpType, o.gpPath), o.gpDensity))   // M572
-      markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: c.d })); gpSync(c.n)
+      if (Object.keys(c.d).length) { markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: c.d })); gpSync(c.n) }   // a fully refused dab changes nothing (no autosave wiping the 'full' status)
     } else if (o.brush === 'borders') {   // M455 s2: the Borders paint (a solid capsule from the last dab, like Paint's stroke)
       if (green || o.dpCode < 0) return
       const a = gpLast.current ?? { x, z }; gpLast.current = { x, z }
@@ -970,7 +970,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         const b = B(); if (!b || !canPaint) return false
         hist.current.begin(edits.current, allKeys())
         const c = gpCap(paintStroke(edits.current[GPAINT_KEY], b.ox + lx, b.oz + lz, b.ox + (tx ?? lx), b.oz + (tz ?? lz), r, mode, code, density))   // M572
-        markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: c.d })); gpSync(c.n)
+        if (Object.keys(c.d).length) { markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: c.d })); gpSync(c.n) }
         hist.current.commit(); setRev(v => v + 1); return !c.refused
       },
       paintCells: () => ({ ...(edits.current[GPAINT_KEY] ?? {}) }),
@@ -1114,6 +1114,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         )}
         {dash && B && <CourseOverlay box={{ x0: B.ox - B.meta.sizeX / 2, z0: B.oz - B.meta.sizeZ / 2, sx: B.meta.sizeX, sz: B.meta.sizeZ }} course={dashCourse.course} shape={dashShape} />}
         {(!ready || status) && <div className="absolute left-2 top-2 text-xs font-mono bg-black/70 px-2 py-1 rounded">{status || 'loading…'}</div>}
+        {ready && brush === 'paint' && canPaint && <div className="absolute left-2 bottom-2 max-w-[60%] bg-black/75 px-2 py-1 rounded" data-testid="paint-count-map"><PaintCount n={gpCount()} refused={gpRefused} /></div>}
         <div className="absolute right-2 bottom-2 text-[10px] font-mono text-white/50 bg-black/50 px-1.5 rounded">{MAP_NAME[map]} · +x → · +z ↓ · {dash ? `${DASH_SIZE} m` : green ? `${GREEN_SIZE} m` : '1 km'}</div>
       </div>
       </div>
