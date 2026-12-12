@@ -64,7 +64,7 @@ const click = async (sel: string) => { const el = await p.waitForSelector(sel, {
 const shown = () => p.$$eval('[data-store-single]', els => els.map(e => `${e.getAttribute('data-store-single')}|${e.getAttribute('data-store-finish')}|${e.getAttribute('data-store-price')}`))
 // the tab is a DOM click: on a dev server the Next badge sits over the Store tab at 390 and eats a tap
 const openStore = async () => { await p.waitForSelector('[data-home-tab="shop"]', { timeout: 15000 }); await p.$eval('[data-home-tab="shop"]', e => (e as HTMLElement).click()); const r = await poll(async () => (await p.$$('[data-store-single]')).length === 10, 45000); if (!r) await p.screenshot({ path: `${out}/x-store-not-open.png` }); return r }
-const closeStore = () => click('[data-home-sheet-close]')
+const closeStore = () => click('[data-home-tab="play"]')   // M570: the Store is a tab now (leave it = the Play tab)
 const day = dayKey()
 const expect = dailySingles(day).map(s => `${s.id}|${s.finish}|${s.price}`)
 const scrollTo = async (sel: string) => { await p.$eval(sel, e => e.scrollIntoView({ block: 'start' })).catch(() => {}); await sleep(500) }

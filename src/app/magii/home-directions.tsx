@@ -309,30 +309,110 @@ function DoorHome({ p, data, prog, purseWord, setSheet }: Common) {
 }
 
 // ── b · HUB (the card-battler layout grammar, Magi's data) ───────────────────────────────────────────────────────────────
+// ── M570: the hub's tabs. Every tab is a full page (no pop-up) with its OWN icon, drawn in the kit's chunky style (ink
+// outline #1b0f06, flat fills, a light top edge). Inline SVG: no new art pipeline. Placeholder art for Alex's look.
+type HubTab = 'shop' | 'cards' | 'play' | 'taverns' | 'social'
+
+function TabPage({ k, title, wide, children }: { k: HubTab; title: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className="absolute inset-x-0 top-0 bottom-[70px] overflow-y-auto overscroll-contain" data-home-tabpage={k}>
+      <div className={`${wide ? 'max-w-xl' : 'max-w-md'} mx-auto px-3 pt-2 pb-4`}>
+        <p className="mh-out text-white text-[22px] font-black mb-2">{title}</p>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+const INK = '#1b0f06'
+function TabIcon({ k, on }: { k: HubTab; on: boolean }) {
+  const sw = 2.2
+  const body = (() => {
+    switch (k) {
+      case 'shop': return (   // a tied coin pouch with the Marks hex
+        <>
+          <path d="M11 9.5 L9 6.5 Q16 4 23 6.5 L21 9.5 Z" fill="#c98a3d" stroke={INK} strokeWidth={sw} strokeLinejoin="round" />
+          <path d="M11 9.5 Q4 15 5.5 23 Q7 28.5 16 28.5 Q25 28.5 26.5 23 Q28 15 21 9.5 Z" fill="#e0a64f" stroke={INK} strokeWidth={sw} strokeLinejoin="round" />
+          <path d="M10.5 10 H21.5" stroke={INK} strokeWidth={sw} strokeLinecap="round" />
+          <path d="M16 14.2 L20 16.5 V21 L16 23.3 L12 21 V16.5 Z" fill="#ffe08a" stroke={INK} strokeWidth={1.8} strokeLinejoin="round" />
+        </>
+      )
+      case 'cards': return (   // two fanned cards
+        <>
+          <rect x="5" y="7" width="13" height="18" rx="2.5" fill="#7fe0d2" stroke={INK} strokeWidth={sw} transform="rotate(-14 11.5 16)" />
+          <rect x="13" y="6" width="13" height="18" rx="2.5" fill="#c7a2f0" stroke={INK} strokeWidth={sw} transform="rotate(10 19.5 15)" />
+          <path d="M19.5 11.5 L22 15 L19.5 18.5 L17 15 Z" fill="#fff" stroke={INK} strokeWidth={1.4} strokeLinejoin="round" transform="rotate(10 19.5 15)" />
+        </>
+      )
+      case 'play': return (   // a round gold button with a play arrow
+        <>
+          <circle cx="16" cy="16" r="12" fill="#f2b632" stroke={INK} strokeWidth={sw} />
+          <path d="M13 10.5 L22 16 L13 21.5 Z" fill="#fff" stroke={INK} strokeWidth={1.8} strokeLinejoin="round" />
+        </>
+      )
+      case 'taverns': return (   // a little tavern: peaked roof, lit window, door
+        <>
+          <path d="M3.5 15 L16 5 L28.5 15 Z" fill="#d2553f" stroke={INK} strokeWidth={sw} strokeLinejoin="round" />
+          <rect x="7" y="14.5" width="18" height="13" fill="#b98552" stroke={INK} strokeWidth={sw} strokeLinejoin="round" />
+          <rect x="9.5" y="17" width="5" height="4.5" fill="#ffe08a" stroke={INK} strokeWidth={1.6} />
+          <path d="M18 27.5 V20.5 Q20 18.5 22 20.5 V27.5" fill="#5a3a22" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" />
+        </>
+      )
+      case 'social': return (   // two friends
+        <>
+          <circle cx="21.5" cy="11" r="4.2" fill="#7fe0d2" stroke={INK} strokeWidth={sw} />
+          <path d="M14 26 Q14.5 17.5 21.5 17.5 Q28.5 17.5 29 26 Z" fill="#7fe0d2" stroke={INK} strokeWidth={sw} strokeLinejoin="round" />
+          <circle cx="11" cy="12" r="4.6" fill="#ff9a8a" stroke={INK} strokeWidth={sw} />
+          <path d="M2.5 27.5 Q3 19 11 19 Q19 19 19.5 27.5 Z" fill="#ff9a8a" stroke={INK} strokeWidth={sw} strokeLinejoin="round" />
+        </>
+      )
+    }
+  })()
+  return (
+    <svg viewBox="0 0 32 32" width={30} height={30} aria-hidden data-home-tab-icon={k}
+      style={{ filter: on ? 'drop-shadow(0 0 5px rgba(255,224,138,.75)) drop-shadow(0 2px 0 #1b0f06)' : 'drop-shadow(0 2px 0 #1b0f06) saturate(.7) brightness(.85)',
+        transform: on ? 'scale(1.12)' : undefined, transition: 'transform .12s' }}>
+      {body}
+    </svg>
+  )
+}
+
 function HubHome({ p, data, prog, setSheet, my }: Common) {
   const hero = useHeroTavern(p.games)
-  // M511 s1: Cards is a FULL tab (like Play), not a sheet
-  const [tab, setTab] = useState<'play' | 'cards'>('play')
+  // M511 s1: Cards is a FULL tab (like Play), not a sheet. M570 (Alex 12-12): so are Store, Taverns and Social; only the
+  // hamburger menu stays a sheet.
+  const [tab, setTab] = useState<HubTab>('play')
   // M511 s2: the label and the deal read ONE answer (my.play: the active deck; a starter one deals the house deck)
   const deckLine = p.real && my.play ? my.play.label : p.deckLabel
   const unbought = data.singles.length
   const hidden = prog.total - prog.found
-  const tabs: { k: string; label: string; badge?: number; on?: () => void; active?: boolean }[] = [
-    { k: 'shop', label: HOME_COPY.store, badge: unbought || undefined, on: () => setSheet('shop') },
-    { k: 'cards', label: HOME_COPY.cards, badge: data.coll?.packets || undefined, on: () => setTab('cards'), active: tab === 'cards' },
-    { k: 'play', label: HOME_COPY.play, on: () => setTab('play'), active: tab === 'play' },
-    { k: 'taverns', label: HOME_COPY.taverns, badge: hidden || undefined, on: () => setSheet('taverns') },
-    { k: 'social', label: HOME_COPY.social, on: () => setSheet('social') },   // M503 s3: How to play moved into the menu
+  const tabs: { k: HubTab; label: string; badge?: number }[] = [
+    { k: 'shop', label: HOME_COPY.store, badge: unbought || undefined },
+    { k: 'cards', label: HOME_COPY.cards, badge: data.coll?.packets || undefined },
+    { k: 'play', label: HOME_COPY.play },
+    { k: 'taverns', label: HOME_COPY.taverns, badge: hidden || undefined },
+    { k: 'social', label: HOME_COPY.social },   // M503 s3: How to play moved into the menu
   ]
   return (
     <div className="mh-hub-bg fixed inset-0 overflow-hidden" style={{ zIndex: 5 }} data-home-scroller data-home-tab-on={tab}>
       {tab === 'cards' && (
-        <div className="absolute inset-x-0 top-0 bottom-[70px] overflow-y-auto overscroll-contain" data-home-cards-tab>
+        <div className="absolute inset-x-0 top-0 bottom-[70px] overflow-y-auto overscroll-contain" data-home-cards-tab data-home-tabpage="cards">
           <div className="max-w-md mx-auto px-3 pt-2 pb-4">
             <p className="mh-out text-white text-[22px] font-black mb-2">{HOME_COPY.cards}</p>
             <CardsTab real={p.real} my={my} collectionsPicker={<DeckPicker {...p} />} />
           </div>
         </div>
+      )}
+      {/* M570: Store / Taverns / Social are full tabs too (the Store was a pop-up sheet: Alex 12-12) */}
+      {tab === 'shop' && <TabPage k="shop" title={HOME_COPY.store} wide>{p.shop}</TabPage>}
+      {tab === 'taverns' && <TabPage k="taverns" title={HOME_COPY.taverns} wide>{p.taverns}</TabPage>}
+      {tab === 'social' && (
+        <TabPage k="social" title={HOME_COPY.social}>
+          <div className="mh-panel px-4 py-6 text-center" data-home-social>
+            <p className="mh-out text-white text-[17px] font-extrabold">{HOME_COPY.socialSoon}</p>
+            <p className="text-[13px] text-white/70 font-bold mt-2">{HOME_COPY.socialStub}</p>
+          </div>
+        </TabPage>
       )}
       {/* M503 s3: the Play screen is FIXED (no scroll): the hero block takes what is left and shrinks first */}
       {tab === 'play' && (
@@ -402,14 +482,17 @@ function HubHome({ p, data, prog, setSheet, my }: Common) {
       {/* (6) the bottom tab bar */}
       <nav className="fixed bottom-0 inset-x-0 z-10 border-t-[3px] border-[#1b0f06]" style={{ background: 'linear-gradient(#3b2a4f,#1d1229)' }} data-home-tabs>
         <div className="max-w-md mx-auto grid grid-cols-5 h-[70px]">
-          {tabs.map(t => (
-            <button key={t.k} onClick={t.on} data-home-tab={t.k}
-              className={`relative flex flex-col items-center justify-center ${t.active ? 'bg-[#f2b632]/25 border-x-[3px] border-[#1b0f06] -mt-2 rounded-t-xl' : ''}`}>
-              <span className={`w-7 h-7 rounded-lg border-2 border-[#1b0f06] ${t.active ? 'bg-[#f2b632]' : 'bg-[#6c5a86]'}`} aria-hidden />
-              <span className="mh-out text-white text-[11px] font-extrabold mt-1">{t.label}</span>
-              {t.badge ? <span className="mh-badge !top-1 !right-2">{t.badge}</span> : null}
-            </button>
-          ))}
+          {tabs.map(t => {
+            const on = tab === t.k
+            return (
+              <button key={t.k} onClick={() => setTab(t.k)} data-home-tab={t.k} aria-current={on ? 'page' : undefined} data-home-tab-active={on ? '1' : '0'}
+                className={`mh-tab relative flex flex-col items-center justify-center ${on ? 'mh-tab--on bg-[#f2b632]/25 border-x-[3px] border-[#1b0f06] -mt-2 rounded-t-xl' : ''}`}>
+                <TabIcon k={t.k} on={on} />
+                <span className={`mh-out text-[11px] font-extrabold mt-0.5 ${on ? 'text-[#ffe08a]' : 'text-white'}`}>{t.label}</span>
+                {t.badge ? <span className="mh-badge !top-1 !right-2">{t.badge}</span> : null}
+              </button>
+            )
+          })}
         </div>
       </nav>
     </div>
